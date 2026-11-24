@@ -4,6 +4,9 @@ import { PrismaService } from './common/prisma.service';
 import { TenantContextMiddleware } from './common/tenant-context.middleware';
 import { IdentityModule } from './identity/identity.module';
 import { OrganizationModule } from './organization/organization.module';
+import { ProjectsModule } from './projects/projects.module';
+import { ResourcesModule } from './resources/resources.module';
+import { AuditModule } from './audit/audit.module';
 
 @Module({
   imports: [
@@ -13,6 +16,9 @@ import { OrganizationModule } from './organization/organization.module';
     }),
     IdentityModule,
     OrganizationModule,
+    ProjectsModule,
+    ResourcesModule,
+    AuditModule,
   ],
   controllers: [],
   providers: [PrismaService],
