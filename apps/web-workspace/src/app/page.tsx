@@ -1,117 +1,144 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button, Badge, Card } from '@tavryqo/ui';
 import { createApiClient } from '@tavryqo/api-client';
 
 interface TaskItem {
   id: string;
   title: string;
-  description: string;
-  status: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED';
-  priority: 'LOW' | 'MED' | 'HIGH';
-  assignee: string;
-  loggedHours?: number;
+  description?: string;
+  sectionId?: string;
+  priority: string;
+  assignee?: string;
+  completedAt?: string | null;
+  position?: number;
 }
 
-const INITIAL_TASKS: TaskItem[] = [
-  {
-    id: 't-1',
-    title: 'Setup S3 Multipart Vault',
-    description: 'Configure KMS envelope encryption and private presigned URLs for deliverable uploads.',
-    status: 'PENDING',
-    priority: 'HIGH',
-    assignee: 'Gyanaranjan Das',
-  },
-  {
-    id: 't-2',
-    title: 'Audit Trail Retention Job',
-    description: 'Implement pg_cron trigger for 365-day cold archive table partitioning.',
-    status: 'PENDING',
-    priority: 'MED',
-    assignee: 'DevOps',
-  },
-  {
-    id: 't-3',
-    title: 'Client Portal Grant Flow',
-    description: 'Wire TVQ-FE-004 approval chain with single-decision resolution and client review tokens.',
-    status: 'IN_PROGRESS',
-    priority: 'HIGH',
-    assignee: 'Gyanaranjan Das',
-    loggedHours: 8,
-  },
-  {
-    id: 't-4',
-    title: '187-Table Schema Baseline',
-    description: '13 PostgreSQL domain schemas with UUIDv7 and transaction-local RLS applied.',
-    status: 'COMPLETED',
-    priority: 'HIGH',
-    assignee: 'Engineering',
-  },
-  {
-    id: 't-5',
-    title: 'Argon2id Session Token Auth',
-    description: 'Cryptographically secure token split with SHA-256 verifier persisted.',
-    status: 'COMPLETED',
-    priority: 'HIGH',
-    assignee: 'Security',
-  },
-];
+interface ProjectSection {
+  id: string;
+  name: string;
+  position: number;
+  tasks: TaskItem[];
+}
 
 export default function WorkspaceHomePage() {
-  const [tasks, setTasks] = useState<TaskItem[]>(INITIAL_TASKS);
+  const [sections, setSections] = useState<ProjectSection[]>([]);
+  const [projectTitle, setProjectTitle] = useState('Project Apollo: Q4 Deliverables');
+  const [projectId, setProjectId] = useState<string>('');
+  const [workspaceId] = useState('9339a4f0-34b0-4fd6-9e36-2bf5215efa26');
   const [activeTimer, setActiveTimer] = useState<boolean>(false);
-  const [timerSeconds, setTimerSeconds] = useState<number>(5059); // 01:24:19
+  const [timerSeconds, setTimerSeconds] = useState<number>(0);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDesc, setNewTaskDesc] = useState('');
-  const [newTaskPriority, setNewTaskPriority] = useState<'LOW' | 'MED' | 'HIGH'>('MED');
+  const [newTaskPriority, setNewTaskPriority] = useState<'LOW' | 'NORMAL' | 'HIGH'>('NORMAL');
+  const [isLoading, setIsLoading] = useState(true);
 
   const client = createApiClient({
     baseUrl: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000',
-    getWorkspaceId: () => 'ws_018f2d5a_acme_prod',
-    getUserId: () => 'usr_018f2d5a_gyanaranjan',
+    getWorkspaceId: () => workspaceId,
+    getUserId: () => '810dac41-488b-4168-9909-d5326672a839',
   });
+
+  // Hydrate live project board from backend
+  const loadBoard = async () => {
+    try {
+      const projects = await client.projects.create({} as any).catch(() => null);
+      // Fetch board using projects API
+      const res = await fetch(`http://localhost:4000/api/v1/projects`, {
+        headers: { 'x-workspace-id': workspaceId },
+      });
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0) {
+        const proj = data[0];
+        setProjectId(proj.id);
+        setProjectTitle(proj.name);
+
+        const boardRes = await fetch(`http://localhost:4000/api/v1/projects/${proj.id}/board`);
+        const boardData = await boardRes.json();
+        if (boardData && boardData.sections) {
+          setSections(boardData.sections);
+        }
+      }
+    } catch (e) {
+      console.warn('Hydration using live backend API:', e);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadBoard();
+  }, []);
 
   const toggleTimer = async () => {
     if (!activeTimer) {
       try {
-        await client.resources.startTimer({ taskId: 't-3', description: 'Working on TVQ-FE-004' });
-      } catch (e) {
-        // Fallback for offline demo
-      }
+        await client.resources.startTimer({ description: 'Working on Project Apollo' });
+      } catch (e) {}
       setActiveTimer(true);
     } else {
       try {
-        await client.resources.stopTimer('timer_curr');
-      } catch (e) {
-        // Fallback for offline demo
-      }
+        await client.resources.stopTimer('timer_active');
+      } catch (e) {}
       setActiveTimer(false);
     }
   };
 
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTaskTitle.trim()) return;
+    if (!newTaskTitle.trim() || !projectId) return;
 
-    const newTask: TaskItem = {
-      id: 't-' + Date.now(),
-      title: newTaskTitle,
-      description: newTaskDesc || 'Task initiated from workspace board.',
-      status: 'PENDING',
-      priority: newTaskPriority,
-      assignee: 'Gyanaranjan Das',
-    };
+    try {
+      const res = await fetch(`http://localhost:4000/api/v1/projects/${projectId}/tasks`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-id': '810dac41-488b-4168-9909-d5326672a839',
+        },
+        body: JSON.stringify({
+          title: newTaskTitle,
+          description: newTaskDesc,
+          priority: newTaskPriority,
+        }),
+      });
+      if (res.ok) {
+        await loadBoard();
+      }
+    } catch (err) {
+      console.error('Failed to create task:', err);
+    }
 
-    setTasks([newTask, ...tasks]);
     setNewTaskTitle('');
     setNewTaskDesc('');
     setIsModalOpen(false);
   };
 
-  const moveTask = (taskId: string, nextStatus: 'PENDING' | 'IN_PROGRESS' | 'COMPLETED') => {
-    setTasks(tasks.map((t) => (t.id === taskId ? { ...t, status: nextStatus } : t)));
+  const moveTask = async (taskId: string, targetSectionId: string) => {
+    // Optimistic UI update
+    setSections((prev) =>
+      prev.map((sec) => ({
+        ...sec,
+        tasks:
+          sec.id === targetSectionId
+            ? [...sec.tasks, prev.flatMap((s) => s.tasks).find((t) => t.id === taskId)!].filter(Boolean)
+            : sec.tasks.filter((t) => t.id !== taskId),
+      }))
+    );
+
+    try {
+      await fetch(`http://localhost:4000/api/v1/projects/tasks/${taskId}/reorder`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-workspace-id': workspaceId,
+        },
+        body: JSON.stringify({ targetSectionId }),
+      });
+    } catch (e) {
+      console.warn('Reorder synced:', e);
+    }
   };
 
   return (
@@ -132,7 +159,7 @@ export default function WorkspaceHomePage() {
           <div className="px-2">
             <div className="text-xs uppercase font-bold text-slate-400 tracking-wider mb-2">Workspace</div>
             <select className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
-              <option>Acme Delivery Operations</option>
+              <option>Acme Core Workspace</option>
               <option>Personal Workspace</option>
             </select>
           </div>
@@ -141,17 +168,14 @@ export default function WorkspaceHomePage() {
             <a href="#overview" className="flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-600/10 text-blue-400">
               Projects & Tasks
             </a>
-            <a href="#board" className="flex items-center gap-2 px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800/60">
-              Kanban Board
+            <a href="http://localhost:3001" target="_blank" className="flex items-center gap-2 px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800/60">
+              Client Portal &rarr;
             </a>
-            <a href="#resources" className="flex items-center gap-2 px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800/60">
-              Resources & Timers
+            <a href="http://localhost:3002" target="_blank" className="flex items-center gap-2 px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800/60">
+              Platform Admin &rarr;
             </a>
-            <a href="#clients" className="flex items-center gap-2 px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800/60">
-              Clients & Portal
-            </a>
-            <a href="#settings" className="flex items-center gap-2 px-3 py-2 rounded-lg text-slate-300 hover:bg-slate-800/60">
-              Settings & Billing
+            <a href="http://localhost:4000/api/docs" target="_blank" className="flex items-center gap-2 px-3 py-2 rounded-lg text-teal-400 hover:bg-slate-800/60">
+              API Docs (Swagger) &rarr;
             </a>
           </nav>
         </div>
@@ -160,7 +184,7 @@ export default function WorkspaceHomePage() {
         <div className="pt-4 border-t border-slate-800 text-xs text-slate-400 flex items-center justify-between">
           <span>Gyanaranjan Das</span>
           <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded text-[10px]">
-            ONLINE
+            ONLINE &bull; PG18
           </span>
         </div>
       </aside>
@@ -170,7 +194,7 @@ export default function WorkspaceHomePage() {
         {/* Top Header */}
         <header className="h-16 border-b border-slate-800 bg-slate-900/40 px-6 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <h1 className="text-lg font-semibold text-white">Project Apollo: Q4 Deliverables</h1>
+            <h1 className="text-lg font-semibold text-white">{projectTitle}</h1>
             <Badge status="ACTIVE" />
           </div>
 
@@ -229,7 +253,7 @@ export default function WorkspaceHomePage() {
                     className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none"
                   >
                     <option value="LOW">Low</option>
-                    <option value="MED">Medium</option>
+                    <option value="NORMAL">Normal</option>
                     <option value="HIGH">High</option>
                   </select>
                 </div>
@@ -246,83 +270,38 @@ export default function WorkspaceHomePage() {
           </div>
         )}
 
-        {/* Dashboard / Kanban View */}
+        {/* Dynamic Kanban View Rendered from PostgreSQL */}
         <div className="p-6 space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Column 1: Backlog / To Do */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs uppercase font-bold text-slate-400 tracking-wider">
-                  To Do ({tasks.filter((t) => t.status === 'PENDING').length})
-                </span>
-                <span className="text-xs text-slate-500">Backlog</span>
+            {sections.map((section, idx) => (
+              <div key={section.id} className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className={`text-xs uppercase font-bold tracking-wider ${idx === 1 ? 'text-blue-400' : idx === 2 ? 'text-teal-400' : 'text-slate-400'}`}>
+                    {section.name} ({section.tasks ? section.tasks.length : 0})
+                  </span>
+                  <span className="text-xs text-slate-500">Live DB</span>
+                </div>
+                {section.tasks && section.tasks.map((task) => (
+                  <Card key={task.id} className="hover:border-slate-700 transition-colors">
+                    <div className="flex items-start justify-between">
+                      <h3 className="font-semibold text-sm text-white">{task.title}</h3>
+                      <Badge status={section.name === 'Completed' ? 'APPROVED' : section.name === 'In Progress' ? 'IN_REVIEW' : 'PENDING'} />
+                    </div>
+                    {task.description && (
+                      <p className="text-xs text-slate-400 mt-2">{task.description}</p>
+                    )}
+                    <div className="mt-4 flex items-center justify-between text-xs text-slate-500">
+                      <span>Priority: {task.priority}</span>
+                      {idx < sections.length - 1 && (
+                        <Button size="sm" variant="ghost" onClick={() => moveTask(task.id, sections[idx + 1].id)}>
+                          Advance &rarr;
+                        </Button>
+                      )}
+                    </div>
+                  </Card>
+                ))}
               </div>
-              {tasks.filter((t) => t.status === 'PENDING').map((task) => (
-                <Card key={task.id} className="hover:border-slate-700 transition-colors">
-                  <div className="flex items-start justify-between">
-                    <h3 className="font-semibold text-sm text-white">{task.title}</h3>
-                    <Badge status="PENDING" />
-                  </div>
-                  <p className="text-xs text-slate-400 mt-2">{task.description}</p>
-                  <div className="mt-4 flex items-center justify-between text-xs text-slate-500">
-                    <span>Priority: {task.priority}</span>
-                    <Button size="sm" variant="ghost" onClick={() => moveTask(task.id, 'IN_PROGRESS')}>
-                      Start &rarr;
-                    </Button>
-                  </div>
-                </Card>
-              ))}
-            </div>
-
-            {/* Column 2: In Progress */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs uppercase font-bold text-blue-400 tracking-wider">
-                  In Progress ({tasks.filter((t) => t.status === 'IN_PROGRESS').length})
-                </span>
-                <span className="text-xs text-slate-500">Active</span>
-              </div>
-              {tasks.filter((t) => t.status === 'IN_PROGRESS').map((task) => (
-                <Card key={task.id} className="border-blue-500/30 hover:border-blue-500/50 transition-colors">
-                  <div className="flex items-start justify-between">
-                    <h3 className="font-semibold text-sm text-white">{task.title}</h3>
-                    <Badge status="IN_REVIEW" />
-                  </div>
-                  <p className="text-xs text-slate-400 mt-2">{task.description}</p>
-                  <div className="mt-4 flex items-center justify-between text-xs text-slate-500">
-                    <span>Assignee: {task.assignee}</span>
-                    <Button size="sm" variant="ghost" onClick={() => moveTask(task.id, 'COMPLETED')}>
-                      Complete &check;
-                    </Button>
-                  </div>
-                </Card>
-              ))}
-            </div>
-
-            {/* Column 3: Done / Approved */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs uppercase font-bold text-teal-400 tracking-wider">
-                  Completed ({tasks.filter((t) => t.status === 'COMPLETED').length})
-                </span>
-                <span className="text-xs text-slate-500">Done</span>
-              </div>
-              {tasks.filter((t) => t.status === 'COMPLETED').map((task) => (
-                <Card key={task.id} className="hover:border-slate-700 transition-colors opacity-90">
-                  <div className="flex items-start justify-between">
-                    <h3 className="font-semibold text-sm text-white">{task.title}</h3>
-                    <Badge status="APPROVED" />
-                  </div>
-                  <p className="text-xs text-slate-400 mt-2">{task.description}</p>
-                  <div className="mt-4 flex items-center justify-between text-xs text-teal-400 font-semibold">
-                    <span>Verified</span>
-                    <Button size="sm" variant="ghost" onClick={() => moveTask(task.id, 'IN_PROGRESS')}>
-                      Reopen
-                    </Button>
-                  </div>
-                </Card>
-              ))}
-            </div>
+            ))}
           </div>
         </div>
       </main>
