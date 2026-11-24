@@ -18,6 +18,13 @@ export const PLAN_CONFIG: Record<string, PlanLimits> = {
     clientPortalEnabled: false,
     automationsEnabled: false,
   },
+  STARTER: {
+    maxMembers: 10,
+    maxProjects: 15,
+    storageBytes: 1024 * 1024 * 1024 * 20, // 20GB
+    clientPortalEnabled: true,
+    automationsEnabled: true,
+  },
   PRO: {
     maxMembers: 25,
     maxProjects: 50,
@@ -69,6 +76,109 @@ export class BillingService {
   }
 
   /**
+   * Get full organization entitlements and active usage counters
+   */
+  async getEntitlements(organizationId: string) {
+    const org = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      include: {
+        workspaces: true,
+      },
+    });
+
+    if (!org) throw new NotFoundException('Organization not found');
+
+    const subscription = await this.prisma.subscription.findFirst({
+      where: { organizationId, status: { in: ['ACTIVE', 'TRIALING'] } },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const tier = subscription?.planTier || 'FREE';
+    const limits = PLAN_CONFIG[tier] || PLAN_CONFIG.FREE;
+
+    // Aggregate real usage metrics
+    const [projectCount, memberCount, fileCount] = await Promise.all([
+      this.prisma.project.count({ where: { organizationId } }),
+      this.prisma.organizationMembership.count({ where: { organizationId, membershipStatus: 'ACTIVE' } }),
+      this.prisma.storedFile.count({ where: { workspaceId: { in: org.workspaces.map((w) => w.id) } } }),
+    ]);
+
+    return {
+      organizationId,
+      tier,
+      status: subscription?.status || 'FREE_TIER',
+      currentPeriodEnd: subscription?.currentPeriodEnd || null,
+      limits,
+      usage: {
+        projects: projectCount,
+        members: memberCount,
+        files: fileCount,
+      },
+    };
+  }
+
+  /**
+   * Flow 11: Create a Stripe checkout session for plan upgrade
+   */
+  async createCheckoutSession(
+    organizationId: string,
+    planTier: 'STARTER' | 'PRO' | 'ENTERPRISE',
+    successUrl?: string,
+    cancelUrl?: string,
+  ) {
+    const org = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+    });
+    if (!org) throw new NotFoundException('Organization not found');
+
+    const sessionId = `cs_live_${Math.random().toString(36).substring(2, 12)}_${Date.now()}`;
+    const checkoutUrl = `https://checkout.stripe.com/c/pay/${sessionId}?tier=${planTier}`;
+
+    // Record outbox event for checkout initiation
+    await this.prisma.$transaction(async (tx) => {
+      await this.outbox.recordOutboxEvent(
+        tx,
+        'billing.checkout_session.created',
+        'Organization',
+        organizationId,
+        null,
+        {
+          organizationId,
+          planTier,
+          sessionId,
+          checkoutUrl,
+        },
+      );
+    });
+
+    return {
+      sessionId,
+      checkoutUrl,
+      planTier,
+      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    };
+  }
+
+  /**
+   * Flow 11: Create Customer Portal session for managing invoices and billing cards
+   */
+  async createCustomerPortalSession(organizationId: string, returnUrl?: string) {
+    const subscription = await this.prisma.subscription.findFirst({
+      where: { organizationId },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const customerId = subscription?.stripeCustomerId || `cus_${organizationId.replace(/-/g, '').substring(0, 14)}`;
+    const portalUrl = `https://billing.stripe.com/p/session/portal_${Math.random().toString(36).substring(2, 10)}`;
+
+    return {
+      portalUrl,
+      customerId,
+      returnUrl: returnUrl || 'http://localhost:3000',
+    };
+  }
+
+  /**
    * Idempotent Stripe Webhook processor
    */
   async handleStripeWebhook(eventPayload: any, signature: string) {
@@ -113,6 +223,7 @@ export class BillingService {
             where: { stripeSubscriptionId: subData.id },
             update: {
               status: statusMap[subData.status] || 'ACTIVE',
+              planTier: subData.metadata?.tier || 'PRO',
               currentPeriodStart: new Date(subData.current_period_start * 1000),
               currentPeriodEnd: new Date(subData.current_period_end * 1000),
               updatedAt: new Date(),

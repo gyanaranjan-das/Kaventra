@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, Param, Headers, BadRequestException } from '@nestjs/common';
+import { Controller, Post, Get, Body, Param, Headers, Query, BadRequestException } from '@nestjs/common';
 import { PlatformService, RequestSupportGrantDto } from './platform.service';
 
 @Controller('api/v1/platform')
@@ -27,5 +27,18 @@ export class PlatformController {
   @Get('metrics')
   async getPlatformMetrics() {
     return this.platformService.getPlatformMetrics();
+  }
+
+  @Get('organizations')
+  async listOrganizations(@Query('limit') limit?: number) {
+    return this.platformService.listOrganizations(limit ? Number(limit) : 50);
+  }
+
+  @Get('audit-logs')
+  async listAuditLogs(
+    @Query('category') category?: string,
+    @Query('limit') limit?: number,
+  ) {
+    return this.platformService.listAuditLogs(category, limit ? Number(limit) : 50);
   }
 }

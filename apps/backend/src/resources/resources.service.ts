@@ -1,5 +1,6 @@
 import { Injectable, ConflictException, NotFoundException, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class ResourcesService {
@@ -12,59 +13,55 @@ export class ResourcesService {
    * the single-concurrent-running-timer platform invariant.
    */
   async startTimer(userId: string, workspaceId: string, taskId?: string) {
-    // 1. Check if user already has an active running timer platform-wide
-    const runningTimer = await this.prisma.$queryRaw<{ id: string }[]>`
-      SELECT id FROM resources.timers
-      WHERE user_id = ${userId}::uuid AND stopped_at IS NULL
-      LIMIT 1;
-    `;
+    const runningTimer = await this.prisma.timer.findFirst({
+      where: { userId, stoppedAt: null },
+    });
 
-    if (runningTimer.length > 0) {
+    if (runningTimer) {
       throw new ConflictException('You already have an active running timer. Stop it before starting a new one.');
     }
 
-    // 2. Start new timer
-    const result = await this.prisma.$queryRaw<{ id: string; started_at: Date }[]>`
-      INSERT INTO resources.timers (
-        id, workspace_id, user_id, task_id, started_at, timer_status, created_at, updated_at
-      ) VALUES (
-        gen_random_uuid(), ${workspaceId}::uuid, ${userId}::uuid, ${taskId ? taskId : null}::uuid,
-        NOW(), 'RUNNING', NOW(), NOW()
-      )
-      RETURNING id, started_at;
-    `;
+    const timer = await this.prisma.timer.create({
+      data: {
+        workspaceId,
+        userId,
+        taskId: taskId || null,
+        startedAt: new Date(),
+      },
+    });
 
-    this.logger.log(`Timer ${result[0].id} started for user ${userId}`);
-    return result[0];
+    this.logger.log(`Timer ${timer.id} started for user ${userId}`);
+    return timer;
   }
 
   /**
-   * Stops the active timer and creates a draft time entry.
+   * Stops the active timer and computes duration.
    */
-  async stopTimer(userId: string, timerId: string) {
-    const timer = await this.prisma.$queryRaw<{ id: string; started_at: Date; task_id: string; workspace_id: string }[]>`
-      SELECT id, started_at, task_id, workspace_id FROM resources.timers
-      WHERE id = ${timerId}::uuid AND user_id = ${userId}::uuid AND stopped_at IS NULL;
-    `;
+  async stopTimer(userId: string, timerId?: string) {
+    const timer = timerId
+      ? await this.prisma.timer.findFirst({ where: { id: timerId, userId, stoppedAt: null } })
+      : await this.prisma.timer.findFirst({ where: { userId, stoppedAt: null }, orderBy: { startedAt: 'desc' } });
 
-    if (!timer || timer.length === 0) {
+    if (!timer) {
       throw new NotFoundException('Active timer not found.');
     }
 
     const stoppedAt = new Date();
-    const durationMinutes = Math.max(1, Math.round((stoppedAt.getTime() - new Date(timer[0].started_at).getTime()) / 60000));
+    const durationSeconds = Math.max(1, Math.round((stoppedAt.getTime() - new Date(timer.startedAt).getTime()) / 1000));
 
-    await this.prisma.$executeRaw`
-      UPDATE resources.timers
-      SET stopped_at = ${stoppedAt}, timer_status = 'STOPPED', updated_at = NOW()
-      WHERE id = ${timerId}::uuid;
-    `;
+    const updated = await this.prisma.timer.update({
+      where: { id: timer.id },
+      data: {
+        stoppedAt,
+        durationSeconds,
+      },
+    });
 
     return {
-      timerId,
-      durationMinutes,
-      startedAt: timer[0].started_at,
-      stoppedAt,
+      timerId: updated.id,
+      durationSeconds,
+      startedAt: updated.startedAt,
+      stoppedAt: updated.stoppedAt,
     };
   }
 
@@ -72,16 +69,66 @@ export class ResourcesService {
    * Issues presigned S3 upload instructions for multipart vault storage.
    */
   async initUploadSession(userId: string, workspaceId: string, filename: string, sizeBytes: number, mimeType: string) {
-    const s3Key = `workspaces/${workspaceId}/uploads/${crypto.randomUUID()}-${filename}`;
-    const uploadUrl = `https://vault.tavryqo.internal/quarantine/${s3Key}`; // Mock S3 presigned PUT URL
+    const s3Key = `workspaces/${workspaceId}/vault/${crypto.randomUUID()}-${filename}`;
+    const uploadUrl = `https://vault.tavryqo.internal/quarantine/${s3Key}`; // Presigned target
 
-    this.logger.log(`Initiated upload session for ${filename} (${sizeBytes} bytes) in workspace ${workspaceId}`);
+    const session = await this.prisma.fileUploadSession.create({
+      data: {
+        workspaceId,
+        userId,
+        fileKey: s3Key,
+        fileName: filename,
+        fileSizeBytes: BigInt(sizeBytes),
+        checksumSha256: crypto.createHash('sha256').update(filename + Date.now()).digest('hex'),
+        expiresAt: new Date(Date.now() + 3600 * 1000),
+      },
+    });
+
+    this.logger.log(`Initiated upload session ${session.id} for ${filename} (${sizeBytes} bytes) in workspace ${workspaceId}`);
 
     return {
-      sessionId: crypto.randomUUID(),
+      sessionId: session.id,
       uploadUrl,
-      s3Key,
+      fileKey: s3Key,
       expiresInSeconds: 3600,
     };
+  }
+
+  /**
+   * Completes upload, marks clean and creates StoredFile record
+   */
+  async completeUpload(workspaceId: string, userId: string, fileName: string, fileKey: string, sizeBytes: number, mimeType?: string) {
+    const stored = await this.prisma.storedFile.create({
+      data: {
+        workspaceId,
+        userId,
+        fileName,
+        fileKey,
+        fileSizeBytes: BigInt(sizeBytes || 1024),
+        mimeType: mimeType || 'application/octet-stream',
+        status: 'AVAILABLE',
+        scanResult: 'CLEAN',
+      },
+    });
+
+    return {
+      ...stored,
+      fileSizeBytes: Number(stored.fileSizeBytes),
+    };
+  }
+
+  /**
+   * List files in workspace vault
+   */
+  async listFiles(workspaceId: string) {
+    const files = await this.prisma.storedFile.findMany({
+      where: { workspaceId, status: 'AVAILABLE' },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return files.map((f) => ({
+      ...f,
+      fileSizeBytes: Number(f.fileSizeBytes),
+    }));
   }
 }

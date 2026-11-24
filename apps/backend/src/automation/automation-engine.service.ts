@@ -31,6 +31,56 @@ export class AutomationEngineService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
+   * Create an automation rule for workspace
+   */
+  async createRule(workspaceId: string, data: { triggerEvent: string; conditions?: any; actions: any }) {
+    return this.prisma.automationRule.create({
+      data: {
+        workspaceId,
+        triggerEvent: data.triggerEvent,
+        status: 'ACTIVE',
+        conditions: data.conditions || [],
+        actions: data.actions || [],
+      },
+    });
+  }
+
+  /**
+   * List automation rules in workspace
+   */
+  async listRules(workspaceId: string) {
+    return this.prisma.automationRule.findMany({
+      where: { workspaceId },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  /**
+   * Toggle rule between ACTIVE and PAUSED
+   */
+  async toggleRuleStatus(ruleId: string) {
+    const rule = await this.prisma.automationRule.findUnique({
+      where: { id: ruleId },
+    });
+    if (!rule) throw new Error('Automation rule not found');
+
+    const nextStatus = rule.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
+    return this.prisma.automationRule.update({
+      where: { id: ruleId },
+      data: { status: nextStatus },
+    });
+  }
+
+  /**
+   * Delete automation rule
+   */
+  async deleteRule(ruleId: string) {
+    return this.prisma.automationRule.delete({
+      where: { id: ruleId },
+    });
+  }
+
+  /**
    * Evaluate automation rules against an emitted domain event
    */
   async evaluateEvent(workspaceId: string, eventName: string, eventData: Record<string, any>) {

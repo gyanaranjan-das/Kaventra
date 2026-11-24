@@ -524,6 +524,36 @@ model ReviewDecision {
   @@schema("collaboration")
 }
 
+model Channel {
+  id           String    @id @default(uuid()) @db.Uuid
+  workspaceId  String    @map("workspace_id") @db.Uuid
+  projectId    String?   @map("project_id") @db.Uuid
+  name         String    @db.VarChar(120)
+  topic        String?   @db.VarChar(255)
+  isPrivate    Boolean   @default(false) @map("is_private")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  messages     Message[]
+
+  @@index([workspaceId, projectId])
+  @@map("channels")
+  @@schema("collaboration")
+}
+
+model Message {
+  id           String    @id @default(uuid()) @db.Uuid
+  channelId    String    @map("channel_id") @db.Uuid
+  senderUserId String    @map("sender_user_id") @db.Uuid
+  content      String
+  attachments  Json      @default("[]")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  channel      Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@index([channelId, createdAt])
+  @@map("messages")
+  @@schema("collaboration")
+}
+
 // ============================================================================
 // 6. RESOURCES SCHEMA
 // ============================================================================
@@ -556,6 +586,23 @@ model FileUploadSession {
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@map("file_upload_sessions")
+  @@schema("resources")
+}
+
+model StoredFile {
+  id            String    @id @default(uuid()) @db.Uuid
+  workspaceId   String    @map("workspace_id") @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  fileName      String    @map("file_name") @db.VarChar(255)
+  fileKey       String    @map("file_key") @db.VarChar(512)
+  fileSizeBytes BigInt    @map("file_size_bytes")
+  mimeType      String?   @map("mime_type") @db.VarChar(120)
+  status        String    @default("AVAILABLE") @db.VarChar(32)
+  scanResult    String    @default("CLEAN") @map("scan_result") @db.VarChar(32)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([workspaceId, status])
+  @@map("stored_files")
   @@schema("resources")
 }
 

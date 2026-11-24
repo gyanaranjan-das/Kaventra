@@ -12,8 +12,31 @@ interface PlatformMetrics {
   timestamp: string;
 }
 
+interface TenantItem {
+  id: string;
+  name: string;
+  slug: string;
+  status: string;
+  planTier: string;
+  memberCount: number;
+  workspaceCount: number;
+  createdAt: string;
+}
+
+interface AuditRecordItem {
+  id: string;
+  eventCategory: string;
+  actionKey: string;
+  outcome: string;
+  actorType: string;
+  reason?: string;
+  recordedAt: string;
+}
+
 export default function PlatformAdminHomePage() {
   const [metrics, setMetrics] = useState<PlatformMetrics | null>(null);
+  const [tenants, setTenants] = useState<TenantItem[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditRecordItem[]>([]);
   const [activeGrant, setActiveGrant] = useState<{
     id: string;
     targetOrg: string;
@@ -28,21 +51,25 @@ export default function PlatformAdminHomePage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [operatorUserId] = useState('810dac41-488b-4168-9909-d5326672a839');
 
-  const fetchMetrics = async () => {
+  const fetchData = async () => {
     try {
-      const res = await fetch('http://localhost:4000/api/v1/platform/metrics');
-      if (res.ok) {
-        const data = await res.json();
-        setMetrics(data);
-      }
+      const [metricRes, orgRes, auditRes] = await Promise.all([
+        fetch('http://localhost:4000/api/v1/platform/metrics'),
+        fetch('http://localhost:4000/api/v1/platform/organizations'),
+        fetch('http://localhost:4000/api/v1/platform/audit-logs'),
+      ]);
+
+      if (metricRes.ok) setMetrics(await metricRes.json());
+      if (orgRes.ok) setTenants(await orgRes.json());
+      if (auditRes.ok) setAuditLogs(await auditRes.json());
     } catch (e) {
-      console.warn('Unable to load platform metrics from backend:', e);
+      console.warn('Unable to load platform data from backend:', e);
     }
   };
 
   useEffect(() => {
-    fetchMetrics();
-    const interval = setInterval(fetchMetrics, 10000);
+    fetchData();
+    const interval = setInterval(fetchData, 10000);
     return () => clearInterval(interval);
   }, []);
 
@@ -71,7 +98,7 @@ export default function PlatformAdminHomePage() {
           reason: formReason,
           expiresAt: grant.expiresAt || new Date(Date.now() + duration * 60 * 1000).toISOString(),
         });
-        await fetchMetrics();
+        await fetchData();
       } else {
         const err = await res.json();
         console.warn('Grant creation warning:', err);
@@ -97,7 +124,7 @@ export default function PlatformAdminHomePage() {
         }),
       });
       setActiveGrant(null);
-      await fetchMetrics();
+      await fetchData();
     } catch (e) {
       console.warn('Error revoking grant:', e);
       setActiveGrant(null);
@@ -233,6 +260,97 @@ export default function PlatformAdminHomePage() {
             >
               {isSubmitting ? 'Authorizing in PostgreSQL...' : 'Authorize & Activate Time-Bound Grant'}
             </Button>
+          </div>
+        </Card>
+
+        {/* Tenant Directory Table */}
+        <Card className="border-slate-800 bg-slate-900/60 p-6 space-y-4">
+          <div className="flex justify-between items-center">
+            <div>
+              <h2 className="text-base font-bold text-white">Tenant Directory & Quota Status</h2>
+              <p className="text-xs text-slate-400">All registered organizations, active workspaces, and plan tiers.</p>
+            </div>
+            <span className="text-xs font-mono text-slate-400">Total: {tenants.length}</span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-800 text-slate-400 uppercase text-[10px]">
+                <tr>
+                  <th className="py-2.5">Organization</th>
+                  <th className="py-2.5">Tenant Slug</th>
+                  <th className="py-2.5">Plan Tier</th>
+                  <th className="py-2.5">Members</th>
+                  <th className="py-2.5">Workspaces</th>
+                  <th className="py-2.5">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60 text-slate-300">
+                {tenants.map((t) => (
+                  <tr key={t.id}>
+                    <td className="py-2.5 font-bold text-white">{t.name}</td>
+                    <td className="py-2.5 font-mono text-slate-400">{t.slug}</td>
+                    <td className="py-2.5">
+                      <span className="bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded font-mono text-[10px]">
+                        {t.planTier}
+                      </span>
+                    </td>
+                    <td className="py-2.5">{t.memberCount} active</td>
+                    <td className="py-2.5">{t.workspaceCount} isolated</td>
+                    <td className="py-2.5">
+                      <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded text-[10px]">
+                        {t.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+
+        {/* Security Audit Log Explorer Table */}
+        <Card className="border-slate-800 bg-slate-900/60 p-6 space-y-4">
+          <div>
+            <h2 className="text-base font-bold text-white">Platform Security Audit Log Explorer</h2>
+            <p className="text-xs text-slate-400">High-severity access events permanently audited into <code>audit.audit_records</code>.</p>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-800 text-slate-400 uppercase text-[10px]">
+                <tr>
+                  <th className="py-2.5">Timestamp</th>
+                  <th className="py-2.5">Action Key</th>
+                  <th className="py-2.5">Category</th>
+                  <th className="py-2.5">Outcome</th>
+                  <th className="py-2.5">Reason / Justification</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60 text-slate-300">
+                {auditLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="text-center py-6 text-slate-500">No security audit logs recorded yet.</td>
+                  </tr>
+                ) : (
+                  auditLogs.map((a) => (
+                    <tr key={a.id}>
+                      <td className="py-2.5 text-slate-400 font-mono text-[10px]">
+                        {new Date(a.recordedAt).toLocaleString()}
+                      </td>
+                      <td className="py-2.5 font-mono text-white font-semibold">{a.actionKey}</td>
+                      <td className="py-2.5 text-rose-400 font-mono text-[10px]">{a.eventCategory}</td>
+                      <td className="py-2.5">
+                        <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded text-[10px]">
+                          {a.outcome}
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-slate-400">{a.reason || 'Automated verification'}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </Card>
       </main>

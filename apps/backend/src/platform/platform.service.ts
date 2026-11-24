@@ -159,4 +159,52 @@ export class PlatformService {
       timestamp: new Date().toISOString(),
     };
   }
+
+  /**
+   * Flow 14: List tenant directory with tier & usage summary
+   */
+  async listOrganizations(limit = 50) {
+    const orgs = await this.prisma.organization.findMany({
+      take: limit,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        workspaces: {
+          select: { id: true, name: true, slug: true },
+        },
+        memberships: {
+          select: { id: true },
+        },
+      },
+    });
+
+    const orgIds = orgs.map((o) => o.id);
+    const subs = await this.prisma.subscription.findMany({
+      where: { organizationId: { in: orgIds } },
+      orderBy: { createdAt: 'desc' },
+    });
+    const subMap = new Map(subs.map((s) => [s.organizationId, s.planTier]));
+
+    return orgs.map((o) => ({
+      id: o.id,
+      name: o.name,
+      slug: o.slug,
+      status: o.organizationStatus,
+      createdAt: o.createdAt,
+      planTier: subMap.get(o.id) || 'FREE',
+      memberCount: o.memberships.length,
+      workspaceCount: o.workspaces.length,
+      workspaces: o.workspaces,
+    }));
+  }
+
+  /**
+   * Flow 14: Query platform security audit log explorer
+   */
+  async listAuditLogs(category?: string, limit = 50) {
+    return this.prisma.auditRecord.findMany({
+      where: category ? { eventCategory: category } : undefined,
+      orderBy: { recordedAt: 'desc' },
+      take: limit,
+    });
+  }
 }
