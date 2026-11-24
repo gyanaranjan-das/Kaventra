@@ -1,0 +1,28 @@
+{
+  "name": "tavryqo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Unified Project & Client Delivery Operating System",
+  "packageManager": "pnpm@9.1.0",
+  "author": "Gyanaranjan Das <dasgyanaranjan835@gmail.com>",
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "clean": "turbo run clean && rm -rf node_modules",
+    "db:generate": "turbo run db:generate",
+    "db:migrate": "turbo run db:migrate"
+  },
+  "devDependencies": {
+    "turbo": "^2.0.0",
+    "typescript": "^5.4.5",
+    "prettier": "^3.2.5",
+    "eslint": "^8.57.0"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}

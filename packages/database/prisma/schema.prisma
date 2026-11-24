@@ -1,0 +1,418 @@
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  schemas    = [
+    "identity",
+    "organization",
+    "authorization",
+    "projects",
+    "collaboration",
+    "client",
+    "resources",
+    "analytics",
+    "integrations",
+    "automation",
+    "billing",
+    "platform",
+    "audit"
+  ]
+}
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["multiSchema"]
+}
+
+// ============================================================================
+// 1. IDENTITY SCHEMA
+// ============================================================================
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  displayName     String    @map("display_name") @db.VarChar(160)
+  firstName       String?   @map("first_name") @db.VarChar(100)
+  lastName        String?   @map("last_name") @db.VarChar(100)
+  avatarFileId    String?   @map("avatar_file_id") @db.Uuid
+  accountStatus   String    @default("ACTIVE") @map("account_status") @db.VarChar(24)
+  locale          String?   @default("en-US") @db.VarChar(20)
+  timezone        String?   @default("UTC") @db.VarChar(64)
+  deactivatedAt   DateTime? @map("deactivated_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Relations
+  emails          UserEmail[]
+  credentials     UserCredential[]
+  externalAuths   ExternalIdentity[]
+  sessions        Session[]
+  mfaFactors      MfaFactor[]
+  passkeys        Passkey[]
+
+  @@map("users")
+  @@schema("identity")
+}
+
+model UserEmail {
+  id                 String    @id @default(uuid()) @db.Uuid
+  userId             String    @map("user_id") @db.Uuid
+  email              String    @db.VarChar(320)
+  normalizedEmail    String    @unique @map("normalized_email") @db.VarChar(320)
+  verificationStatus String    @default("PENDING") @map("verification_status") @db.VarChar(20)
+  isPrimary          Boolean   @default(false) @map("is_primary")
+  verifiedAt         DateTime? @map("verified_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user               User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("user_emails")
+  @@schema("identity")
+}
+
+model UserCredential {
+  id                 String    @id @default(uuid()) @db.Uuid
+  userId             String    @map("user_id") @db.Uuid
+  credentialType     String    @map("credential_type") @db.VarChar(24)
+  passwordHash       String?   @map("password_hash") @db.VarChar(255)
+  credentialStatus   String    @default("ACTIVE") @map("credential_status") @db.VarChar(20)
+  passwordChangedAt  DateTime? @map("password_changed_at") @db.Timestamptz(6)
+  revokedAt          DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user               User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("user_credentials")
+  @@schema("identity")
+}
+
+model ExternalIdentity {
+  id                 String    @id @default(uuid()) @db.Uuid
+  userId             String    @map("user_id") @db.Uuid
+  issuer             String    @db.VarChar(512)
+  subject            String    @db.VarChar(512)
+  providerKey        String    @map("provider_key") @db.VarChar(64)
+  emailClaim         String?   @map("email_claim") @db.VarChar(320)
+  linkedAt           DateTime  @default(now()) @map("linked_at") @db.Timestamptz(6)
+  lastAuthenticatedAt DateTime? @map("last_authenticated_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user               User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([issuer, subject])
+  @@map("external_identities")
+  @@schema("identity")
+}
+
+model Session {
+  id                   String    @id @default(uuid()) @db.Uuid
+  userId               String    @map("user_id") @db.Uuid
+  verifierHash         String    @map("verifier_hash") @db.VarChar(255)
+  sessionStatus        String    @default("ACTIVE") @map("session_status") @db.VarChar(20)
+  authenticationMethod String    @map("authentication_method") @db.VarChar(32)
+  mfaVerifiedAt        DateTime? @map("mfa_verified_at") @db.Timestamptz(6)
+  deviceMetadata       Json?     @map("device_metadata")
+  ipAddress            String?   @map("ip_address") @db.VarChar(64)
+  userAgentHash        String?   @map("user_agent_hash") @db.VarChar(128)
+  expiresAt            DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt            DateTime? @map("revoked_at") @db.Timestamptz(6)
+  lastSeenAt           DateTime? @map("last_seen_at") @db.Timestamptz(6)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user                 User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, expiresAt])
+  @@map("sessions")
+  @@schema("identity")
+}
+
+model MfaFactor {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  factorType    String    @map("factor_type") @db.VarChar(24)
+  factorName    String?   @map("factor_name") @db.VarChar(120)
+  factorStatus  String    @default("ACTIVE") @map("factor_status") @db.VarChar(20)
+  isPrimary     Boolean   @default(false) @map("is_primary")
+  verifiedAt    DateTime? @map("verified_at") @db.Timestamptz(6)
+  lastUsedAt    DateTime? @map("last_used_at") @db.Timestamptz(6)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user          User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("mfa_factors")
+  @@schema("identity")
+}
+
+model Passkey {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  credentialId Bytes     @map("credential_id")
+  publicKey    Bytes     @map("public_key")
+  signCount    BigInt    @default(0) @map("sign_count")
+  transports   Json?
+  displayName  String?   @map("display_name") @db.VarChar(120)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(6)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  user         User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([credentialId])
+  @@map("passkeys")
+  @@schema("identity")
+}
+
+// ============================================================================
+// 2. ORGANIZATION SCHEMA
+// ============================================================================
+
+model Organization {
+  id                 String    @id @default(uuid()) @db.Uuid
+  name               String    @db.VarChar(180)
+  slug               String    @unique @db.VarChar(100)
+  description        String?
+  organizationStatus String    @default("ACTIVE") @map("organization_status") @db.VarChar(24)
+  createdByUserId    String    @map("created_by_user_id") @db.Uuid
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspaces         Workspace[]
+  memberships        OrganizationMembership[]
+  teams              Team[]
+
+  @@map("organizations")
+  @@schema("organization")
+}
+
+model Workspace {
+  id                 String    @id @default(uuid()) @db.Uuid
+  organizationId     String?   @map("organization_id") @db.Uuid
+  ownerUserId        String?   @map("owner_user_id") @db.Uuid
+  workspaceType      String    @map("workspace_type") @db.VarChar(24) // 'PERSONAL' | 'ORGANIZATION'
+  name               String    @db.VarChar(180)
+  slug               String?   @db.VarChar(100)
+  workspaceStatus    String    @default("ACTIVE") @map("workspace_status") @db.VarChar(24)
+  createdByUserId    String    @map("created_by_user_id") @db.Uuid
+  archivedAt         DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization       Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  memberships        WorkspaceMembership[]
+  projects           Project[]
+
+  @@unique([id, organizationId])
+  @@map("workspaces")
+  @@schema("organization")
+}
+
+model OrganizationMembership {
+  id                 String    @id @default(uuid()) @db.Uuid
+  organizationId     String    @map("organization_id") @db.Uuid
+  userId             String    @map("user_id") @db.Uuid
+  membershipStatus   String    @default("ACTIVE") @map("membership_status") @db.VarChar(20)
+  joinedAt           DateTime  @default(now()) @map("joined_at") @db.Timestamptz(6)
+  removedAt          DateTime? @map("removed_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, userId])
+  @@map("organization_memberships")
+  @@schema("organization")
+}
+
+model WorkspaceMembership {
+  id                 String    @id @default(uuid()) @db.Uuid
+  workspaceId        String    @map("workspace_id") @db.Uuid
+  userId             String    @map("user_id") @db.Uuid
+  membershipStatus   String    @default("ACTIVE") @map("membership_status") @db.VarChar(20)
+  joinedAt           DateTime  @default(now()) @map("joined_at") @db.Timestamptz(6)
+  removedAt          DateTime? @map("removed_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, userId])
+  @@map("workspace_memberships")
+  @@schema("organization")
+}
+
+model Team {
+  id                 String    @id @default(uuid()) @db.Uuid
+  organizationId     String?   @map("organization_id") @db.Uuid
+  workspaceId        String?   @map("workspace_id") @db.Uuid
+  name               String    @db.VarChar(120)
+  description        String?
+  teamStatus         String    @default("ACTIVE") @map("team_status") @db.VarChar(20)
+  createdByUserId    String    @map("created_by_user_id") @db.Uuid
+  archivedAt         DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization       Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  memberships        TeamMembership[]
+
+  @@map("teams")
+  @@schema("organization")
+}
+
+model TeamMembership {
+  id                 String    @id @default(uuid()) @db.Uuid
+  teamId             String    @map("team_id") @db.Uuid
+  userId             String    @map("user_id") @db.Uuid
+  membershipStatus   String    @default("ACTIVE") @map("membership_status") @db.VarChar(20)
+  joinedAt           DateTime  @default(now()) @map("joined_at") @db.Timestamptz(6)
+  removedAt          DateTime? @map("removed_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  team               Team      @relation(fields: [teamId], references: [id], onDelete: Restrict)
+
+  @@unique([teamId, userId])
+  @@map("team_memberships")
+  @@schema("organization")
+}
+
+// ============================================================================
+// 3. PROJECTS SCHEMA
+// ============================================================================
+
+model Project {
+  id                 String    @id @default(uuid()) @db.Uuid
+  organizationId     String?   @map("organization_id") @db.Uuid
+  workspaceId        String    @map("workspace_id") @db.Uuid
+  name               String    @db.VarChar(180)
+  slug               String?   @db.VarChar(100)
+  description        String?
+  projectKey         String?   @map("project_key") @db.VarChar(20)
+  status             String    @default("ACTIVE") @db.VarChar(24)
+  priority           String    @default("NORMAL") @db.VarChar(20)
+  startDate          DateTime? @map("start_date") @db.Date
+  targetDate         DateTime? @map("target_date") @db.Date
+  workflowVersionId  String?   @map("workflow_version_id") @db.Uuid
+  createdByUserId    String    @map("created_by_user_id") @db.Uuid
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  tasks              Task[]
+  sections           ProjectSection[]
+
+  @@unique([id, workspaceId])
+  @@map("projects")
+  @@schema("projects")
+}
+
+model ProjectSection {
+  id                 String    @id @default(uuid()) @db.Uuid
+  projectId          String    @map("project_id") @db.Uuid
+  name               String    @db.VarChar(100)
+  description        String?
+  position           Decimal   @default(0) @db.Decimal(18, 6)
+  isDefault          Boolean   @default(false) @map("is_default")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  project            Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  tasks              Task[]
+
+  @@unique([id, projectId])
+  @@map("project_sections")
+  @@schema("projects")
+}
+
+model Task {
+  id                 String    @id @default(uuid()) @db.Uuid
+  organizationId     String?   @map("organization_id") @db.Uuid
+  workspaceId        String    @map("workspace_id") @db.Uuid
+  projectId          String    @map("project_id") @db.Uuid
+  parentTaskId       String?   @map("parent_task_id") @db.Uuid
+  sectionId          String?   @map("section_id") @db.Uuid
+  workflowStatusId   String?   @map("workflow_status_id") @db.Uuid
+  workflowVersionId  String?   @map("workflow_version_id") @db.Uuid
+
+  title              String    @db.VarChar(240)
+  description        String?
+  taskKey            String?   @map("task_key") @db.VarChar(32)
+  priority           String    @default("NORMAL") @db.VarChar(20)
+  taskType           String    @default("TASK") @map("task_type") @db.VarChar(32)
+  startDate          DateTime? @map("start_date") @db.Date
+  dueDate            DateTime? @map("due_date") @db.Date
+  completedAt        DateTime? @map("completed_at") @db.Timestamptz(6)
+  estimatedMinutes   Int?      @map("estimated_minutes")
+  position           Decimal   @default(0) @db.Decimal(18, 6)
+  isArchived         Boolean   @default(false) @map("is_archived")
+  createdByUserId    String    @map("created_by_user_id") @db.Uuid
+  version            Int       @default(1)
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  project            Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  section            ProjectSection? @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  parentTask         Task?     @relation("SubtaskRelation", fields: [parentTaskId], references: [id], onDelete: Restrict)
+  subtasks           Task[]    @relation("SubtaskRelation")
+
+  @@unique([id, projectId])
+  @@index([workspaceId, dueDate])
+  @@index([projectId, position])
+  @@map("tasks")
+  @@schema("projects")
+}
+
+// ============================================================================
+// 4. AUDIT & OUTBOX SCHEMA
+// ============================================================================
+
+model OutboxEvent {
+  id                 String    @id @default(uuid()) @db.Uuid
+  eventKey           String    @map("event_key") @db.VarChar(180)
+  eventVersion       Int       @default(1) @map("event_version")
+  producerModule     String    @map("producer_module") @db.VarChar(64)
+  aggregateType      String?   @map("aggregate_type") @db.VarChar(64)
+  aggregateId        String?   @map("aggregate_id") @db.Uuid
+  organizationId     String?   @map("organization_id") @db.Uuid
+  workspaceId        String?   @map("workspace_id") @db.Uuid
+  correlationId      String?   @map("correlation_id") @db.Uuid
+  causationId        String?   @map("causation_id") @db.Uuid
+  payload            Json
+  deliveryStatus     String    @default("PENDING") @map("delivery_status") @db.VarChar(24)
+  availableAt        DateTime  @default(now()) @map("available_at") @db.Timestamptz(6)
+  leaseOwner         String?   @map("lease_owner") @db.VarChar(160)
+  leaseExpiresAt     DateTime? @map("lease_expires_at") @db.Timestamptz(6)
+  publishedAt        DateTime? @map("published_at") @db.Timestamptz(6)
+  attemptCount       Int       @default(0) @map("attempt_count")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([deliveryStatus, availableAt, createdAt])
+  @@map("outbox_events")
+  @@schema("audit")
+}
+
+model AuditRecord {
+  id                 String    @id @default(uuid()) @db.Uuid
+  eventCategory      String    @map("event_category") @db.VarChar(48)
+  actionKey          String    @map("action_key") @db.VarChar(120)
+  outcome            String    @db.VarChar(24)
+  actorType          String    @map("actor_type") @db.VarChar(32)
+  actorUserId        String?   @map("actor_user_id") @db.Uuid
+  organizationId     String?   @map("organization_id") @db.Uuid
+  workspaceId        String?   @map("workspace_id") @db.Uuid
+  targetType         String?   @map("target_type") @db.VarChar(64)
+  targetId           String?   @map("target_id") @db.Uuid
+  reason             String?
+  correlationId      String?   @map("correlation_id") @db.Uuid
+  metadata           Json?
+  occurredAt         DateTime  @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  recordedAt         DateTime  @default(now()) @map("recorded_at") @db.Timestamptz(6)
+
+  @@index([workspaceId, occurredAt])
+  @@index([organizationId, occurredAt])
+  @@map("audit_records")
+  @@schema("audit")
+}
