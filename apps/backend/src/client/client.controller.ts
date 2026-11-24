@@ -1,9 +1,21 @@
-import { Controller, Post, Get, Body, Param, Headers, BadRequestException } from '@nestjs/common';
+import { Controller, Post, Get, Body, Param, Query, Headers, BadRequestException } from '@nestjs/common';
 import { ClientService, CreateClientContactDto, SubmitDeliverableVersionDto, ReviewDecisionDto } from './client.service';
 
 @Controller('api/v1/client')
 export class ClientController {
   constructor(private readonly clientService: ClientService) {}
+
+  @Get('contacts/validate-invite')
+  async validateInvite(@Query('contactId') contactId: string) {
+    if (!contactId) throw new BadRequestException('contactId query parameter is required');
+    return this.clientService.validateInvite(contactId);
+  }
+
+  @Post('contacts/accept-invite')
+  async acceptInvite(@Body() body: { contactId: string }) {
+    if (!body?.contactId) throw new BadRequestException('contactId is required');
+    return this.clientService.acceptInvite(body.contactId);
+  }
 
   @Post('contacts/invite')
   async inviteClientContact(

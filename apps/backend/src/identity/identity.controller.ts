@@ -55,4 +55,51 @@ export class IdentityController {
     res.clearCookie('tavryqo_session');
     return { success: true, message: 'Logged out successfully.' };
   }
+
+  // ==========================================
+  // WebAuthn Passkeys Endpoints (Flow 1)
+  // ==========================================
+
+  @Post('passkeys/register-options')
+  async getPasskeyRegisterOptions(@Body() body: { userId: string }) {
+    return this.identityService.generatePasskeyRegisterOptions(body.userId);
+  }
+
+  @Post('passkeys/verify-registration')
+  async verifyPasskeyRegistration(@Body() body: { userId: string; credential: any }) {
+    return this.identityService.verifyPasskeyRegistration(body.userId, body.credential);
+  }
+
+  @Post('passkeys/login-options')
+  async getPasskeyLoginOptions(@Body() body: { email: string }) {
+    return this.identityService.generatePasskeyLoginOptions(body.email);
+  }
+
+  @Post('passkeys/verify-login')
+  @HttpCode(HttpStatus.OK)
+  async verifyPasskeyLogin(
+    @Body() body: { userId: string; assertionResponse?: any },
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.identityService.verifyPasskeyLogin(body.userId, {
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+
+    res.cookie('tavryqo_session', result.sessionToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      expires: result.expiresAt,
+    });
+
+    return {
+      verified: true,
+      userId: result.userId,
+      displayName: result.displayName,
+      sessionId: result.sessionId,
+      expiresAt: result.expiresAt,
+    };
+  }
 }

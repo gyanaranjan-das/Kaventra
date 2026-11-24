@@ -1,0 +1,39 @@
+{
+  "snapshotId": "tavryqo_backup_2026-11-24T18-42-58-695Z",
+  "timestamp": "2026-11-24T18:42:58.695Z",
+  "databaseEngine": "PostgreSQL 16+ / 18.6",
+  "schemas": [
+    "identity",
+    "organization",
+    "authorization",
+    "projects",
+    "collaboration",
+    "client",
+    "resources",
+    "analytics",
+    "integrations",
+    "automation",
+    "billing",
+    "platform",
+    "audit"
+  ],
+  "retentionPolicyDays": 365,
+  "outboxRetentionDays": 7,
+  "tableCounts": {
+    "identity.users": 1,
+    "organization.organizations": 1,
+    "organization.workspaces": 2,
+    "projects.projects": 2,
+    "projects.tasks": 6,
+    "projects.task_dependencies": 1,
+    "collaboration.channels": 1,
+    "collaboration.messages": 1,
+    "client.clients": 1,
+    "client.client_contacts": 1,
+    "client.deliverables": 1,
+    "audit.outbox_events": 8,
+    "audit.audit_records": 1
+  },
+  "executionDurationMs": 164,
+  "sha256": "abac49cd378aa0eaa636b758df69745578a6bc65a5a53df6f2afc780e0090df3"
+}

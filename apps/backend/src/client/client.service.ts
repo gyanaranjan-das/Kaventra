@@ -306,4 +306,74 @@ export class ClientService {
     if (!deliverable) throw new NotFoundException('Deliverable not found');
     return deliverable;
   }
+
+  /**
+   * Flow 6: Validate an invitation for a client contact
+   */
+  async validateInvite(contactId: string) {
+    const contact = await this.prisma.clientContact.findUnique({
+      where: { id: contactId },
+      include: {
+        client: true,
+      },
+    });
+    if (!contact) {
+      throw new NotFoundException('Invitation not found or invalid');
+    }
+    return {
+      contactId: contact.id,
+      fullName: contact.fullName,
+      email: contact.email,
+      portalRole: contact.portalRole,
+      invitationStatus: contact.invitationStatus,
+      invitedAt: contact.invitedAt,
+      clientId: contact.clientId,
+      clientName: contact.client.name,
+      workspaceId: contact.client.workspaceId,
+    };
+  }
+
+  /**
+   * Flow 6: Accept an invitation and activate client portal access
+   */
+  async acceptInvite(contactId: string) {
+    const contact = await this.prisma.clientContact.findUnique({
+      where: { id: contactId },
+      include: { client: true },
+    });
+    if (!contact) {
+      throw new NotFoundException('Invitation not found or invalid');
+    }
+
+    const updated = await this.prisma.clientContact.update({
+      where: { id: contactId },
+      data: {
+        invitationStatus: 'ACCEPTED',
+      },
+    });
+
+    await this.outbox.recordOutboxEvent(
+      this.prisma,
+      'client.contact.accepted',
+      'ClientContact',
+      contact.id,
+      contact.client.workspaceId,
+      {
+        contactId: contact.id,
+        clientId: contact.clientId,
+        email: contact.email,
+        workspaceId: contact.client.workspaceId,
+      },
+      { clientContactId: contact.id },
+    );
+
+    return {
+      success: true,
+      contactId: updated.id,
+      invitationStatus: updated.invitationStatus,
+      clientName: contact.client.name,
+      email: updated.email,
+      fullName: updated.fullName,
+    };
+  }
 }

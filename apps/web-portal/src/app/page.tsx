@@ -128,6 +128,8 @@ export default function ClientPortalHomePage() {
 
         <div className="flex items-center gap-4 text-xs text-slate-300">
           <nav className="hidden sm:flex items-center gap-3 mr-4 text-slate-400">
+            <a href="/accept-invite" className="text-teal-400 hover:text-teal-300 font-medium transition-colors">✉️ Invite Flow</a>
+            <span className="text-slate-700">&bull;</span>
             <a href="http://localhost:3000" className="hover:text-white transition-colors">🏢 Workspace</a>
             <span className="text-slate-700">&bull;</span>
             <a href="http://localhost:3002" className="hover:text-white transition-colors">🛡️ Admin</a>
