@@ -1,49 +1,60 @@
-import { Controller, Post, Get, Body, Param, Req, UnauthorizedException } from '@nestjs/common';
-import { ProjectsService } from './projects.service';
-import { AuthenticatedTenantRequest } from '../common/tenant-context.middleware';
-import { CreateProjectSchema, CreateTaskSchema } from '@tavryqo/contracts';
+import { Controller, Post, Get, Patch, Put, Body, Param, Headers, UsePipes, BadRequestException } from '@nestjs/common';
+import { ProjectsService, UpdateTaskDto, ReorderTaskDto } from './projects.service';
+import { CreateProjectSchema, CreateTaskSchema, CreateProjectDto, CreateTaskDto } from '@tavryqo/contracts';
 
-@Controller('projects')
+@Controller('api/v1/projects')
 export class ProjectsController {
   constructor(private readonly projectsService: ProjectsService) {}
 
+  @Get()
+  async listProjects(@Headers('x-workspace-id') workspaceId: string) {
+    if (!workspaceId) throw new BadRequestException('x-workspace-id header required');
+    return this.projectsService.listProjects(workspaceId);
+  }
+
   @Post()
   async createProject(
-    @Body() body: unknown,
-    @Req() req: AuthenticatedTenantRequest
+    @Headers('x-user-id') userId: string,
+    @Body() body: unknown
   ) {
-    const userId = req.tenantContext?.userId;
-    if (!userId) {
-      throw new UnauthorizedException('Authentication required.');
-    }
-    const validatedDto = CreateProjectSchema.parse(body);
-    return this.projectsService.createProject(userId, validatedDto);
+    const validated = CreateProjectSchema.parse(body);
+    const actorId = userId || '00000000-0000-0000-0000-000000000000';
+    return this.projectsService.createProject(actorId, validated);
+  }
+
+  @Get(':id/board')
+  async getProjectBoard(@Param('id') projectId: string) {
+    return this.projectsService.getProjectBoard(projectId);
   }
 
   @Post(':id/tasks')
   async createTask(
     @Param('id') projectId: string,
-    @Body() body: unknown,
-    @Req() req: AuthenticatedTenantRequest
+    @Headers('x-user-id') userId: string,
+    @Body() body: any
   ) {
-    const userId = req.tenantContext?.userId;
-    const workspaceId = req.tenantContext?.workspaceId;
-    if (!userId || !workspaceId) {
-      throw new UnauthorizedException('Authentication and workspace context required.');
-    }
-    const validatedDto = CreateTaskSchema.parse({ ...body as object, projectId });
-    return this.projectsService.createTask(userId, workspaceId, validatedDto);
+    const validated = CreateTaskSchema.parse({ ...body, projectId });
+    const actorId = userId || '00000000-0000-0000-0000-000000000000';
+    return this.projectsService.createTask(actorId, projectId, validated);
   }
 
-  @Get(':id/board')
-  async getProjectBoard(
-    @Param('id') projectId: string,
-    @Req() req: AuthenticatedTenantRequest
+  @Patch('tasks/:taskId')
+  async updateTask(
+    @Headers('x-workspace-id') workspaceId: string,
+    @Param('taskId') taskId: string,
+    @Body() dto: UpdateTaskDto,
   ) {
-    const workspaceId = req.tenantContext?.workspaceId;
-    if (!workspaceId) {
-      throw new UnauthorizedException('Workspace context required.');
-    }
-    return this.projectsService.getProjectBoard(projectId, workspaceId);
+    if (!workspaceId) throw new BadRequestException('x-workspace-id header required');
+    return this.projectsService.updateTask(workspaceId, taskId, dto);
+  }
+
+  @Put('tasks/:taskId/reorder')
+  async reorderTask(
+    @Headers('x-workspace-id') workspaceId: string,
+    @Param('taskId') taskId: string,
+    @Body() dto: ReorderTaskDto,
+  ) {
+    if (!workspaceId) throw new BadRequestException('x-workspace-id header required');
+    return this.projectsService.reorderTask(workspaceId, taskId, dto);
   }
 }

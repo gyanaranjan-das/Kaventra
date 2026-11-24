@@ -259,4 +259,51 @@ export class ClientService {
       return decisionRecord;
     });
   }
+
+  /**
+   * Provider creates deliverable container under project
+   */
+  async createDeliverable(workspaceId: string, projectId: string, title: string, description?: string) {
+    return this.prisma.withTenantContext(workspaceId, async (tx) => {
+      const project = await tx.project.findFirst({
+        where: { id: projectId, workspaceId },
+      });
+      if (!project) throw new NotFoundException('Project not found in workspace');
+
+      return tx.deliverable.create({
+        data: {
+          workspaceId,
+          projectId,
+          title,
+          description,
+        },
+      });
+    });
+  }
+
+  /**
+   * Retrieves deliverable with complete version history and review decisions
+   */
+  async getDeliverableDetails(deliverableId: string) {
+    const deliverable = await this.prisma.deliverable.findUnique({
+      where: { id: deliverableId },
+      include: {
+        versions: {
+          orderBy: { versionNumber: 'desc' },
+          include: {
+            reviewCycles: {
+              include: {
+                decisions: {
+                  include: { clientContact: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!deliverable) throw new NotFoundException('Deliverable not found');
+    return deliverable;
+  }
 }

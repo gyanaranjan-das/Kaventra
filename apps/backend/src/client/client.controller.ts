@@ -21,6 +21,20 @@ export class ClientController {
     return this.clientService.getClientPortalProjects(clientContactId);
   }
 
+  @Post('deliverables')
+  async createDeliverable(
+    @Headers('x-workspace-id') workspaceId: string,
+    @Body() body: { projectId: string; title: string; description?: string },
+  ) {
+    if (!workspaceId) throw new BadRequestException('x-workspace-id header is required');
+    return this.clientService.createDeliverable(workspaceId, body.projectId, body.title, body.description);
+  }
+
+  @Get('deliverables/:id')
+  async getDeliverableDetails(@Param('id') deliverableId: string) {
+    return this.clientService.getDeliverableDetails(deliverableId);
+  }
+
   @Post('deliverables/submit-version')
   async submitDeliverableVersion(
     @Headers('x-workspace-id') workspaceId: string,

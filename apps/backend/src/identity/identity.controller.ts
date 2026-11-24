@@ -3,7 +3,7 @@ import { IdentityService } from './identity.service';
 import { RegisterUserDto, LoginUserDto, RegisterUserSchema, LoginUserSchema } from '@tavryqo/contracts';
 import { Request, Response } from 'express';
 
-@Controller('auth')
+@Controller('api/v1/auth')
 export class IdentityController {
   constructor(private readonly identityService: IdentityService) {}
 

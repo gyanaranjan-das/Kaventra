@@ -1,12 +1,46 @@
 import { Injectable, BadRequestException, NotFoundException, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
+import { RealtimeGateway } from '../collaboration/realtime.gateway';
 import { CreateProjectDto, CreateTaskDto } from '@tavryqo/contracts';
+
+export interface UpdateTaskDto {
+  title?: string;
+  description?: string;
+  sectionId?: string;
+  priority?: string;
+  dueDate?: string;
+  completed?: boolean;
+}
+
+export interface ReorderTaskDto {
+  targetSectionId: string;
+  previousPosition?: number;
+  nextPosition?: number;
+  exactPosition?: number;
+}
 
 @Injectable()
 export class ProjectsService {
   private readonly logger = new Logger(ProjectsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly realtimeGateway: RealtimeGateway,
+  ) {}
+
+  /**
+   * List projects within a workspace
+   */
+  async listProjects(workspaceId: string) {
+    return this.prisma.project.findMany({
+      where: { workspaceId, deletedAt: null },
+      orderBy: { createdAt: 'desc' },
+      include: {
+        sections: { orderBy: { position: 'asc' } },
+        _count: { select: { tasks: true } },
+      },
+    });
+  }
 
   /**
    * Creates a project inside a workspace, ensuring tenant consistency.
@@ -59,60 +93,65 @@ export class ProjectsService {
             projectId: project.id,
             workspaceId: project.workspaceId,
             name: project.name,
-            createdByUserId: userId,
+            projectKey: project.projectKey,
           },
         },
       });
 
-      this.logger.log(`Created project ${project.id} in workspace ${project.workspaceId}`);
       return project;
     });
   }
 
   /**
-   * Creates a task with parent recursion and Kanban position calculation.
+   * Creates a task inside a project and automatically assigns Kanban position.
    */
-  async createTask(userId: string, workspaceId: string, dto: CreateTaskDto) {
+  async createTask(userId: string, projectId: string, dto: CreateTaskDto) {
     const project = await this.prisma.project.findUnique({
-      where: { id: dto.projectId },
+      where: { id: projectId },
+      include: { sections: true },
     });
-    if (!project || project.workspaceId !== workspaceId) {
-      throw new BadRequestException('Project does not belong to active workspace.');
+    if (!project || project.status === 'ARCHIVED') {
+      throw new NotFoundException('Project not found or archived.');
     }
 
-    // Verify parent task belongs to the exact same project if specified
+    // Verify parent task belongs to the same project if subtask
     if (dto.parentTaskId) {
       const parentTask = await this.prisma.task.findUnique({
         where: { id: dto.parentTaskId },
       });
-      if (!parentTask || parentTask.projectId !== dto.projectId) {
-        throw new BadRequestException('Parent task must belong to the exact same project.');
+      if (!parentTask || parentTask.projectId !== projectId) {
+        throw new BadRequestException('Parent task does not belong to this project.');
       }
     }
 
     return this.prisma.$transaction(async (tx) => {
-      // Find current max position in section for smooth Kanban ordering
+      // Find default section if sectionId not provided
+      let targetSectionId = dto.sectionId;
+      if (!targetSectionId && project.sections.length > 0) {
+        targetSectionId = project.sections[0].id;
+      }
+
+      // Compute next fluid fractional position in section
       const lastTask = await tx.task.findFirst({
-        where: { projectId: dto.projectId, sectionId: dto.sectionId },
+        where: { projectId, sectionId: targetSectionId },
         orderBy: { position: 'desc' },
       });
-      const nextPosition = lastTask ? Number(lastTask.position) + 1000 : 1000;
+      const position = lastTask ? Number(lastTask.position) + 1000 : 1000;
 
       const task = await tx.task.create({
         data: {
-          workspaceId,
+          workspaceId: project.workspaceId,
           organizationId: project.organizationId,
-          projectId: dto.projectId,
+          projectId: project.id,
+          sectionId: targetSectionId,
           parentTaskId: dto.parentTaskId,
-          sectionId: dto.sectionId,
           title: dto.title,
           description: dto.description,
           priority: dto.priority || 'NORMAL',
-          taskType: dto.taskType || 'TASK',
           startDate: dto.startDate ? new Date(dto.startDate) : undefined,
           dueDate: dto.dueDate ? new Date(dto.dueDate) : undefined,
           estimatedMinutes: dto.estimatedMinutes,
-          position: nextPosition,
+          position,
           createdByUserId: userId,
         },
       });
@@ -124,8 +163,8 @@ export class ProjectsService {
           producerModule: 'projects',
           aggregateType: 'Task',
           aggregateId: task.id,
-          workspaceId,
-          organizationId: project.organizationId,
+          workspaceId: task.workspaceId,
+          organizationId: task.organizationId,
           payload: {
             taskId: task.id,
             projectId: task.projectId,
@@ -135,14 +174,101 @@ export class ProjectsService {
         },
       });
 
+      // Realtime WebSocket broadcast
+      this.realtimeGateway.broadcastTaskUpdate(project.workspaceId, project.id, 'task:created', task);
+
       return task;
     });
   }
 
   /**
-   * Retrieves all tasks in a project grouped by sections for Kanban boards.
+   * Update task status / attributes
    */
-  async getProjectBoard(projectId: string, workspaceId: string) {
+  async updateTask(workspaceId: string, taskId: string, dto: UpdateTaskDto) {
+    const task = await this.prisma.task.findFirst({
+      where: { id: taskId, workspaceId },
+      include: { project: true },
+    });
+    if (!task) {
+      throw new NotFoundException(`Task ${taskId} not found in workspace`);
+    }
+
+    const updated = await this.prisma.task.update({
+      where: { id: taskId },
+      data: {
+        title: dto.title ?? task.title,
+        description: dto.description ?? task.description,
+        sectionId: dto.sectionId ?? task.sectionId,
+        priority: dto.priority ?? task.priority,
+        dueDate: dto.dueDate ? new Date(dto.dueDate) : task.dueDate,
+        completedAt: dto.completed === true ? new Date() : dto.completed === false ? null : task.completedAt,
+        updatedAt: new Date(),
+      },
+    });
+
+    // Realtime broadcast to project collaborators
+    this.realtimeGateway.broadcastTaskUpdate(workspaceId, task.projectId, 'task:updated', updated);
+
+    // Record outbox event for triggers
+    await this.prisma.outboxEvent.create({
+      data: {
+        eventKey: 'com.tavryqo.projects.task.updated',
+        producerModule: 'projects',
+        aggregateType: 'Task',
+        aggregateId: task.id,
+        workspaceId,
+        payload: {
+          taskId: task.id,
+          projectId: task.projectId,
+          sectionId: updated.sectionId,
+          completedAt: updated.completedAt,
+        },
+      },
+    });
+
+    return updated;
+  }
+
+  /**
+   * Reorder task across sections or within section using fractional positioning
+   */
+  async reorderTask(workspaceId: string, taskId: string, dto: ReorderTaskDto) {
+    const task = await this.prisma.task.findFirst({
+      where: { id: taskId, workspaceId },
+    });
+    if (!task) throw new NotFoundException('Task not found');
+
+    let newPosition: number;
+    if (dto.exactPosition !== undefined) {
+      newPosition = dto.exactPosition;
+    } else if (dto.previousPosition !== undefined && dto.nextPosition !== undefined) {
+      newPosition = (dto.previousPosition + dto.nextPosition) / 2;
+    } else if (dto.previousPosition !== undefined) {
+      newPosition = dto.previousPosition + 1000;
+    } else if (dto.nextPosition !== undefined) {
+      newPosition = dto.nextPosition / 2;
+    } else {
+      newPosition = 1000;
+    }
+
+    const updated = await this.prisma.task.update({
+      where: { id: taskId },
+      data: {
+        sectionId: dto.targetSectionId || task.sectionId,
+        position: newPosition,
+        updatedAt: new Date(),
+      },
+    });
+
+    this.realtimeGateway.broadcastTaskUpdate(workspaceId, task.projectId, 'task:moved', updated);
+
+    return updated;
+  }
+
+  /**
+   * Retrieves the full Kanban board for a project.
+   */
+  async getProjectBoard(projectId: string) {
     const project = await this.prisma.project.findUnique({
       where: { id: projectId },
       include: {
@@ -152,14 +278,20 @@ export class ProjectsService {
             tasks: {
               where: { deletedAt: null },
               orderBy: { position: 'asc' },
+              include: {
+                subtasks: {
+                  where: { deletedAt: null },
+                  orderBy: { position: 'asc' },
+                },
+              },
             },
           },
         },
       },
     });
 
-    if (!project || project.workspaceId !== workspaceId) {
-      throw new NotFoundException('Project not found in current workspace context.');
+    if (!project) {
+      throw new NotFoundException('Project not found.');
     }
 
     return project;

@@ -17,7 +17,7 @@ export class PlatformService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly outbox: OutboxDispatcherService,
-  ) {}
+  ) { }
 
   /**
    * Flow 14: Platform support access grant creation
