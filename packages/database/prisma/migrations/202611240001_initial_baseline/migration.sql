@@ -10,7 +10,7 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 -- 2. Create the 13 Canonical Module Schemas
 CREATE SCHEMA IF NOT EXISTS identity;
 CREATE SCHEMA IF NOT EXISTS organization;
-CREATE SCHEMA IF NOT EXISTS authorization;
+CREATE SCHEMA IF NOT EXISTS "authorization";
 CREATE SCHEMA IF NOT EXISTS projects;
 CREATE SCHEMA IF NOT EXISTS collaboration;
 CREATE SCHEMA IF NOT EXISTS client;
@@ -23,7 +23,7 @@ CREATE SCHEMA IF NOT EXISTS platform;
 CREATE SCHEMA IF NOT EXISTS audit;
 
 -- 3. Set Search Path to Include Schemas
-SET search_path TO public, identity, organization, authorization, projects, collaboration, client, resources, analytics, integrations, automation, billing, platform, audit;
+SET search_path TO public, identity, organization, "authorization", projects, collaboration, client, resources, analytics, integrations, automation, billing, platform, audit;
 
 -- ============================================================================
 -- WORKSPACE OWNERSHIP SHAPE CONSTRAINT (Personal vs Organization)

@@ -22,6 +22,7 @@ model User {
   accountStatus   String    @default("ACTIVE") @map("account_status") @db.VarChar(24)
   locale          String?   @default("en-US") @db.VarChar(20)
   timezone        String?   @default("UTC") @db.VarChar(64)
+  isPlatformAdmin Boolean   @default(false) @map("is_platform_admin")
   deactivatedAt   DateTime? @map("deactivated_at") @db.Timestamptz(6)
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -288,6 +289,7 @@ model Project {
   workspace          Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   tasks              Task[]
   sections           ProjectSection[]
+  clientProjects     ClientProject[]
 
   @@unique([id, workspaceId])
   @@map("projects")
@@ -401,4 +403,242 @@ model AuditRecord {
   @@index([organizationId, occurredAt])
   @@map("audit_records")
   @@schema("audit")
+}
+
+// ============================================================================
+// 5. CLIENT & COLLABORATION SCHEMAS
+// ============================================================================
+
+model Client {
+  id                 String    @id @default(uuid()) @db.Uuid
+  workspaceId        String    @map("workspace_id") @db.Uuid
+  name               String    @db.VarChar(160)
+  status             String    @default("ACTIVE") @db.VarChar(24)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  contacts           ClientContact[]
+  clientProjects     ClientProject[]
+
+  @@map("clients")
+  @@schema("client")
+}
+
+model ClientContact {
+  id                 String    @id @default(uuid()) @db.Uuid
+  clientId           String    @map("client_id") @db.Uuid
+  email              String    @db.VarChar(255)
+  fullName           String    @map("full_name") @db.VarChar(120)
+  portalRole         String    @default("REVIEWER") @map("portal_role") @db.VarChar(32)
+  invitationStatus   String    @default("INVITED") @map("invitation_status") @db.VarChar(32)
+  invitedAt          DateTime? @map("invited_at") @db.Timestamptz(6)
+  invitedByUserId    String?   @map("invited_by_user_id") @db.Uuid
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  client             Client    @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  decisions          ReviewDecision[]
+
+  @@unique([clientId, email])
+  @@map("client_contacts")
+  @@schema("client")
+}
+
+model ClientProject {
+  id                 String    @id @default(uuid()) @db.Uuid
+  clientId           String    @map("client_id") @db.Uuid
+  projectId          String    @map("project_id") @db.Uuid
+  accessStatus       String    @default("ACTIVE") @map("access_status") @db.VarChar(24)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  client             Client    @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  project            Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+
+  @@unique([clientId, projectId])
+  @@map("client_projects")
+  @@schema("client")
+}
+
+model Deliverable {
+  id                 String    @id @default(uuid()) @db.Uuid
+  workspaceId        String    @map("workspace_id") @db.Uuid
+  projectId          String    @map("project_id") @db.Uuid
+  title              String    @db.VarChar(240)
+  description        String?
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  versions           DeliverableVersion[]
+
+  @@map("deliverables")
+  @@schema("collaboration")
+}
+
+model DeliverableVersion {
+  id                 String    @id @default(uuid()) @db.Uuid
+  deliverableId      String    @map("deliverable_id") @db.Uuid
+  versionNumber      Int       @map("version_number")
+  fileKey            String    @map("file_key") @db.VarChar(512)
+  checksumSha256     String    @map("checksum_sha256") @db.VarChar(64)
+  title              String    @db.VarChar(240)
+  notes              String?
+  status             String    @default("PENDING_REVIEW") @db.VarChar(32)
+  submittedAt        DateTime  @default(now()) @map("submitted_at") @db.Timestamptz(6)
+  submittedByUserId  String    @map("submitted_by_user_id") @db.Uuid
+
+  deliverable        Deliverable @relation(fields: [deliverableId], references: [id], onDelete: Restrict)
+  reviewCycles       ReviewCycle[]
+
+  @@unique([deliverableId, versionNumber])
+  @@map("deliverable_versions")
+  @@schema("collaboration")
+}
+
+model ReviewCycle {
+  id                   String    @id @default(uuid()) @db.Uuid
+  deliverableVersionId String    @map("deliverable_version_id") @db.Uuid
+  cycleNumber          Int       @map("cycle_number")
+  status               String    @default("IN_REVIEW") @db.VarChar(32)
+  openedAt             DateTime  @default(now()) @map("opened_at") @db.Timestamptz(6)
+  closedAt             DateTime? @map("closed_at") @db.Timestamptz(6)
+
+  deliverableVersion   DeliverableVersion @relation(fields: [deliverableVersionId], references: [id], onDelete: Restrict)
+  decisions            ReviewDecision[]
+
+  @@map("review_cycles")
+  @@schema("collaboration")
+}
+
+model ReviewDecision {
+  id                 String    @id @default(uuid()) @db.Uuid
+  reviewCycleId      String    @map("review_cycle_id") @db.Uuid
+  clientContactId    String    @map("client_contact_id") @db.Uuid
+  decision           String    @db.VarChar(32)
+  comment            String?
+  decidedAt          DateTime  @default(now()) @map("decided_at") @db.Timestamptz(6)
+
+  reviewCycle        ReviewCycle   @relation(fields: [reviewCycleId], references: [id], onDelete: Restrict)
+  clientContact      ClientContact @relation(fields: [clientContactId], references: [id], onDelete: Restrict)
+
+  @@map("review_decisions")
+  @@schema("collaboration")
+}
+
+// ============================================================================
+// 6. RESOURCES SCHEMA
+// ============================================================================
+
+model Timer {
+  id                 String    @id @default(uuid()) @db.Uuid
+  workspaceId        String    @map("workspace_id") @db.Uuid
+  userId             String    @map("user_id") @db.Uuid
+  taskId             String?   @map("task_id") @db.Uuid
+  description        String?
+  startedAt          DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  stoppedAt          DateTime? @map("stopped_at") @db.Timestamptz(6)
+  durationSeconds    Int?      @map("duration_seconds")
+
+  @@index([userId, stoppedAt])
+  @@map("timers")
+  @@schema("resources")
+}
+
+model FileUploadSession {
+  id                 String    @id @default(uuid()) @db.Uuid
+  workspaceId        String    @map("workspace_id") @db.Uuid
+  userId             String    @map("user_id") @db.Uuid
+  fileKey            String    @map("file_key") @db.VarChar(512)
+  fileName           String    @map("file_name") @db.VarChar(255)
+  fileSizeBytes      BigInt    @map("file_size_bytes")
+  status             String    @default("INITIATED") @db.VarChar(32)
+  checksumSha256     String    @map("checksum_sha256") @db.VarChar(64)
+  expiresAt          DateTime  @map("expires_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@map("file_upload_sessions")
+  @@schema("resources")
+}
+
+// ============================================================================
+// 7. BILLING SCHEMA
+// ============================================================================
+
+model Subscription {
+  id                   String    @id @default(uuid()) @db.Uuid
+  organizationId       String    @map("organization_id") @db.Uuid
+  stripeSubscriptionId String    @unique @map("stripe_subscription_id") @db.VarChar(120)
+  stripeCustomerId     String    @map("stripe_customer_id") @db.VarChar(120)
+  planTier             String    @default("FREE") @map("plan_tier") @db.VarChar(32)
+  status               String    @default("ACTIVE") @db.VarChar(32)
+  currentPeriodStart   DateTime  @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd     DateTime  @map("current_period_end") @db.Timestamptz(6)
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([organizationId, status])
+  @@map("subscriptions")
+  @@schema("billing")
+}
+
+model StripeWebhookEvent {
+  id                 String    @id @default(uuid()) @db.Uuid
+  stripeEventId      String    @unique @map("stripe_event_id") @db.VarChar(120)
+  eventType          String    @map("event_type") @db.VarChar(120)
+  payload            Json
+  processedAt        DateTime  @default(now()) @map("processed_at") @db.Timestamptz(6)
+
+  @@map("stripe_webhook_events")
+  @@schema("billing")
+}
+
+model UsageRecord {
+  id                 String    @id @default(uuid()) @db.Uuid
+  organizationId     String    @map("organization_id") @db.Uuid
+  metricType         String    @map("metric_type") @db.VarChar(64)
+  quantity           Int       @default(1)
+  recordedAt         DateTime  @default(now()) @map("recorded_at") @db.Timestamptz(6)
+
+  @@map("usage_records")
+  @@schema("billing")
+}
+
+// ============================================================================
+// 8. PLATFORM SCHEMA
+// ============================================================================
+
+model SupportAccessGrant {
+  id                    String    @id @default(uuid()) @db.Uuid
+  operatorUserId        String    @map("operator_user_id") @db.Uuid
+  targetOrganizationId  String    @map("target_organization_id") @db.Uuid
+  targetWorkspaceId     String?   @map("target_workspace_id") @db.Uuid
+  reason                String
+  ticketReference       String    @map("ticket_reference") @db.VarChar(64)
+  status                String    @default("ACTIVE") @db.VarChar(32)
+  expiresAt             DateTime  @map("expires_at") @db.Timestamptz(6)
+  activatedAt           DateTime  @default(now()) @map("activated_at") @db.Timestamptz(6)
+  revokedAt             DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revocationReason      String?   @map("revocation_reason")
+
+  @@index([status, expiresAt])
+  @@map("support_access_grants")
+  @@schema("platform")
+}
+
+// ============================================================================
+// 9. AUTOMATION SCHEMA
+// ============================================================================
+
+model AutomationRule {
+  id                 String    @id @default(uuid()) @db.Uuid
+  workspaceId        String    @map("workspace_id") @db.Uuid
+  triggerEvent       String    @map("trigger_event") @db.VarChar(120)
+  status             String    @default("ACTIVE") @db.VarChar(24)
+  conditions         Json      @default("[]")
+  actions            Json      @default("[]")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([workspaceId, triggerEvent, status])
+  @@map("automation_rules")
+  @@schema("automation")
 }
