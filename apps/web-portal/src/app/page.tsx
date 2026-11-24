@@ -127,6 +127,13 @@ export default function ClientPortalHomePage() {
         </div>
 
         <div className="flex items-center gap-4 text-xs text-slate-300">
+          <nav className="hidden sm:flex items-center gap-3 mr-4 text-slate-400">
+            <a href="http://localhost:3000" className="hover:text-white transition-colors">🏢 Workspace</a>
+            <span className="text-slate-700">&bull;</span>
+            <a href="http://localhost:3002" className="hover:text-white transition-colors">🛡️ Admin</a>
+            <span className="text-slate-700">&bull;</span>
+            <a href="http://localhost:4000/api/docs" target="_blank" className="hover:text-teal-400 transition-colors">📑 Docs</a>
+          </nav>
           <div className="text-right">
             <div className="font-semibold text-white">Sarah Jenkins</div>
             <div className="text-teal-400 font-mono text-[10px]">REVIEWER &bull; Authorized</div>

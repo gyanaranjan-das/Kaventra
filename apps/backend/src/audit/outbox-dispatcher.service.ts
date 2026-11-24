@@ -1,5 +1,6 @@
-import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, OnModuleDestroy, Optional, Inject, forwardRef } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
+import { AutomationEngineService } from '../automation/automation-engine.service';
 
 export interface OutboxEventRecord {
   id: string;
@@ -18,7 +19,10 @@ export class OutboxDispatcherService implements OnModuleInit, OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null;
   private isProcessing = false;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() @Inject(forwardRef(() => AutomationEngineService)) private readonly automation?: AutomationEngineService,
+  ) {}
 
   onModuleInit() {
     this.logger.log('Starting Transactional Outbox Dispatcher (5000ms loop)...');
@@ -61,6 +65,14 @@ export class OutboxDispatcherService implements OnModuleInit, OnModuleDestroy {
         try {
           // CloudEvents v1.0 compatible dispatch logic
           this.logger.debug(`[EVENT BUS] Dispatched: ${ev.event_key} (${ev.id}) for aggregate ${ev.aggregate_type}:${ev.aggregate_id}`);
+
+          if (this.automation && ev.workspace_id) {
+            try {
+              await this.automation.evaluateEvent(ev.workspace_id, ev.event_key, ev.payload || {});
+            } catch (autoErr: any) {
+              this.logger.warn(`Automation evaluation warning: ${autoErr.message}`);
+            }
+          }
 
           await this.prisma.$executeRaw`
             UPDATE audit.outbox_events

@@ -129,6 +129,13 @@ export default function PlatformAdminHomePage() {
         </div>
 
         <div className="flex items-center gap-4 text-xs">
+          <nav className="hidden sm:flex items-center gap-3 mr-4 text-slate-400">
+            <a href="http://localhost:3000" className="hover:text-white transition-colors">🏢 Workspace</a>
+            <span className="text-slate-700">&bull;</span>
+            <a href="http://localhost:3001" className="hover:text-white transition-colors">🤝 Client Portal</a>
+            <span className="text-slate-700">&bull;</span>
+            <a href="http://localhost:4000/api/docs" target="_blank" className="hover:text-rose-400 transition-colors">📑 Docs</a>
+          </nav>
           <span className="bg-rose-500/10 text-rose-400 border border-rose-500/20 px-2 py-0.5 rounded font-mono">
             SEC_LEVEL: 0_SUPER_ADMIN
           </span>

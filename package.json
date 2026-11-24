@@ -9,11 +9,17 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
+    "dev:backend": "node -r tsconfig-paths/register apps/backend/dist/apps/backend/src/main.js",
+    "dev:workspace": "next dev apps/web-workspace -p 3000",
+    "dev:portal": "next dev apps/web-portal -p 3001",
+    "dev:admin": "next dev apps/web-admin -p 3002",
+    "verify": "node packages/database/src/verify-endpoints.js",
     "lint": "turbo run lint",
     "test": "turbo run test",
     "clean": "turbo run clean && rm -rf node_modules",
     "db:generate": "turbo run db:generate",
-    "db:migrate": "turbo run db:migrate"
+    "db:migrate": "turbo run db:migrate",
+    "db:seed": "node packages/database/src/seed.js"
   },
   "devDependencies": {
     "turbo": "^2.0.0",

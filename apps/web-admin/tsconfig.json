@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["dom", "dom.iterable", "esnext"],
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
     "allowJs": true,
     "skipLibCheck": true,
     "strict": true,
@@ -19,15 +23,36 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"],
-      "@tavryqo/contracts": ["../../packages/contracts/src/index.ts"],
-      "@tavryqo/contracts/*": ["../../packages/contracts/src/*"],
-      "@tavryqo/ui": ["../../packages/ui/src/index.tsx"],
-      "@tavryqo/ui/*": ["../../packages/ui/src/*"],
-      "@tavryqo/api-client": ["../../packages/api-client/src/index.ts"],
-      "@tavryqo/api-client/*": ["../../packages/api-client/src/*"]
+      "@/*": [
+        "./src/*"
+      ],
+      "@tavryqo/contracts": [
+        "../../packages/contracts/src/index.ts"
+      ],
+      "@tavryqo/contracts/*": [
+        "../../packages/contracts/src/*"
+      ],
+      "@tavryqo/ui": [
+        "../../packages/ui/src/index.tsx"
+      ],
+      "@tavryqo/ui/*": [
+        "../../packages/ui/src/*"
+      ],
+      "@tavryqo/api-client": [
+        "../../packages/api-client/src/index.ts"
+      ],
+      "@tavryqo/api-client/*": [
+        "../../packages/api-client/src/*"
+      ]
     }
   },
-  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules"]
+  "include": [
+    "next-env.d.ts",
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
 }
