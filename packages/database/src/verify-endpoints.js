@@ -1,23 +1,53 @@
 async function verify() {
+  const orgId = 'c6366f14-8af8-4f52-9606-4bb4eb414d98';
+  const workspaceId = '9339a4f0-34b0-4fd6-9e36-2bf5215efa26';
+  const clientContactId = 'd876363b-33e1-4006-aa6c-eb8bae7eac7c';
+  const deliverableId = '07981a4c-fdb4-47bc-a4f5-3f0d4b57fce4';
+  const userId = '810dac41-488b-4168-9909-d5326672a839';
+
   const endpoints = [
-    { name: 'Workspace Frontend (3000)', url: 'http://localhost:3000' },
-    { name: 'Client Portal Frontend (3001)', url: 'http://localhost:3001' },
-    { name: 'Platform Admin Frontend (3002)', url: 'http://localhost:3002' },
-    {
-      name: 'Backend Projects API (4000)',
+    { name: '1. Workspace Frontend (3000)', url: 'http://localhost:3000' },
+    { name: '2. Client Portal Review Room (3001)', url: 'http://localhost:3001' },
+    { name: '3. Client Portal Accept Invite (3001)', url: 'http://localhost:3001/accept-invite' },
+    { name: '4. Platform Admin Frontend (3002)', url: 'http://localhost:3002' },
+    { name: '5. OpenAPI 3.1 Swagger Docs (4000)', url: 'http://localhost:4000/api/docs' },
+    { 
+      name: '6. Backend Projects API (4000)', 
       url: 'http://localhost:4000/api/v1/projects',
-      headers: { 'x-workspace-id': '9339a4f0-34b0-4fd6-9e36-2bf5215efa26' }
+      headers: { 'x-workspace-id': workspaceId }
     },
-    { name: 'Backend Platform Metrics (4000)', url: 'http://localhost:4000/api/v1/platform/metrics' },
-    { name: 'Backend Deliverables API (4000)', url: 'http://localhost:4000/api/v1/client/deliverables/07981a4c-fdb4-47bc-a4f5-3f0d4b57fce4' },
-    { name: 'OpenAPI Swagger UI (4000)', url: 'http://localhost:4000/api/docs' }
+    { 
+      name: '7. Backend Billing Entitlements (4000)', 
+      url: 'http://localhost:4000/api/v1/billing/entitlements',
+      headers: { 'x-organization-id': orgId }
+    },
+    { name: '8. Backend Platform Metrics (4000)', url: 'http://localhost:4000/api/v1/platform/metrics' },
+    { name: '9. Backend Platform Org Directory (4000)', url: 'http://localhost:4000/api/v1/platform/organizations' },
+    { name: '10. Backend Security Audit Logs (4000)', url: 'http://localhost:4000/api/v1/platform/audit-logs' },
+    { name: '11. Backend Deliverables Review (4000)', url: `http://localhost:4000/api/v1/client/deliverables/${deliverableId}` },
+    { name: '12. Backend Validate Invite API (4000)', url: `http://localhost:4000/api/v1/client/contacts/validate-invite?contactId=${clientContactId}` },
+    { 
+      name: '13. Backend WebAuthn Passkeys Options (4000)', 
+      url: 'http://localhost:4000/api/v1/auth/passkeys/register-options',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId }),
+    },
   ];
+
+  console.log('================================================================');
+  console.log('       TAVRYQO CLOUD OS - MASTER ENDPOINT VERIFICATION          ');
+  console.log('================================================================\n');
 
   let allPassed = true;
   for (const ep of endpoints) {
     try {
-      const res = await fetch(ep.url, { headers: ep.headers });
-      const statusText = res.status === 200 ? 'HTTP 200 OK' : `HTTP ${res.status}`;
+      const res = await fetch(ep.url, { 
+        method: ep.method || 'GET',
+        headers: ep.headers,
+        body: ep.body,
+      });
+      const statusText = res.ok ? `HTTP ${res.status} OK` : `HTTP ${res.status}`;
       console.log(`[PASS] ${ep.name} => ${statusText}`);
       if (res.status >= 400) allPassed = false;
     } catch (err) {
@@ -27,9 +57,9 @@ async function verify() {
   }
 
   if (allPassed) {
-    console.log('\n===============================================================');
-    console.log('>>> ALL 4 TAVRYQO ENGINES & APIS ARE LIVE, VERIFIED & PASSING <<<');
-    console.log('===============================================================\n');
+    console.log('\n================================================================');
+    console.log('>>> ALL 13 CORE TAVRYQO ENGINES & APIS ARE LIVE, VERIFIED & PASSING <<<');
+    console.log('================================================================\n');
   } else {
     process.exit(1);
   }
