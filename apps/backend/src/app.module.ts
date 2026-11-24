@@ -7,6 +7,9 @@ import { OrganizationModule } from './organization/organization.module';
 import { ProjectsModule } from './projects/projects.module';
 import { ResourcesModule } from './resources/resources.module';
 import { AuditModule } from './audit/audit.module';
+import { ClientModule } from './client/client.module';
+import { BillingModule } from './billing/billing.module';
+import { PlatformModule } from './platform/platform.module';
 
 @Module({
   imports: [
@@ -19,6 +22,9 @@ import { AuditModule } from './audit/audit.module';
     ProjectsModule,
     ResourcesModule,
     AuditModule,
+    ClientModule,
+    BillingModule,
+    PlatformModule,
   ],
   controllers: [],
   providers: [PrismaService],
