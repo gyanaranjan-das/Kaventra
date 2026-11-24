@@ -1,0 +1,121 @@
+import { Injectable, NotFoundException, ForbiddenException, Logger } from '@nestjs/common';
+import { PrismaService } from '../common/prisma.service';
+
+@Injectable()
+export class OrganizationService {
+  private readonly logger = new Logger(OrganizationService.name);
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Creates a new multi-user Organization along with its primary Organization Workspace.
+   */
+  async createOrganization(userId: string, name: string, slug: string, description?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Create Organization
+      const org = await tx.organization.create({
+        data: {
+          name,
+          slug: slug.toLowerCase().trim(),
+          description,
+          createdByUserId: userId,
+          organizationStatus: 'ACTIVE',
+        },
+      });
+
+      // 2. Add creator as Owner/Admin Member
+      await tx.organizationMembership.create({
+        data: {
+          organizationId: org.id,
+          userId,
+          membershipStatus: 'ACTIVE',
+        },
+      });
+
+      // 3. Create default primary Workspace for the organization
+      const workspace = await tx.workspace.create({
+        data: {
+          organizationId: org.id,
+          name: `${name} General`,
+          workspaceType: 'ORGANIZATION',
+          createdByUserId: userId,
+          workspaceStatus: 'ACTIVE',
+        },
+      });
+
+      // 4. Add workspace membership
+      await tx.workspaceMembership.create({
+        data: {
+          workspaceId: workspace.id,
+          userId,
+          membershipStatus: 'ACTIVE',
+        },
+      });
+
+      this.logger.log(`Created Organization ${org.id} and initial Workspace ${workspace.id} for user ${userId}`);
+
+      return {
+        organization: org,
+        defaultWorkspace: workspace,
+      };
+    });
+  }
+
+  /**
+   * Retrieves all workspaces accessible to the user (Personal + Organizations).
+   */
+  async getUserWorkspaces(userId: string) {
+    return this.prisma.workspace.findMany({
+      where: {
+        OR: [
+          { ownerUserId: userId, workspaceType: 'PERSONAL', workspaceStatus: 'ACTIVE' },
+          {
+            memberships: {
+              some: {
+                userId,
+                membershipStatus: 'ACTIVE',
+              },
+            },
+            workspaceStatus: 'ACTIVE',
+          },
+        ],
+      },
+      include: {
+        organization: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  /**
+   * Invites an external user to join an organization.
+   */
+  async inviteMember(inviterUserId: string, organizationId: string, email: string) {
+    // Verify inviter is an active member
+    const membership = await this.prisma.organizationMembership.findUnique({
+      where: {
+        organizationId_userId: {
+          organizationId,
+          userId: inviterUserId,
+        },
+      },
+    });
+
+    if (!membership || membership.membershipStatus !== 'ACTIVE') {
+      throw new ForbiddenException('You do not have permission to invite members to this organization.');
+    }
+
+    // Return invitation dispatch intent (Outbox event triggers email)
+    return {
+      organizationId,
+      invitedEmail: email.toLowerCase().trim(),
+      status: 'INVITATION_QUEUED',
+    };
+  }
+}
