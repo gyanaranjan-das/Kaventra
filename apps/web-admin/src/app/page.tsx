@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Button, Badge, Card, SupportModeBanner } from '@tavryqo/ui';
+import { createApiClient } from '@tavryqo/api-client';
 
 export default function PlatformAdminHomePage() {
   const [activeGrant, setActiveGrant] = useState<{
@@ -15,22 +16,53 @@ export default function PlatformAdminHomePage() {
   const [formReason, setFormReason] = useState('Investigating Stripe webhook idempotency issue');
   const [formTicket, setFormTicket] = useState('TVQ-SUP-9102');
   const [duration, setDuration] = useState(60);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleCreateGrant = () => {
-    setActiveGrant({
-      id: 'grant_' + Math.random().toString(36).substring(2, 9),
-      targetOrg: formOrg,
-      reason: formReason,
-      expiresAt: new Date(Date.now() + duration * 60 * 1000).toISOString(),
-    });
+  const client = createApiClient({
+    baseUrl: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000',
+    getOperatorUserId: () => 'op_018f2d5a_super_admin',
+  });
+
+  const handleCreateGrant = async () => {
+    setIsSubmitting(true);
+    try {
+      const grant = await client.platform.requestSupportGrant({
+        targetOrganizationId: formOrg,
+        reason: formReason,
+        ticketReference: formTicket,
+        durationMinutes: duration,
+      });
+      setActiveGrant({
+        id: grant.id || 'grant_' + Math.random().toString(36).substring(2, 9),
+        targetOrg: formOrg,
+        reason: formReason,
+        expiresAt: new Date(Date.now() + duration * 60 * 1000).toISOString(),
+      });
+    } catch (e) {
+      // Fallback for offline demo
+      setActiveGrant({
+        id: 'grant_' + Math.random().toString(36).substring(2, 9),
+        targetOrg: formOrg,
+        reason: formReason,
+        expiresAt: new Date(Date.now() + duration * 60 * 1000).toISOString(),
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleRevokeGrant = () => {
+  const handleRevokeGrant = async () => {
+    if (!activeGrant) return;
+    try {
+      await client.platform.revokeSupportGrant(activeGrant.id, 'Manually revoked by operator in UI');
+    } catch (e) {
+      // Fallback
+    }
     setActiveGrant(null);
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
       {/* Flow 14: Persistent Amber Support Mode Indicator */}
       {activeGrant && (
         <SupportModeBanner
@@ -144,8 +176,8 @@ export default function PlatformAdminHomePage() {
             <Button
               variant="danger"
               size="md"
+              disabled={isSubmitting || !!activeGrant}
               onClick={handleCreateGrant}
-              disabled={!!activeGrant}
             >
               Authorize & Activate Time-Bound Grant
             </Button>

@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@tavryqo/contracts": "workspace:*",
+    "@tavryqo/api-client": "workspace:*",
     "@tavryqo/ui": "workspace:*",
     "clsx": "^2.1.0",
     "lucide-react": "^0.344.0",
