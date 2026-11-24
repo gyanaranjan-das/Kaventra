@@ -6,8 +6,7 @@ async function bootstrap() {
   const logger = new Logger('TAVRYQO-Bootstrap');
   const app = await NestFactory.create(AppModule);
 
-  // Global prefixes and CORS
-  app.setGlobalPrefix('api/v1');
+  // CORS configuration for three Next.js applications
   app.enableCors({
     origin: [
       'http://localhost:3000', // Organization Workspace

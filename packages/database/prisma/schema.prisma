@@ -1,26 +1,12 @@
-datasource db {
-  provider   = "postgresql"
-  url        = env("DATABASE_URL")
-  schemas    = [
-    "identity",
-    "organization",
-    "authorization",
-    "projects",
-    "collaboration",
-    "client",
-    "resources",
-    "analytics",
-    "integrations",
-    "automation",
-    "billing",
-    "platform",
-    "audit"
-  ]
-}
-
 generator client {
   provider        = "prisma-client-js"
   previewFeatures = ["multiSchema"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["identity", "organization", "authorization", "projects", "collaboration", "client", "resources", "analytics", "integrations", "automation", "billing", "platform", "audit"]
 }
 
 // ============================================================================
