@@ -353,6 +353,20 @@ model Task {
   @@schema("projects")
 }
 
+model TaskDependency {
+  id                String    @id @default(uuid()) @db.Uuid
+  projectId         String    @map("project_id") @db.Uuid
+  predecessorTaskId String    @map("predecessor_task_id") @db.Uuid
+  successorTaskId   String    @map("successor_task_id") @db.Uuid
+  dependencyType    String    @default("FINISH_TO_START") @map("dependency_type") @db.VarChar(24)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([predecessorTaskId, successorTaskId])
+  @@index([projectId])
+  @@map("task_dependencies")
+  @@schema("projects")
+}
+
 // ============================================================================
 // 4. AUDIT & OUTBOX SCHEMA
 // ============================================================================

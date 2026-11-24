@@ -57,4 +57,20 @@ export class ProjectsController {
     if (!workspaceId) throw new BadRequestException('x-workspace-id header required');
     return this.projectsService.reorderTask(workspaceId, taskId, dto);
   }
+
+  @Post(':id/dependencies')
+  async addDependency(
+    @Param('id') projectId: string,
+    @Body() body: { predecessorTaskId: string; successorTaskId: string; dependencyType?: string },
+  ) {
+    if (!body.predecessorTaskId || !body.successorTaskId) {
+      throw new BadRequestException('predecessorTaskId and successorTaskId are required');
+    }
+    return this.projectsService.addTaskDependency(projectId, body.predecessorTaskId, body.successorTaskId, body.dependencyType);
+  }
+
+  @Get(':id/dependencies')
+  async listDependencies(@Param('id') projectId: string) {
+    return this.projectsService.listProjectDependencies(projectId);
+  }
 }

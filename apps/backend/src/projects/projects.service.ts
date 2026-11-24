@@ -296,4 +296,88 @@ export class ProjectsService {
 
     return project;
   }
+
+  /**
+   * Flow 4: Cycle-free DAG task dependency resolution
+   */
+  async addTaskDependency(
+    projectId: string,
+    predecessorTaskId: string,
+    successorTaskId: string,
+    dependencyType = 'FINISH_TO_START',
+  ) {
+    if (predecessorTaskId === successorTaskId) {
+      throw new BadRequestException('A task cannot depend on itself (self-dependency rejected).');
+    }
+
+    // 1. Verify both tasks belong to project
+    const [pred, succ] = await Promise.all([
+      this.prisma.task.findFirst({ where: { id: predecessorTaskId, projectId } }),
+      this.prisma.task.findFirst({ where: { id: successorTaskId, projectId } }),
+    ]);
+
+    if (!pred || !succ) {
+      throw new NotFoundException('Predecessor or successor task not found in this project.');
+    }
+
+    // 2. Fetch existing graph edges for project
+    const existingEdges = await this.prisma.taskDependency.findMany({
+      where: { projectId },
+    });
+
+    // 3. Build adjacency list for DFS cycle check
+    const adj = new Map<string, string[]>();
+    for (const edge of existingEdges) {
+      if (!adj.has(edge.predecessorTaskId)) adj.set(edge.predecessorTaskId, []);
+      adj.get(edge.predecessorTaskId)!.push(edge.successorTaskId);
+    }
+
+    // Check if path exists from successorTaskId to predecessorTaskId
+    const visited = new Set<string>();
+    const hasPath = (curr: string, target: string): boolean => {
+      if (curr === target) return true;
+      visited.add(curr);
+      const neighbors = adj.get(curr) || [];
+      for (const next of neighbors) {
+        if (!visited.has(next)) {
+          if (hasPath(next, target)) return true;
+        }
+      }
+      return false;
+    };
+
+    if (hasPath(successorTaskId, predecessorTaskId)) {
+      throw new BadRequestException(
+        `Cyclic dependency detected: task '${succ.title}' already leads to '${pred.title}'. Cycle rejected.`,
+      );
+    }
+
+    // 4. Persist valid acyclic dependency
+    return this.prisma.taskDependency.upsert({
+      where: {
+        predecessorTaskId_successorTaskId: {
+          predecessorTaskId,
+          successorTaskId,
+        },
+      },
+      create: {
+        projectId,
+        predecessorTaskId,
+        successorTaskId,
+        dependencyType,
+      },
+      update: {
+        dependencyType,
+      },
+    });
+  }
+
+  /**
+   * List all task dependencies in project DAG
+   */
+  async listProjectDependencies(projectId: string) {
+    return this.prisma.taskDependency.findMany({
+      where: { projectId },
+    });
+  }
 }

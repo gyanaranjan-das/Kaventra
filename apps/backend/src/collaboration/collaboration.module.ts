@@ -10,4 +10,4 @@ import { PrismaService } from '../common/prisma.service';
   providers: [RealtimeGateway, CollaborationService, PrismaService],
   exports: [RealtimeGateway, CollaborationService],
 })
-export class CollaborationModule {}
+export class CollaborationModule { }

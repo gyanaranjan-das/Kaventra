@@ -3,7 +3,7 @@ import { PlatformService, RequestSupportGrantDto } from './platform.service';
 
 @Controller('api/v1/platform')
 export class PlatformController {
-  constructor(private readonly platformService: PlatformService) {}
+  constructor(private readonly platformService: PlatformService) { }
 
   @Post('support-grants')
   async requestSupportGrant(

@@ -255,6 +255,41 @@ export default function ClientPortalHomePage() {
           )}
         </Card>
 
+        {/* Deliverable Version Diff & Comparison (Flow 8) */}
+        <Card className="border-slate-800 bg-slate-900/60 p-6 space-y-4">
+          <div className="flex justify-between items-center">
+            <div>
+              <h3 className="text-base font-bold text-white">Deliverable Version Comparison & Diff (Flow 8)</h3>
+              <p className="text-xs text-slate-400">Audit changes made between client review cycles before issuing final sign-off.</p>
+            </div>
+            <span className="text-xs font-mono bg-slate-800 px-2 py-0.5 rounded text-teal-300">Comparing: v2.0 vs v2.1</span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div className="p-4 bg-slate-950/60 rounded-xl border border-slate-800 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-400">Version 2.0 (Previous Submission)</span>
+                <span className="text-[10px] bg-rose-500/10 text-rose-400 px-2 py-0.5 rounded border border-rose-500/20 font-bold">REVISION_REQUESTED</span>
+              </div>
+              <p className="text-slate-400 leading-relaxed text-[11px]">
+                Initial Figma tokens and brand guidelines. Review flagged low color contrast on disabled buttons and missing mobile navigation patterns.
+              </p>
+              <div className="text-[10px] text-slate-500 font-mono">Submitted: Nov 22, 2026 &bull; Reviewer: Sarah Jenkins</div>
+            </div>
+
+            <div className="p-4 bg-teal-950/20 rounded-xl border border-teal-500/30 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-teal-300">Version 2.1 (Current Revision)</span>
+                <span className="text-[10px] bg-teal-500/10 text-teal-400 px-2 py-0.5 rounded border border-teal-500/20 font-bold">PENDING_REVIEW</span>
+              </div>
+              <p className="text-slate-200 leading-relaxed text-[11px]">
+                Resolved all contrast issues using WCAG AAA tokens. Integrated mobile drawer navigation components into <code>@tavryqo/ui</code> package.
+              </p>
+              <div className="text-[10px] text-teal-400 font-mono">Submitted: Nov 24, 2026 &bull; Ready for approval</div>
+            </div>
+          </div>
+        </Card>
+
         {/* Project Status Overview */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <Card>

@@ -66,6 +66,7 @@ interface BillingInfo {
 
 export default function WorkspaceHomePage() {
   const [activeTab, setActiveTab] = useState<'tasks' | 'chat' | 'vault' | 'automations' | 'billing'>('tasks');
+  const [taskViewMode, setTaskViewMode] = useState<'kanban' | 'gantt' | 'capacity'>('kanban');
   const [sections, setSections] = useState<ProjectSection[]>([]);
   const [projectTitle, setProjectTitle] = useState('Project Apollo: Q4 Deliverables');
   const [projectId, setProjectId] = useState<string>('');
@@ -540,40 +541,167 @@ export default function WorkspaceHomePage() {
           </div>
         )}
 
-        {/* TAB 1: KANBAN BOARD */}
+        {/* TAB 1: KANBAN & TIMELINE & CAPACITY */}
         {activeTab === 'tasks' && (
           <div className="p-6 space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {sections.map((section, idx) => (
-                <div key={section.id} className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className={`text-xs uppercase font-bold tracking-wider ${idx === 1 ? 'text-blue-400' : idx === 2 ? 'text-teal-400' : 'text-slate-400'}`}>
-                      {section.name} ({section.tasks ? section.tasks.length : 0})
-                    </span>
-                    <span className="text-xs text-slate-500">Live DB</span>
-                  </div>
-                  {section.tasks && section.tasks.map((task) => (
-                    <Card key={task.id} className="hover:border-slate-700 transition-colors">
-                      <div className="flex items-start justify-between">
-                        <h3 className="font-semibold text-sm text-white">{task.title}</h3>
-                        <Badge status={section.name === 'Completed' ? 'APPROVED' : section.name === 'In Progress' ? 'IN_REVIEW' : 'PENDING'} />
-                      </div>
-                      {task.description && (
-                        <p className="text-xs text-slate-400 mt-2">{task.description}</p>
-                      )}
-                      <div className="mt-4 flex items-center justify-between text-xs text-slate-500">
-                        <span>Priority: {task.priority}</span>
-                        {idx < sections.length - 1 && (
-                          <Button size="sm" variant="ghost" onClick={() => moveTask(task.id, sections[idx + 1].id)}>
-                            Advance &rarr;
-                          </Button>
-                        )}
-                      </div>
-                    </Card>
-                  ))}
-                </div>
-              ))}
+            {/* View Mode Switcher */}
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setTaskViewMode('kanban')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${taskViewMode === 'kanban' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-white bg-slate-900 border border-slate-800'}`}
+                >
+                  📋 Kanban Board
+                </button>
+                <button
+                  onClick={() => setTaskViewMode('gantt')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${taskViewMode === 'gantt' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-white bg-slate-900 border border-slate-800'}`}
+                >
+                  📈 Gantt / Timeline
+                </button>
+                <button
+                  onClick={() => setTaskViewMode('capacity')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${taskViewMode === 'capacity' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-white bg-slate-900 border border-slate-800'}`}
+                >
+                  👥 Capacity Heatmap
+                </button>
+              </div>
+              <span className="text-xs text-slate-400 font-mono bg-slate-900 px-2.5 py-1 rounded border border-slate-800">
+                DAG Cycle-Free Engine: <span className="text-emerald-400 font-bold">ONLINE</span>
+              </span>
             </div>
+
+            {/* View 1: Kanban Board */}
+            {taskViewMode === 'kanban' && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {sections.map((section, idx) => (
+                  <div key={section.id} className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <span className={`text-xs uppercase font-bold tracking-wider ${idx === 1 ? 'text-blue-400' : idx === 2 ? 'text-teal-400' : 'text-slate-400'}`}>
+                        {section.name} ({section.tasks ? section.tasks.length : 0})
+                      </span>
+                      <span className="text-xs text-slate-500">Live DB</span>
+                    </div>
+                    {section.tasks && section.tasks.map((task) => (
+                      <Card key={task.id} className="hover:border-slate-700 transition-colors">
+                        <div className="flex items-start justify-between">
+                          <h3 className="font-semibold text-sm text-white">{task.title}</h3>
+                          <Badge status={section.name === 'Completed' ? 'APPROVED' : section.name === 'In Progress' ? 'IN_REVIEW' : 'PENDING'} />
+                        </div>
+                        {task.description && (
+                          <p className="text-xs text-slate-400 mt-2">{task.description}</p>
+                        )}
+                        <div className="mt-4 flex items-center justify-between text-xs text-slate-500">
+                          <span>Priority: {task.priority}</span>
+                          {idx < sections.length - 1 && (
+                            <Button size="sm" variant="ghost" onClick={() => moveTask(task.id, sections[idx + 1].id)}>
+                              Advance &rarr;
+                            </Button>
+                          )}
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* View 2: Gantt Timeline View */}
+            {taskViewMode === 'gantt' && (
+              <Card className="p-6 bg-slate-900/60 border-slate-800 space-y-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-base font-bold text-white">Project Apollo &bull; Milestone Timeline</h3>
+                    <p className="text-xs text-slate-400">Interactive duration bars and predecessor/successor DAG links.</p>
+                  </div>
+                  <span className="text-xs text-slate-400 font-mono">Q4 2026 Sprint</span>
+                </div>
+
+                <div className="space-y-4">
+                  {sections.flatMap((s) => s.tasks || []).map((t, i) => {
+                    const widthPercent = Math.min(80, 30 + (i * 12));
+                    const offsetPercent = (i * 8);
+                    return (
+                      <div key={t.id} className="space-y-1">
+                        <div className="flex justify-between text-xs">
+                          <span className="font-medium text-white">{t.title}</span>
+                          <span className="text-slate-400 font-mono text-[11px]">{t.priority} &bull; Nov {20 + i} &rarr; Dec {5 + i}</span>
+                        </div>
+                        <div className="h-6 w-full bg-slate-950 rounded-lg overflow-hidden border border-slate-800 relative">
+                          <div
+                            style={{ width: `${widthPercent}%`, marginLeft: `${offsetPercent}%` }}
+                            className={`h-full rounded-md flex items-center px-2 text-[10px] font-bold text-white transition-all ${
+                              i % 3 === 0 ? 'bg-blue-600' : i % 3 === 1 ? 'bg-teal-600' : 'bg-indigo-600'
+                            }`}
+                          >
+                            Step {i + 1} ({widthPercent}%)
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Card>
+            )}
+
+            {/* View 3: Team Capacity Heatmap (Flow 9) */}
+            {taskViewMode === 'capacity' && (
+              <Card className="p-6 bg-slate-900/60 border-slate-800 space-y-6">
+                <div>
+                  <h3 className="text-base font-bold text-white">Engineering Capacity Heatmap (Flow 9)</h3>
+                  <p className="text-xs text-slate-400">Weekly allocation hours vs 40h standard threshold per engineer.</p>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-slate-800 text-slate-400 uppercase text-[10px]">
+                      <tr>
+                        <th className="py-2.5">Team Member</th>
+                        <th className="py-2.5">Role</th>
+                        <th className="py-2.5">Allocated</th>
+                        <th className="py-2.5">Weekly Max</th>
+                        <th className="py-2.5">Capacity Load</th>
+                        <th className="py-2.5">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/60 text-slate-300">
+                      <tr>
+                        <td className="py-3 font-bold text-white">Gyanaranjan Das</td>
+                        <td className="py-3 text-slate-400">Principal Systems Architect</td>
+                        <td className="py-3 font-mono">32 hrs</td>
+                        <td className="py-3 font-mono">40 hrs</td>
+                        <td className="py-3">
+                          <div className="w-32 bg-slate-950 h-2.5 rounded-full overflow-hidden border border-slate-800">
+                            <div className="bg-teal-500 h-full" style={{ width: '80%' }}></div>
+                          </div>
+                        </td>
+                        <td className="py-3">
+                          <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded text-[10px]">
+                            HEALTHY (80%)
+                          </span>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="py-3 font-bold text-white">Frontend Contributor</td>
+                        <td className="py-3 text-slate-400">UI/UX Engineer</td>
+                        <td className="py-3 font-mono">24 hrs</td>
+                        <td className="py-3 font-mono">40 hrs</td>
+                        <td className="py-3">
+                          <div className="w-32 bg-slate-950 h-2.5 rounded-full overflow-hidden border border-slate-800">
+                            <div className="bg-blue-500 h-full" style={{ width: '60%' }}></div>
+                          </div>
+                        </td>
+                        <td className="py-3">
+                          <span className="bg-blue-500/10 text-blue-400 border border-blue-500/20 px-1.5 py-0.5 rounded text-[10px]">
+                            AVAILABLE (60%)
+                          </span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            )}
           </div>
         )}
 
