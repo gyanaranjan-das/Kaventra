@@ -182,6 +182,72 @@ tavryqo/
 
 ---
 
+## ⚡ Quick Start & Local Execution
+
+### 1. Prerequisites
+- **Node.js**: `>= 20.0.0 LTS`
+- **pnpm**: `>= 9.0.0`
+- **PostgreSQL**: `16+` (or `18.6`)
+- **Docker Compose** (for PostgreSQL, Redis & MinIO services)
+
+### 2. Environment Setup & Database Provisioning
+```bash
+# Clone the repository
+git clone https://github.com/Ediyrex/TAVRYQO.git
+cd TAVRYQO
+
+# Install monorepo dependencies
+pnpm install
+
+# Start local backing infrastructure (Postgres 16, Redis 7, MinIO S3)
+docker-compose up -d
+
+# Generate Prisma Client across 13 schemas & apply migrations
+pnpm db:generate
+pnpm db:migrate
+
+# Seed canonical development dataset
+pnpm db:seed
+```
+
+### 3. Launching the Services
+
+You can run all services concurrently via Turborepo or launch individual apps:
+
+```bash
+# Run all applications simultaneously
+pnpm dev
+
+# Or run individual applications:
+pnpm dev:backend    # NestJS API on http://localhost:4000
+pnpm dev:workspace  # Organization Workspace on http://localhost:3000
+pnpm dev:portal     # External Client Portal on http://localhost:3001
+pnpm dev:admin      # Platform Super Admin on http://localhost:3002
+```
+
+### 4. Port & Route Allocation Reference
+
+| Application / Service | Port / URL | Key Features & Responsibilities |
+|---|---|---|
+| **Modular Backend API** | `http://localhost:4000/api/v1` | NestJS 10.x Modular Monolith, 13 Schemas, Transactional Outbox |
+| **OpenAPI Swagger UI** | `http://localhost:4000/api/docs` | Interactive OpenAPI 3.1 schema explorer & request runner |
+| **Organization Workspace** | `http://localhost:3000` | Kanban Board, Gantt Timeline, Capacity Heatmap, S3 Vault, Automations |
+| **External Client Portal** | `http://localhost:3001` | Active Deliverable Review, Version Diffs, Feedback & Approvals |
+| **Portal Invite Acceptance** | `http://localhost:3001/accept-invite` | Flow 6 Reviewer Token Validation & One-Click Access Activation |
+| **Platform Super Admin** | `http://localhost:3002` | Live System Metrics, 120m Support Access Grants, Security Audit Logs |
+
+### 5. Verification & Database Maintenance Scripts
+
+```bash
+# Run end-to-end smoke test (WebAuthn Passkeys, Client Invites & DAG Engine)
+node packages/database/src/test-passkeys-invite-backup.js
+
+# Run automated database snapshot backup & 365-day partition retention sweep
+pnpm db:backup
+```
+
+---
+
 ## 🔒 Security & Data Boundaries
 
 - **Transaction-Local RLS Context:** PostgreSQL sessions inject tenant context dynamically via `set_config('app.workspace_id', :id, TRUE)`. Connection pools never leak context across requests.
