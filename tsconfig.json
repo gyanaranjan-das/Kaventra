@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "baseUrl": "./",
+    "paths": {
+      "@tavryqo/database": ["packages/database/src/index.ts"],
+      "@tavryqo/contracts": ["packages/contracts/src/index.ts"],
+      "@tavryqo/ui": ["packages/ui/src/index.tsx"],
+      "@tavryqo/api-client": ["packages/api-client/src/index.ts"]
+    }
+  }
+}

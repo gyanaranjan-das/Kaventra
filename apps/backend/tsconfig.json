@@ -16,6 +16,10 @@
     "noImplicitAny": false,
     "strictBindCallApply": false,
     "forceConsistentCasingInFileNames": false,
-    "noFallthroughCasesInSwitch": false
+    "noFallthroughCasesInSwitch": false,
+    "paths": {
+      "@tavryqo/database": ["../../packages/database/src/index"],
+      "@tavryqo/contracts": ["../../packages/contracts/src/index"]
+    }
   }
 }

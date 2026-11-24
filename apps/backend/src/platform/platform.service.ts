@@ -58,21 +58,23 @@ export class PlatformService {
       });
 
       // 3. Record high-severity security audit log entry
-      await tx.auditLog.create({
+      await tx.auditRecord.create({
         data: {
+          eventCategory: 'SECURITY',
+          actionKey: 'PLATFORM_SUPPORT_GRANT_ACTIVATED',
+          outcome: 'SUCCESS',
+          actorType: 'PLATFORM_OPERATOR',
           actorUserId: operatorUserId,
-          action: 'PLATFORM_SUPPORT_GRANT_ACTIVATED',
-          targetEntity: 'SupportAccessGrant',
-          targetEntityId: grant.id,
-          payload: {
-            targetOrganizationId: dto.targetOrganizationId,
-            targetWorkspaceId: dto.targetWorkspaceId,
-            reason: dto.reason,
+          organizationId: dto.targetOrganizationId,
+          workspaceId: dto.targetWorkspaceId,
+          targetType: 'SupportAccessGrant',
+          targetId: grant.id,
+          reason: dto.reason,
+          metadata: {
             ticketReference: dto.ticketReference,
             durationMinutes: dto.durationMinutes,
             expiresAt,
           },
-          ipAddress: 'internal-operator-gateway',
         },
       });
 
@@ -120,14 +122,16 @@ export class PlatformService {
         },
       });
 
-      await tx.auditLog.create({
+      await tx.auditRecord.create({
         data: {
+          eventCategory: 'SECURITY',
+          actionKey: 'PLATFORM_SUPPORT_GRANT_REVOKED',
+          outcome: 'SUCCESS',
+          actorType: 'PLATFORM_OPERATOR',
           actorUserId: operatorUserId,
-          action: 'PLATFORM_SUPPORT_GRANT_REVOKED',
-          targetEntity: 'SupportAccessGrant',
-          targetEntityId: grantId,
-          payload: { revocationReason },
-          ipAddress: 'internal-operator-gateway',
+          targetType: 'SupportAccessGrant',
+          targetId: grantId,
+          reason: revocationReason,
         },
       });
 

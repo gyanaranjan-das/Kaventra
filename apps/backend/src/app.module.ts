@@ -2,6 +2,7 @@ import { Module, MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { PrismaService } from './common/prisma.service';
 import { TenantContextMiddleware } from './common/tenant-context.middleware';
+import { CommonModule } from './common/common.module';
 import { IdentityModule } from './identity/identity.module';
 import { OrganizationModule } from './organization/organization.module';
 import { ProjectsModule } from './projects/projects.module';
@@ -19,6 +20,7 @@ import { AutomationModule } from './automation/automation.module';
       isGlobal: true,
       envFilePath: ['.env.local', '.env'],
     }),
+    CommonModule,
     IdentityModule,
     OrganizationModule,
     ProjectsModule,

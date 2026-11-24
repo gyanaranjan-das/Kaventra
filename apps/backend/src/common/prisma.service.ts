@@ -18,4 +18,11 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     await this.$disconnect();
     this.logger.log('Disconnected from PostgreSQL.');
   }
+
+  async withTenantContext<T>(workspaceId: string, fn: (tx: any) => Promise<T>): Promise<T> {
+    return this.$transaction(async (tx: any) => {
+      await tx.$executeRawUnsafe(`SELECT set_config('app.workspace_id', $1, TRUE);`, workspaceId);
+      return fn(tx);
+    });
+  }
 }
