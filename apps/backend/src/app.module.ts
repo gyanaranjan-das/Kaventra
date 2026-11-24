@@ -10,6 +10,7 @@ import { AuditModule } from './audit/audit.module';
 import { ClientModule } from './client/client.module';
 import { BillingModule } from './billing/billing.module';
 import { PlatformModule } from './platform/platform.module';
+import { CollaborationModule } from './collaboration/collaboration.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { PlatformModule } from './platform/platform.module';
     ClientModule,
     BillingModule,
     PlatformModule,
+    CollaborationModule,
   ],
   controllers: [],
   providers: [PrismaService],
