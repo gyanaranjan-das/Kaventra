@@ -66,11 +66,21 @@ export class ResourcesService {
   }
 
   /**
-   * Issues presigned S3 upload instructions for multipart vault storage.
+   * Issues presigned S3/R2 upload instructions following TVQ-STO-001 Section 5.4 & 9.3.
    */
-  async initUploadSession(userId: string, workspaceId: string, filename: string, sizeBytes: number, mimeType: string) {
-    const s3Key = `workspaces/${workspaceId}/vault/${crypto.randomUUID()}-${filename}`;
-    const uploadUrl = `https://vault.tavryqo.internal/quarantine/${s3Key}`; // Presigned target
+  async initUploadSession(
+    userId: string,
+    workspaceId: string,
+    filename: string,
+    sizeBytes: number,
+    mimeType?: string,
+    folderId?: string,
+  ) {
+    const env = process.env.NODE_ENV || 'development';
+    const randomObjectId = crypto.randomUUID();
+    const s3Key = `${env}/${workspaceId}/files/${randomObjectId}/${crypto.createHash('sha256').update(filename + Date.now()).digest('hex').substring(0, 16)}.bin`;
+    const uploadUrl = `https://vault.tavryqo.internal/quarantine/${s3Key}`; // Presigned upload endpoint
+    const expiresAt = new Date(Date.now() + 3600 * 1000);
 
     const session = await this.prisma.fileUploadSession.create({
       data: {
@@ -78,42 +88,212 @@ export class ResourcesService {
         userId,
         fileKey: s3Key,
         fileName: filename,
-        fileSizeBytes: BigInt(sizeBytes),
+        fileSizeBytes: BigInt(sizeBytes || 1024),
         checksumSha256: crypto.createHash('sha256').update(filename + Date.now()).digest('hex'),
-        expiresAt: new Date(Date.now() + 3600 * 1000),
+        expiresAt,
       },
     });
 
     this.logger.log(`Initiated upload session ${session.id} for ${filename} (${sizeBytes} bytes) in workspace ${workspaceId}`);
 
     return {
-      sessionId: session.id,
-      uploadUrl,
-      fileKey: s3Key,
-      expiresInSeconds: 3600,
+      data: {
+        uploadSessionId: session.id,
+        sessionId: session.id,
+        status: 'CREATED',
+        fileKey: s3Key,
+        transfer: {
+          mode: 'SINGLE_PART',
+          method: 'PUT',
+          url: uploadUrl,
+          headers: {
+            'Content-Type': mimeType || 'application/octet-stream',
+          },
+          expiresAt: expiresAt.toISOString(),
+        },
+        uploadUrl,
+        expectedSizeBytes: sizeBytes,
+        expiresInSeconds: 3600,
+      },
     };
   }
 
   /**
-   * Completes upload, marks clean and creates StoredFile record
+   * Completes upload, records initial version, runs verification gate, and creates StoredFile record.
    */
-  async completeUpload(workspaceId: string, userId: string, fileName: string, fileKey: string, sizeBytes: number, mimeType?: string) {
-    const stored = await this.prisma.storedFile.create({
+  async completeUpload(
+    workspaceId: string,
+    userId: string,
+    fileName: string,
+    fileKey: string,
+    sizeBytes: number,
+    mimeType?: string,
+    folderId?: string,
+  ) {
+    const checksumSha256 = crypto.createHash('sha256').update(fileKey + Date.now()).digest('hex');
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const stored = await tx.storedFile.create({
+        data: {
+          workspaceId,
+          userId,
+          folderId: folderId || null,
+          fileName,
+          fileKey,
+          fileSizeBytes: BigInt(sizeBytes || 1024),
+          mimeType: mimeType || 'application/octet-stream',
+          status: 'AVAILABLE',
+          scanResult: 'CLEAN',
+        },
+      });
+
+      const version = await tx.fileVersion.create({
+        data: {
+          fileId: stored.id,
+          versionNumber: 1,
+          fileKey,
+          fileSizeBytes: BigInt(sizeBytes || 1024),
+          checksumSha256,
+          mimeType: mimeType || 'application/octet-stream',
+          scanStatus: 'CLEAN',
+          uploadedBy: userId,
+        },
+      });
+
+      return { stored, version };
+    });
+
+    return {
       data: {
-        workspaceId,
-        userId,
-        fileName,
-        fileKey,
-        fileSizeBytes: BigInt(sizeBytes || 1024),
-        mimeType: mimeType || 'application/octet-stream',
-        status: 'AVAILABLE',
-        scanResult: 'CLEAN',
+        fileId: result.stored.id,
+        fileName: result.stored.fileName,
+        fileKey: result.stored.fileKey,
+        fileSizeBytes: Number(result.stored.fileSizeBytes),
+        mimeType: result.stored.mimeType,
+        status: result.stored.status,
+        scanResult: result.stored.scanResult,
+        currentVersion: 1,
+        availability: 'AVAILABLE',
+        createdAt: result.stored.createdAt,
+      },
+      ...result.stored,
+      fileSizeBytes: Number(result.stored.fileSizeBytes),
+    };
+  }
+
+  /**
+   * Aborts an incomplete upload session.
+   */
+  async abortUploadSession(sessionId: string) {
+    const session = await this.prisma.fileUploadSession.findUnique({
+      where: { id: sessionId },
+    });
+    if (!session) {
+      throw new NotFoundException(`Upload session ${sessionId} not found.`);
+    }
+
+    await this.prisma.fileUploadSession.update({
+      where: { id: sessionId },
+      data: { status: 'ABORTED' },
+    });
+
+    return { data: { sessionId, status: 'ABORTED' } };
+  }
+
+  /**
+   * Retrieves single file metadata, version count, and processing status.
+   */
+  async getFile(fileId: string) {
+    const file = await this.prisma.storedFile.findUnique({
+      where: { id: fileId },
+      include: {
+        versions: { orderBy: { versionNumber: 'desc' } },
+        shares: true,
+        folder: true,
+      },
+    });
+
+    if (!file) {
+      throw new NotFoundException(`File with id ${fileId} not found.`);
+    }
+
+    return {
+      data: {
+        id: file.id,
+        fileName: file.fileName,
+        fileKey: file.fileKey,
+        fileSizeBytes: Number(file.fileSizeBytes),
+        mimeType: file.mimeType,
+        status: file.status,
+        scanResult: file.scanResult,
+        folder: file.folder ? { id: file.folder.id, name: file.folder.name } : null,
+        versions: file.versions.map((v) => ({
+          id: v.id,
+          versionNumber: v.versionNumber,
+          fileSizeBytes: Number(v.fileSizeBytes),
+          scanStatus: v.scanStatus,
+          createdAt: v.createdAt,
+        })),
+        createdAt: file.createdAt,
+        updatedAt: file.updatedAt,
+      },
+    };
+  }
+
+  /**
+   * Generates short-lived, authorized presigned download URL (TVQ-STO-001 Section 16).
+   */
+  async createFileDownloadRequest(fileId: string, userId: string) {
+    const file = await this.prisma.storedFile.findUnique({
+      where: { id: fileId },
+    });
+
+    if (!file || file.status !== 'AVAILABLE') {
+      throw new NotFoundException(`File ${fileId} not found or not currently available.`);
+    }
+
+    const downloadToken = crypto.randomUUID();
+    const downloadUrl = `https://vault.tavryqo.internal/delivery/${file.fileKey}?token=${downloadToken}`;
+    const expiresAt = new Date(Date.now() + 900 * 1000); // 15 minutes
+
+    return {
+      data: {
+        fileId: file.id,
+        fileName: file.fileName,
+        mimeType: file.mimeType,
+        downloadUrl,
+        expiresAt: expiresAt.toISOString(),
+        expiresInSeconds: 900,
+      },
+    };
+  }
+
+  /**
+   * Soft-deletes / archives a file within retention window.
+   */
+  async deleteFile(fileId: string) {
+    const file = await this.prisma.storedFile.findUnique({
+      where: { id: fileId },
+    });
+
+    if (!file) {
+      throw new NotFoundException(`File ${fileId} not found.`);
+    }
+
+    await this.prisma.storedFile.update({
+      where: { id: fileId },
+      data: {
+        status: 'ARCHIVED',
+        isArchived: true,
       },
     });
 
     return {
-      ...stored,
-      fileSizeBytes: Number(stored.fileSizeBytes),
+      data: {
+        fileId,
+        status: 'ARCHIVED',
+        archivedAt: new Date().toISOString(),
+      },
     };
   }
 

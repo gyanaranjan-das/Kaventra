@@ -633,20 +633,82 @@ model FileUploadSession {
   @@schema("resources")
 }
 
+model FileFolder {
+  id          String       @id @default(uuid()) @db.Uuid
+  workspaceId String       @map("workspace_id") @db.Uuid
+  parentId    String?      @map("parent_id") @db.Uuid
+  name        String       @db.VarChar(160)
+  createdBy   String       @map("created_by") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  parent      FileFolder?  @relation("FolderHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children    FileFolder[] @relation("FolderHierarchy")
+  files       StoredFile[]
+
+  @@unique([workspaceId, parentId, name])
+  @@map("file_folders")
+  @@schema("resources")
+}
+
 model StoredFile {
-  id            String    @id @default(uuid()) @db.Uuid
-  workspaceId   String    @map("workspace_id") @db.Uuid
-  userId        String    @map("user_id") @db.Uuid
-  fileName      String    @map("file_name") @db.VarChar(255)
-  fileKey       String    @map("file_key") @db.VarChar(512)
-  fileSizeBytes BigInt    @map("file_size_bytes")
-  mimeType      String?   @map("mime_type") @db.VarChar(120)
-  status        String    @default("AVAILABLE") @db.VarChar(32)
-  scanResult    String    @default("CLEAN") @map("scan_result") @db.VarChar(32)
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  id            String         @id @default(uuid()) @db.Uuid
+  workspaceId   String         @map("workspace_id") @db.Uuid
+  folderId      String?        @map("folder_id") @db.Uuid
+  userId        String         @map("user_id") @db.Uuid
+  fileName      String         @map("file_name") @db.VarChar(255)
+  fileKey       String         @map("file_key") @db.VarChar(512)
+  fileSizeBytes BigInt         @map("file_size_bytes")
+  mimeType      String?        @map("mime_type") @db.VarChar(120)
+  status        String         @default("AVAILABLE") @db.VarChar(32)
+  scanResult    String         @default("CLEAN") @map("scan_result") @db.VarChar(32)
+  isArchived    Boolean        @default(false) @map("is_archived")
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  folder        FileFolder?    @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  versions      FileVersion[]
+  shares        FileShare[]
 
   @@index([workspaceId, status])
+  @@index([workspaceId, folderId])
   @@map("stored_files")
+  @@schema("resources")
+}
+
+model FileVersion {
+  id             String     @id @default(uuid()) @db.Uuid
+  fileId         String     @map("file_id") @db.Uuid
+  versionNumber  Int        @map("version_number")
+  fileKey        String     @map("file_key") @db.VarChar(512)
+  fileSizeBytes  BigInt     @map("file_size_bytes")
+  checksumSha256 String     @map("checksum_sha256") @db.VarChar(64)
+  mimeType       String?    @map("mime_type") @db.VarChar(120)
+  scanStatus     String     @default("CLEAN") @map("scan_status") @db.VarChar(32)
+  uploadedBy     String     @map("uploaded_by") @db.Uuid
+  createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  file           StoredFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@unique([fileId, versionNumber])
+  @@map("file_versions")
+  @@schema("resources")
+}
+
+model FileShare {
+  id          String     @id @default(uuid()) @db.Uuid
+  fileId      String     @map("file_id") @db.Uuid
+  granteeType String     @map("grantee_type") @db.VarChar(32) // "USER", "WORKSPACE", "CLIENT"
+  granteeId   String     @map("grantee_id") @db.Uuid
+  permission  String     @default("READ") @db.VarChar(32) // "READ", "DOWNLOAD"
+  grantedBy   String     @map("granted_by") @db.Uuid
+  expiresAt   DateTime?  @map("expires_at") @db.Timestamptz(6)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  file        StoredFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([fileId, granteeId])
+  @@map("file_shares")
   @@schema("resources")
 }
 

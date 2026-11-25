@@ -70,13 +70,64 @@ export default function WorkspaceHomePage() {
   const [sections, setSections] = useState<ProjectSection[]>([]);
   const [projectTitle, setProjectTitle] = useState('Project Apollo: Q4 Deliverables');
   const [projectId, setProjectId] = useState<string>('');
-  const [workspaceId] = useState('9339a4f0-34b0-4fd6-9e36-2bf5215efa26');
+  const [workspaceId, setWorkspaceId] = useState('9339a4f0-34b0-4fd6-9e36-2bf5215efa26');
   const [orgId] = useState('c6366f14-8af8-4f52-9606-4bb4eb414d98');
   const [activeTimer, setActiveTimer] = useState<boolean>(false);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDesc, setNewTaskDesc] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState<'LOW' | 'NORMAL' | 'HIGH'>('NORMAL');
+
+  // Synchronize URL query parameters for deep linking & browser history (TVQ-NAV-001 Section 13)
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get('tab');
+      const viewParam = params.get('view');
+      if (tabParam && ['tasks', 'chat', 'vault', 'automations', 'billing', 'security'].includes(tabParam)) {
+        setActiveTab(tabParam as any);
+      }
+      if (viewParam && ['kanban', 'gantt', 'capacity'].includes(viewParam)) {
+        setTaskViewMode(viewParam as any);
+      }
+    }
+  }, []);
+
+  const updateRouteState = (tab: 'tasks' | 'chat' | 'vault' | 'automations' | 'billing' | 'security', view?: 'kanban' | 'gantt' | 'capacity') => {
+    setActiveTab(tab);
+    const newView = view || taskViewMode;
+    if (view) setTaskViewMode(view);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', tab);
+      if (tab === 'tasks') {
+        url.searchParams.set('view', newView);
+      } else {
+        url.searchParams.delete('view');
+      }
+      window.history.replaceState({}, '', url.toString());
+    }
+  };
+
+  const getBreadcrumbs = () => {
+    const root = 'Acme Core';
+    switch (activeTab) {
+      case 'tasks':
+        return [root, 'Projects', projectTitle, taskViewMode.toUpperCase()];
+      case 'chat':
+        return [root, 'Collaboration', 'Channels', '#general'];
+      case 'vault':
+        return [root, 'Resources', 'S3 Vault Files'];
+      case 'automations':
+        return [root, 'Operations', 'Automation Rules'];
+      case 'billing':
+        return [root, 'Administration', 'Commercial Plan & Invoices'];
+      case 'security':
+        return [root, 'Personal', 'Security & Passkeys'];
+      default:
+        return [root, 'Home'];
+    }
+  };
 
   // Chat State
   const [messages, setMessages] = useState<ChatMessage[]>([]);

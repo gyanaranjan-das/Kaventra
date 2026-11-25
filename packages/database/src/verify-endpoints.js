@@ -67,6 +67,21 @@ async function verify() {
       name: '21. Backend Identity Session API (4000)',
       url: 'http://localhost:4000/api/v1/auth/session',
     },
+    {
+      name: '22. Backend Storage Upload Session API (4000)',
+      url: 'http://localhost:4000/api/v1/resources/files/upload-init',
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-user-id': userId,
+        'x-workspace-id': workspaceId,
+      },
+      body: JSON.stringify({
+        fileName: 'architecture-diagram.pdf',
+        expectedSizeBytes: 204850,
+        mimeType: 'application/pdf',
+      }),
+    },
   ];
 
   console.log('================================================================');
