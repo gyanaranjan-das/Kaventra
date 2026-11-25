@@ -7,6 +7,7 @@ import { useWorkspaceStore, projectKeys, taskKeys, WorkspaceTab } from '@tavryqo
 import { useQueryClient } from '@tanstack/react-query';
 import { DashboardView } from '../components/dashboard-view';
 import { ProjectsView } from '../components/projects-view';
+import { ProjectWorkspaceView } from '../components/project-workspace-view';
 import { MyTasksView } from '../components/my-tasks-view';
 import { TeamView } from '../components/team-view';
 import { SettingsView } from '../components/settings-view';
@@ -170,7 +171,7 @@ export default function WorkspaceHomePage() {
       case 'projects':
         return [root, 'Projects Directory'];
       case 'tasks':
-        return [root, 'Projects', projectTitle, taskViewMode.toUpperCase()];
+        return [root, 'Projects', projectTitle, 'Workspace'];
       case 'my-tasks':
         return [root, 'My Work', 'Assigned Tasks'];
       case 'team':
@@ -957,170 +958,38 @@ export default function WorkspaceHomePage() {
           </div>
         )}
 
-        {/* VIEW 03: PROJECT WORKSPACE (Apollo Kanban Board) */}
+        {/* VIEW 03: PROJECT WORKSPACE — Full-featured with Kanban, Gantt, Capacity, Overview, Resources & Activity */}
         {activeTab === 'tasks' && (
-          <div className="p-6 space-y-6">
-            {/* View Mode Switcher */}
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => updateRouteState('tasks', 'kanban')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
-                    taskViewMode === 'kanban'
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900 bg-white border border-slate-200'
-                  }`}
-                >
-                  Kanban Board
-                </button>
-                <button
-                  onClick={() => updateRouteState('tasks', 'gantt')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
-                    taskViewMode === 'gantt'
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900 bg-white border border-slate-200'
-                  }`}
-                >
-                  Timeline Gantt
-                </button>
-                <button
-                  onClick={() => updateRouteState('tasks', 'capacity')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
-                    taskViewMode === 'capacity'
-                      ? 'bg-blue-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900 bg-white border border-slate-200'
-                  }`}
-                >
-                  Workload & Capacity
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2 text-xs text-slate-500">
-                <span>Filter: All Assignees</span>
-                <span>•</span>
-                <span>Active Sprint</span>
-              </div>
-            </div>
-
-            {/* Kanban Columns */}
-            {taskViewMode === 'kanban' && (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
-                {sections.map((section) => (
-                  <div key={section.id} className="bg-slate-100/70 border border-slate-200/80 rounded-2xl p-4 space-y-3">
-                    <div className="flex items-center justify-between px-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-xs text-slate-800">{section.name}</span>
-                        <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold flex items-center justify-center">
-                          {section.tasks.length}
-                        </span>
-                      </div>
-                      <button
-                        onClick={() => setIsModalOpen(true)}
-                        className="text-slate-400 hover:text-slate-600 text-base font-bold"
-                      >
-                        +
-                      </button>
-                    </div>
-
-                    <div className="space-y-3 min-h-[250px]">
-                      {section.tasks.map((task) => (
-                        <div
-                          key={task.id}
-                          className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs hover:shadow-sm transition space-y-2.5 group"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <span className="font-bold text-xs text-slate-900 leading-snug">{task.title}</span>
-                            <span
-                              className={`text-[9px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                                task.priority === 'HIGH'
-                                  ? 'bg-rose-50 text-rose-600'
-                                  : task.priority === 'LOW'
-                                  ? 'bg-slate-100 text-slate-600'
-                                  : 'bg-amber-50 text-amber-700'
-                              }`}
-                            >
-                              {task.priority}
-                            </span>
-                          </div>
-
-                          {task.description && (
-                            <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
-                              {task.description}
-                            </p>
-                          )}
-
-                          <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[10px] text-slate-400">
-                            <span>Assignee: {task.assignee || 'Unassigned'}</span>
-                            {/* Fluid status move buttons */}
-                            <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">
-                              {sections
-                                .filter((s) => s.id !== section.id)
-                                .map((s) => (
-                                  <button
-                                    key={s.id}
-                                    onClick={() => handleMoveTask(task.id, s.id)}
-                                    className="px-1.5 py-0.5 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 rounded text-[9px] font-bold"
-                                  >
-                                    → {s.name}
-                                  </button>
-                                ))}
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Gantt Timeline View */}
-            {taskViewMode === 'gantt' && (
-              <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
-                <h3 className="text-sm font-bold text-slate-900">Sprint Timeline & Milestones</h3>
-                <div className="space-y-3 text-xs">
-                  <div className="flex items-center gap-4">
-                    <span className="w-36 font-semibold text-slate-700">Sprint Planning</span>
-                    <div className="flex-1 bg-slate-100 h-6 rounded-lg overflow-hidden flex items-center px-3">
-                      <div className="bg-indigo-500 h-4 rounded text-[10px] text-white px-2 flex items-center font-bold" style={{ width: '40%' }}>
-                        Nov 20 - Nov 24
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <span className="w-36 font-semibold text-slate-700">Core Engine Integration</span>
-                    <div className="flex-1 bg-slate-100 h-6 rounded-lg overflow-hidden flex items-center px-3">
-                      <div className="bg-blue-500 h-4 rounded text-[10px] text-white px-2 flex items-center font-bold ml-24" style={{ width: '50%' }}>
-                        Nov 25 - Dec 02
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Workload & Capacity View */}
-            {taskViewMode === 'capacity' && (
-              <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
-                <h3 className="text-sm font-bold text-slate-900">Team Workload Distribution</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-                    <div className="text-xs font-bold text-slate-900">Gyanaranjan Das</div>
-                    <div className="text-[11px] text-slate-500 mt-1">4 Active Tasks • 85% Allocated</div>
-                    <div className="w-full bg-slate-200 h-1.5 rounded-full mt-2 overflow-hidden">
-                      <div className="bg-indigo-600 h-1.5" style={{ width: '85%' }}></div>
-                    </div>
-                  </div>
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-                    <div className="text-xs font-bold text-slate-900">Esther Howard</div>
-                    <div className="text-[11px] text-slate-500 mt-1">2 Active Tasks • 50% Allocated</div>
-                    <div className="w-full bg-slate-200 h-1.5 rounded-full mt-2 overflow-hidden">
-                      <div className="bg-emerald-500 h-1.5" style={{ width: '50%' }}></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
+          <div className="p-6">
+            <ProjectWorkspaceView
+              projectTitle={projectTitle}
+              projectId={projectId}
+              sections={sections}
+              onMoveTask={handleMoveTask}
+              onCreateTask={async (task) => {
+                try {
+                  const defaultSection = sections[0];
+                  const res = await fetch(`http://localhost:4000/api/v1/projects/${projectId}/tasks`, {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'x-workspace-id': workspaceId,
+                      'x-user-id': '810dac41-488b-4168-9909-d5326672a839',
+                    },
+                    body: JSON.stringify({
+                      title: task.title,
+                      description: task.description,
+                      priority: task.priority,
+                      sectionId: task.sectionId || defaultSection?.id,
+                    }),
+                  });
+                  if (res.ok) loadBoard();
+                } catch (e) {
+                  console.error('Error creating task from workspace:', e);
+                }
+              }}
+              onOpenGlobalNewTask={() => setIsModalOpen(true)}
+            />
           </div>
         )}
 
