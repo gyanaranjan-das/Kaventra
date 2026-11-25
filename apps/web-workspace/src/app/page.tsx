@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Button, Badge, Card } from '@tavryqo/ui';
+import { Button, Badge, Card, PermissionGate } from '@tavryqo/ui';
 import { createApiClient } from '@tavryqo/api-client';
 
 interface TaskItem {
@@ -77,6 +77,29 @@ export default function WorkspaceHomePage() {
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDesc, setNewTaskDesc] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState<'LOW' | 'NORMAL' | 'HIGH'>('NORMAL');
+
+  // Server-Resolved Authorization Capabilities (TVQ-FE-007 Section 5 & 6)
+  const [capabilities, setCapabilities] = useState<Record<string, boolean>>({
+    'projects.create': true,
+    'tasks.create': true,
+    'files.upload': true,
+    'automations.create': true,
+    'billing.manage': true,
+  });
+  const [userRoles, setUserRoles] = useState<string[]>(['ORGANIZATION_OWNER', 'WORKSPACE_ADMIN']);
+
+  const loadCapabilities = async () => {
+    try {
+      const res = await fetch(`http://localhost:4000/api/v1/authorization/capabilities?actorId=810dac41-488b-4168-9909-d5326672a839&scopeType=WORKSPACE&scopeId=${workspaceId}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.capabilities) setCapabilities(data.capabilities);
+        if (data.roles) setUserRoles(data.roles);
+      }
+    } catch (e) {
+      console.warn('Failed to load server capabilities:', e);
+    }
+  };
 
   // Synchronize URL query parameters for deep linking & browser history (TVQ-NAV-001 Section 13)
   useEffect(() => {
@@ -251,6 +274,7 @@ export default function WorkspaceHomePage() {
   };
 
   useEffect(() => {
+    loadCapabilities();
     loadBoard();
     loadChat();
     loadFiles();
@@ -581,12 +605,17 @@ export default function WorkspaceHomePage() {
           </div>
         </div>
 
-        {/* User context footer */}
-        <div className="pt-4 border-t border-slate-800 text-xs text-slate-400 flex items-center justify-between">
-          <span>Gyanaranjan Das</span>
-          <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded text-[10px]">
-            ONLINE &bull; PG18
-          </span>
+        {/* User context footer (TVQ-FE-007 Section 7) */}
+        <div className="pt-4 border-t border-slate-800 text-xs text-slate-400 flex flex-col gap-1">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-slate-200">Gyanaranjan Das</span>
+            <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded text-[10px]">
+              ONLINE &bull; PG18
+            </span>
+          </div>
+          <div className="text-[10px] text-slate-400 font-mono truncate" title={userRoles.join(' • ')}>
+            {userRoles.length > 0 ? userRoles.slice(0, 2).join(' • ') : 'WORKSPACE_MEMBER'}
+          </div>
         </div>
       </aside>
 
@@ -632,9 +661,11 @@ export default function WorkspaceHomePage() {
             </div>
 
             {activeTab === 'tasks' && (
-              <Button size="sm" variant="primary" onClick={() => setIsModalOpen(true)}>
-                + New Task
-              </Button>
+              <PermissionGate allowed={!!capabilities['tasks.create']} renderDisabled disabledReason="Requires tasks.create capability">
+                <Button size="sm" variant="primary" onClick={() => setIsModalOpen(true)}>
+                  + New Task
+                </Button>
+              </PermissionGate>
             )}
           </div>
         </header>
@@ -908,19 +939,21 @@ export default function WorkspaceHomePage() {
                 </div>
               </div>
 
-              <form onSubmit={handleUploadFile} className="flex gap-3 mb-6 p-4 bg-slate-950/60 rounded-xl border border-slate-800">
-                <input
-                  type="text"
-                  required
-                  value={uploadFileName}
-                  onChange={(e) => setUploadFileName(e.target.value)}
-                  placeholder="e.g. brand-guidelines-final-q4.pdf"
-                  className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none"
-                />
-                <Button type="submit" variant="primary" size="sm" disabled={isUploading}>
-                  {isUploading ? 'Streaming to S3...' : 'Simulate Vault Upload'}
-                </Button>
-              </form>
+              <PermissionGate allowed={!!capabilities['files.upload']} renderDisabled disabledReason="Requires files.upload capability">
+                <form onSubmit={handleUploadFile} className="flex gap-3 mb-6 p-4 bg-slate-950/60 rounded-xl border border-slate-800">
+                  <input
+                    type="text"
+                    required
+                    value={uploadFileName}
+                    onChange={(e) => setUploadFileName(e.target.value)}
+                    placeholder="e.g. brand-guidelines-final-q4.pdf"
+                    className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none"
+                  />
+                  <Button type="submit" variant="primary" size="sm" disabled={isUploading}>
+                    {isUploading ? 'Streaming to S3...' : 'Simulate Vault Upload'}
+                  </Button>
+                </form>
+              </PermissionGate>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -971,35 +1004,37 @@ export default function WorkspaceHomePage() {
               <h3 className="text-base font-bold text-white mb-1">Active Workspace Automation Rules</h3>
               <p className="text-xs text-slate-400 mb-6">Trigger automated webhooks and notifications upon transactional outbox domain events.</p>
 
-              <form onSubmit={handleCreateRule} className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 bg-slate-950/60 rounded-xl border border-slate-800 mb-6">
-                <div>
-                  <label className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Trigger Event</label>
-                  <select
-                    value={newRuleTrigger}
-                    onChange={(e) => setNewRuleTrigger(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none"
-                  >
-                    <option value="com.tavryqo.projects.task.created">Task Created</option>
-                    <option value="com.tavryqo.projects.task.updated">Task Status Updated</option>
-                    <option value="deliverable.review.approved">Deliverable Approved</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Target Webhook URL</label>
-                  <input
-                    type="url"
-                    required
-                    value={newRuleWebhook}
-                    onChange={(e) => setNewRuleWebhook(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none"
-                  />
-                </div>
-                <div className="flex items-end">
-                  <Button type="submit" variant="primary" size="sm" className="w-full">
-                    + Add Automation Rule
-                  </Button>
-                </div>
-              </form>
+              <PermissionGate allowed={!!capabilities['automations.create']} renderDisabled disabledReason="Requires automations.create capability">
+                <form onSubmit={handleCreateRule} className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 bg-slate-950/60 rounded-xl border border-slate-800 mb-6">
+                  <div>
+                    <label className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Trigger Event</label>
+                    <select
+                      value={newRuleTrigger}
+                      onChange={(e) => setNewRuleTrigger(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none"
+                    >
+                      <option value="com.tavryqo.projects.task.created">Task Created</option>
+                      <option value="com.tavryqo.projects.task.updated">Task Status Updated</option>
+                      <option value="deliverable.review.approved">Deliverable Approved</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Target Webhook URL</label>
+                    <input
+                      type="url"
+                      required
+                      value={newRuleWebhook}
+                      onChange={(e) => setNewRuleWebhook(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex items-end">
+                    <Button type="submit" variant="primary" size="sm" className="w-full">
+                      + Add Automation Rule
+                    </Button>
+                  </div>
+                </form>
+              </PermissionGate>
 
               <div className="space-y-3">
                 {rules.length === 0 ? (

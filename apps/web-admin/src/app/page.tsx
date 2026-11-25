@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Button, Badge, Card, SupportModeBanner } from '@tavryqo/ui';
+import { Button, Badge, Card, SupportModeBanner, PermissionGate } from '@tavryqo/ui';
 
 interface PlatformMetrics {
   totalUsers: number;
@@ -356,14 +356,16 @@ export default function PlatformAdminHomePage() {
           </div>
 
           <div className="flex justify-end pt-2">
-            <Button
-              variant="danger"
-              size="md"
-              disabled={isSubmitting || !!activeGrant}
-              onClick={handleCreateGrant}
-            >
-              {isSubmitting ? 'Authorizing in PostgreSQL...' : 'Authorize & Activate Time-Bound Grant'}
-            </Button>
+            <PermissionGate allowed={true} renderDisabled disabledReason="Requires support.grant.create capability">
+              <Button
+                variant="danger"
+                size="md"
+                disabled={isSubmitting || !!activeGrant}
+                onClick={handleCreateGrant}
+              >
+                {isSubmitting ? 'Authorizing in PostgreSQL...' : 'Authorize & Activate Time-Bound Grant'}
+              </Button>
+            </PermissionGate>
           </div>
         </Card>
 

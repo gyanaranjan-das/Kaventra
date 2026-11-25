@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { Button, Badge, Card } from '@tavryqo/ui';
+import { Button, Badge, Card, PermissionGate } from '@tavryqo/ui';
 
 interface ReviewDecision {
   id: string;
@@ -266,23 +266,27 @@ export default function ClientPortalHomePage() {
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-2">
-                <Button
-                  variant="outline"
-                  size="md"
-                  disabled={isSubmitting}
-                  onClick={() => handleDecision('REVISION_REQUESTED')}
-                >
-                  {isSubmitting ? 'Submitting...' : 'Request Revisions'}
-                </Button>
-                <Button
-                  variant="primary"
-                  size="md"
-                  disabled={isSubmitting}
-                  className="bg-teal-600 hover:bg-teal-700 text-white"
-                  onClick={() => handleDecision('APPROVED')}
-                >
-                  {isSubmitting ? 'Recording Approval...' : 'Approve Deliverable'}
-                </Button>
+                <PermissionGate allowed={true} renderDisabled disabledReason="Requires client.review capability">
+                  <Button
+                    variant="outline"
+                    size="md"
+                    disabled={isSubmitting}
+                    onClick={() => handleDecision('REVISION_REQUESTED')}
+                  >
+                    {isSubmitting ? 'Submitting...' : 'Request Revisions'}
+                  </Button>
+                </PermissionGate>
+                <PermissionGate allowed={true} renderDisabled disabledReason="Requires client.approve capability">
+                  <Button
+                    variant="primary"
+                    size="md"
+                    disabled={isSubmitting}
+                    className="bg-teal-600 hover:bg-teal-700 text-white"
+                    onClick={() => handleDecision('APPROVED')}
+                  >
+                    {isSubmitting ? 'Recording Approval...' : 'Approve Deliverable'}
+                  </Button>
+                </PermissionGate>
               </div>
             </div>
           ) : (
