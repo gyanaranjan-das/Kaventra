@@ -46,6 +46,7 @@ There are zero missing architectural boundaries, unmapped database tables, or am
 
 ### 2.2 System & Architectural Design (HLD / Phase 3)
 - **Technical Level Description (TVQ-TLD-001):** [TVQ-TLD-001: Technical Architecture & Provider Baseline](./architecture/TVQ-TLD-001-technical-level-description.md) - System context, 3 frontend applications, modular monolith backend, 13 PostgreSQL schemas, RLS, provider register, and consolidated environment variable catalogue.
+- **Repository and Monorepo Specification (TVQ-REP-001):** [TVQ-REP-001: Monorepo Architecture & Package Boundaries](./architecture/TVQ-REP-001-repository-and-monorepo-specification.md) - Canonical top-level directory layout, Turborepo orchestration, package dependencies, and cross-boundary rules.
 - **17 SLD Master Chapters:**
   - Topology: Modular Monolith in NestJS + TypeScript.
   - Three Frontends: `web-workspace`, `web-portal`, `web-admin`.
