@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { Button, Badge, Card, PermissionGate } from '@tavryqo/ui';
 import { createApiClient } from '@tavryqo/api-client';
+import { useWorkspaceStore, projectKeys, taskKeys } from '@tavryqo/query-core';
+import { useQueryClient } from '@tanstack/react-query';
 
 interface TaskItem {
   id: string;
@@ -65,13 +67,21 @@ interface BillingInfo {
 }
 
 export default function WorkspaceHomePage() {
-  const [activeTab, setActiveTab] = useState<'tasks' | 'chat' | 'vault' | 'automations' | 'billing' | 'security'>('tasks');
-  const [taskViewMode, setTaskViewMode] = useState<'kanban' | 'gantt' | 'capacity'>('kanban');
+  const queryClient = useQueryClient();
+  const {
+    activeTab,
+    setActiveTab,
+    activeViewMode: taskViewMode,
+    setActiveViewMode: setTaskViewMode,
+    activeWorkspaceId: workspaceId,
+    activeOrganizationId: orgId,
+    sidebarCollapsed,
+    toggleSidebar,
+  } = useWorkspaceStore();
+
   const [sections, setSections] = useState<ProjectSection[]>([]);
   const [projectTitle, setProjectTitle] = useState('Project Apollo: Q4 Deliverables');
   const [projectId, setProjectId] = useState<string>('');
-  const [workspaceId, setWorkspaceId] = useState('9339a4f0-34b0-4fd6-9e36-2bf5215efa26');
-  const [orgId] = useState('c6366f14-8af8-4f52-9606-4bb4eb414d98');
   const [activeTimer, setActiveTimer] = useState<boolean>(false);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
@@ -320,7 +330,10 @@ export default function WorkspaceHomePage() {
           priority: newTaskPriority,
         }),
       });
-      if (res.ok) await loadBoard();
+      if (res.ok) {
+        queryClient.invalidateQueries({ queryKey: projectKeys.board(projectId) });
+        await loadBoard();
+      }
     } catch (err) {
       console.error('Failed to create task:', err);
     }
@@ -331,6 +344,7 @@ export default function WorkspaceHomePage() {
   };
 
   const moveTask = async (taskId: string, targetSectionId: string) => {
+    queryClient.invalidateQueries({ queryKey: projectKeys.board(projectId) });
     setSections((prev) =>
       prev.map((sec) => ({
         ...sec,
