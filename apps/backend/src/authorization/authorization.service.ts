@@ -89,4 +89,100 @@ export class AuthorizationService {
 
     return { allowed: false, reason: 'Explicit deny: no matching policy or role assignment' };
   }
+
+  async getCapabilities(params: {
+    actorId: string;
+    scopeType: string;
+    scopeId: string;
+  }): Promise<{
+    actorId: string;
+    scopeType: string;
+    scopeId: string;
+    roles: string[];
+    capabilities: Record<string, boolean>;
+    timestamp: string;
+  }> {
+    // 1. Resolve user profile
+    const user = await this.prisma.user.findUnique({
+      where: { id: params.actorId },
+      select: { isPlatformAdmin: true },
+    });
+
+    // 2. Fetch scoped role assignments
+    const assignments = await this.prisma.roleAssignment.findMany({
+      where: {
+        actorId: params.actorId,
+        OR: [
+          { scopeType: params.scopeType, scopeId: params.scopeId },
+          { scopeType: 'PLATFORM' },
+          { scopeType: 'ORGANIZATION' },
+        ],
+      },
+      include: {
+        role: {
+          include: {
+            permissions: {
+              include: { permission: true },
+            },
+          },
+        },
+      },
+    });
+
+    const roles = assignments.map((a) => a.role.code);
+    if (user?.isPlatformAdmin && !roles.includes('PLATFORM_ADMIN')) {
+      roles.push('PLATFORM_ADMIN');
+    }
+
+    // Default baseline capability set
+    const capabilities: Record<string, boolean> = {
+      'projects.read': true,
+      'projects.create': false,
+      'projects.update': false,
+      'tasks.create': false,
+      'tasks.transition': false,
+      'tasks.assign': false,
+      'files.upload': false,
+      'files.share': false,
+      'automations.create': false,
+      'automations.publish': false,
+      'billing.manage': false,
+      'members.invite': false,
+      'client.review': false,
+      'client.approve': false,
+      'support.grant.create': false,
+    };
+
+    // If platform admin, org owner/admin, or workspace admin => grant all capabilities in context
+    const isElevated =
+      user?.isPlatformAdmin ||
+      roles.some((r) =>
+        ['PLATFORM_ADMIN', 'ORGANIZATION_OWNER', 'ORGANIZATION_ADMIN', 'WORKSPACE_ADMIN'].includes(r),
+      );
+
+    if (isElevated) {
+      Object.keys(capabilities).forEach((k) => (capabilities[k] = true));
+    } else {
+      for (const assignment of assignments) {
+        for (const rp of assignment.role.permissions) {
+          const key = `${rp.permission.resource}.${rp.permission.action}`;
+          if (capabilities.hasOwnProperty(key)) {
+            capabilities[key] = true;
+          }
+          if (rp.permission.resource === '*' && rp.permission.action === '*') {
+            Object.keys(capabilities).forEach((k) => (capabilities[k] = true));
+          }
+        }
+      }
+    }
+
+    return {
+      actorId: params.actorId,
+      scopeType: params.scopeType,
+      scopeId: params.scopeId,
+      roles,
+      capabilities,
+      timestamp: new Date().toISOString(),
+    };
+  }
 }

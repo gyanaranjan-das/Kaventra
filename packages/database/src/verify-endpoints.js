@@ -82,6 +82,10 @@ async function verify() {
         mimeType: 'application/pdf',
       }),
     },
+    {
+      name: '23. Backend Capabilities Matrix API (4000)',
+      url: `http://localhost:4000/api/v1/authorization/capabilities?actorId=${userId}&scopeType=WORKSPACE&scopeId=${workspaceId}`,
+    },
   ];
 
   console.log('================================================================');

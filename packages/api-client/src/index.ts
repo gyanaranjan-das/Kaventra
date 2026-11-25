@@ -130,9 +130,18 @@ export class TavryqoClient {
 
   // --- 3. Authorization & Roles ---
   authorization = {
-    getRoles: () => this.request<any>('/api/v1/authorization/roles', { method: 'GET' }),
+    getRoles: (scopeType?: string) => {
+      const q = scopeType ? `?scopeType=${scopeType}` : '';
+      return this.request<any>(`/api/v1/authorization/roles${q}`, { method: 'GET' });
+    },
     assignRole: (dto: any) => this.request<any>('/api/v1/authorization/assignments', { method: 'POST', body: JSON.stringify(dto) }),
     evaluate: (dto: any) => this.request<any>('/api/v1/authorization/evaluate', { method: 'POST', body: JSON.stringify(dto) }),
+    getCapabilities: (params?: { actorId?: string; scopeType?: string; scopeId?: string }) => {
+      const q = params ? '?' + new URLSearchParams(params as any).toString() : '';
+      return this.request<any>(`/api/v1/authorization/capabilities${q}`, { method: 'GET' });
+    },
+    resolveCapabilities: (dto: { actorId: string; scopeType: string; scopeId: string }) =>
+      this.request<any>('/api/v1/authorization/capabilities', { method: 'POST', body: JSON.stringify(dto) }),
   };
 
   // --- 4. Projects & Tasks ---

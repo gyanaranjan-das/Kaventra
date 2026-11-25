@@ -211,3 +211,101 @@ export const Dialog: React.FC<DialogProps> = ({
   );
 };
 
+// ============================================================================
+// LAYER 4: AUTHORIZATION & PERMISSION PRESENTATION (TVQ-FE-007 Section 6 & 19)
+// ============================================================================
+
+export type ActionAvailability =
+  | 'available'
+  | 'denied'
+  | 'read_only'
+  | 'entitlement_restricted'
+  | 'pending';
+
+export interface ActionPresentation {
+  availability: ActionAvailability;
+  reason?: 'permission' | 'entitlement' | 'state' | 'loading';
+}
+
+export interface PermissionGateProps {
+  allowed: boolean;
+  fallback?: React.ReactNode;
+  children: React.ReactNode;
+  renderDisabled?: boolean;
+  disabledReason?: string;
+}
+
+export const PermissionGate: React.FC<PermissionGateProps> = ({
+  allowed,
+  fallback = null,
+  children,
+  renderDisabled = false,
+  disabledReason = 'Action unavailable by permission policy',
+}) => {
+  if (allowed) {
+    return <>{children}</>;
+  }
+
+  if (renderDisabled) {
+    return (
+      <div className="relative group inline-block" title={disabledReason}>
+        <div className="opacity-50 pointer-events-none cursor-not-allowed select-none">
+          {children}
+        </div>
+        <div className="hidden group-hover:block absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2.5 py-1 bg-[#202522] text-white text-[11px] rounded shadow-lg whitespace-nowrap z-50 pointer-events-none">
+          {disabledReason}
+        </div>
+      </div>
+    );
+  }
+
+  return <>{fallback}</>;
+};
+
+export interface AccessDeniedNoticeProps {
+  title?: string;
+  message?: string;
+  code?: string;
+  onRetry?: () => void;
+  className?: string;
+}
+
+export const AccessDeniedNotice: React.FC<AccessDeniedNoticeProps> = ({
+  title = 'Access Denied',
+  message = 'You do not have the required permissions or contextual grant to access this resource.',
+  code = 'AUTHZ_ACCESS_DENIED',
+  onRetry,
+  className,
+}) => {
+  return (
+    <div
+      className={cn(
+        'p-6 bg-white border border-[#FFCDD2] rounded-xl shadow-xs text-left space-y-3',
+        className
+      )}
+    >
+      <div className="flex items-center gap-2.5 text-[#C43D42]">
+        <span className="w-5 h-5 flex items-center justify-center rounded-full bg-[#FFEBEE] text-xs font-bold">
+          !
+        </span>
+        <h4 className="text-sm font-bold tracking-tight">{title}</h4>
+      </div>
+      <p className="text-xs text-[#59615C] leading-relaxed">{message}</p>
+      <div className="flex items-center justify-between pt-2 border-t border-[#F1F3F0]">
+        <code className="text-[10px] font-mono text-[#7C857E] bg-[#F1F3F0] px-1.5 py-0.5 rounded">
+          {code}
+        </code>
+        {onRetry && (
+          <button
+            onClick={onRetry}
+            className="text-xs font-semibold text-[#345CF5] hover:underline cursor-pointer"
+          >
+            Recheck Permissions
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};
+
+
