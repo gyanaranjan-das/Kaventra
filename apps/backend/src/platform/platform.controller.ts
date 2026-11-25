@@ -39,6 +39,11 @@ export class PlatformController {
     return this.platformService.getQualityGates();
   }
 
+  @Get('roadmap-register')
+  async getRoadmapRegister() {
+    return this.platformService.getRoadmapRegister();
+  }
+
   @Get('organizations')
   async listOrganizations(@Query('limit') limit?: number) {
     return this.platformService.listOrganizations(limit ? Number(limit) : 50);
