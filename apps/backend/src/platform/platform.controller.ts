@@ -41,4 +41,15 @@ export class PlatformController {
   ) {
     return this.platformService.listAuditLogs(category, limit ? Number(limit) : 50);
   }
+
+  @Post('database/backup')
+  async triggerDatabaseBackup(@Headers('x-operator-user-id') operatorUserId: string) {
+    if (!operatorUserId) throw new BadRequestException('x-operator-user-id header required');
+    return this.platformService.triggerDatabaseBackup(operatorUserId);
+  }
+
+  @Get('database/backups')
+  async listBackups() {
+    return this.platformService.listBackups();
+  }
 }

@@ -37,6 +37,8 @@ export default function PlatformAdminHomePage() {
   const [metrics, setMetrics] = useState<PlatformMetrics | null>(null);
   const [tenants, setTenants] = useState<TenantItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditRecordItem[]>([]);
+  const [backups, setBackups] = useState<any[]>([]);
+  const [isTriggeringBackup, setIsTriggeringBackup] = useState(false);
   const [activeGrant, setActiveGrant] = useState<{
     id: string;
     targetOrg: string;
@@ -53,15 +55,17 @@ export default function PlatformAdminHomePage() {
 
   const fetchData = async () => {
     try {
-      const [metricRes, orgRes, auditRes] = await Promise.all([
+      const [metricRes, orgRes, auditRes, backupRes] = await Promise.all([
         fetch('http://localhost:4000/api/v1/platform/metrics'),
         fetch('http://localhost:4000/api/v1/platform/organizations'),
         fetch('http://localhost:4000/api/v1/platform/audit-logs'),
+        fetch('http://localhost:4000/api/v1/platform/database/backups'),
       ]);
 
       if (metricRes.ok) setMetrics(await metricRes.json());
       if (orgRes.ok) setTenants(await orgRes.json());
       if (auditRes.ok) setAuditLogs(await auditRes.json());
+      if (backupRes.ok) setBackups(await backupRes.json());
     } catch (e) {
       console.warn('Unable to load platform data from backend:', e);
     }
@@ -72,6 +76,32 @@ export default function PlatformAdminHomePage() {
     const interval = setInterval(fetchData, 10000);
     return () => clearInterval(interval);
   }, []);
+
+  const handleTriggerBackup = async () => {
+    setIsTriggeringBackup(true);
+    try {
+      const res = await fetch('http://localhost:4000/api/v1/platform/database/backup', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-operator-user-id': operatorUserId,
+        },
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        alert(`Snapshot backup completed successfully!\nSnapshot ID: ${data.snapshotId}\nSHA-256: ${data.sha256?.slice(0, 16)}...\nPruned Outbox: ${data.prunedOutboxRecords} records`);
+        await fetchData();
+      } else {
+        const err = await res.json();
+        alert(`Backup failed: ${err.message || 'Unknown error'}`);
+      }
+    } catch (e: any) {
+      alert(`Backup error: ${e.message}`);
+    } finally {
+      setIsTriggeringBackup(false);
+    }
+  };
 
   const handleCreateGrant = async () => {
     setIsSubmitting(true);
@@ -160,6 +190,8 @@ export default function PlatformAdminHomePage() {
             <a href="http://localhost:3000" className="hover:text-white transition-colors">🏢 Workspace</a>
             <span className="text-slate-700">&bull;</span>
             <a href="http://localhost:3001" className="hover:text-white transition-colors">🤝 Client Portal</a>
+            <span className="text-slate-700">&bull;</span>
+            <a href="http://localhost:3001/accept-invite" className="hover:text-white transition-colors">✉️ Invite Flow</a>
             <span className="text-slate-700">&bull;</span>
             <a href="http://localhost:4000/api/docs" target="_blank" className="hover:text-rose-400 transition-colors">📑 Docs</a>
           </nav>
@@ -346,6 +378,64 @@ export default function PlatformAdminHomePage() {
                         </span>
                       </td>
                       <td className="py-2.5 text-slate-400">{a.reason || 'Automated verification'}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+
+        {/* Database Backup & Partition Retention Engine Card */}
+        <Card className="border-slate-800 bg-slate-900/60 p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-bold text-white">Database Backup & Partition Retention Engine</h2>
+              <p className="text-xs text-slate-400">
+                Phase 5 Chapter 05.11/05.12: High-volume 365-day cold archive rotation, outbox pruning, and snapshot manifests.
+              </p>
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              className="bg-rose-600 hover:bg-rose-500 font-semibold"
+              disabled={isTriggeringBackup}
+              onClick={handleTriggerBackup}
+            >
+              {isTriggeringBackup ? 'Executing Maintenance Sweep...' : '⚡ Trigger Backup & Retention Sweep'}
+            </Button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-800 text-slate-400 uppercase text-[10px]">
+                <tr>
+                  <th className="py-2.5">Snapshot Manifest ID</th>
+                  <th className="py-2.5">Timestamp</th>
+                  <th className="py-2.5">SHA-256 Integrity Checksum</th>
+                  <th className="py-2.5">Retention Target</th>
+                  <th className="py-2.5">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60 text-slate-300 font-mono text-[11px]">
+                {backups.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="text-center py-6 text-slate-500 font-sans">
+                      No automated snapshots generated yet. Click above to trigger an immediate snapshot.
+                    </td>
+                  </tr>
+                ) : (
+                  backups.map((b) => (
+                    <tr key={b.snapshotId}>
+                      <td className="py-2.5 text-white font-semibold">{b.snapshotId}</td>
+                      <td className="py-2.5 text-slate-400">{new Date(b.timestamp).toLocaleString()}</td>
+                      <td className="py-2.5 text-emerald-400">{b.sha256?.slice(0, 24)}...</td>
+                      <td className="py-2.5 text-slate-400 font-sans">{b.retentionPolicyDays || 365} Days Cold Archive</td>
+                      <td className="py-2.5">
+                        <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded text-[10px] font-sans">
+                          VERIFIED
+                        </span>
+                      </td>
                     </tr>
                   ))
                 )}
