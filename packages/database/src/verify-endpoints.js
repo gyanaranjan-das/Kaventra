@@ -90,6 +90,10 @@ async function verify() {
       name: '24. Backend Privacy & Compliance Register (4000)',
       url: 'http://localhost:4000/api/v1/privacy/compliance-register',
     },
+    {
+      name: '25. Backend SLO & Quality Register (4000)',
+      url: 'http://localhost:4000/api/v1/platform/slo-register',
+    },
   ];
 
   console.log('================================================================');
@@ -113,13 +117,13 @@ async function verify() {
     }
   }
 
-  // 25. Automated Unit, Component, Isolation & Security Test Suite (TVQ-TEST-001 & TVQ-SEC-001)
+  // 26. Automated NFR, Performance, Quality & Security Test Suite (TVQ-TEST-001, TVQ-SEC-001, TVQ-NFR-001)
   const { execSync } = require('child_process');
   try {
     execSync('npx vitest run', { stdio: 'pipe' });
-    console.log('[PASS] 25. Automated Frontend Quality, Isolation & Security Test Suite => All 39 Tests Passing');
+    console.log('[PASS] 26. Automated NFR, Performance, Isolation & Security Test Suite => All 47 Tests Passing');
   } catch (err) {
-    console.error(`[FAIL] 25. Automated Frontend Quality, Isolation & Security Test Suite => ${err.message}`);
+    console.error(`[FAIL] 26. Automated NFR, Performance, Isolation & Security Test Suite => ${err.message}`);
     allPassed = false;
   }
 

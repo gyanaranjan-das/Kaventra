@@ -29,6 +29,11 @@ export class PlatformController {
     return this.platformService.getPlatformMetrics();
   }
 
+  @Get('slo-register')
+  async getSloRegister() {
+    return this.platformService.getSloRegister();
+  }
+
   @Get('organizations')
   async listOrganizations(@Query('limit') limit?: number) {
     return this.platformService.listOrganizations(limit ? Number(limit) : 50);
