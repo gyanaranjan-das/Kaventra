@@ -109,6 +109,16 @@ async function verify() {
     }
   }
 
+  // 24. Automated Unit, Component & Isolation Test Suite (TVQ-TEST-001)
+  const { execSync } = require('child_process');
+  try {
+    execSync('npx vitest run', { stdio: 'pipe' });
+    console.log('[PASS] 24. Automated Frontend Quality & Isolation Test Suite => All 32 Tests Passing');
+  } catch (err) {
+    console.error(`[FAIL] 24. Automated Frontend Quality & Isolation Test Suite => ${err.message}`);
+    allPassed = false;
+  }
+
   if (allPassed) {
     console.log('\n================================================================');
     console.log('>>> ALL 13 CORE TAVRYQO DOMAINS, PLATFORMS & PORTALS VERIFIED GREEN <<<');

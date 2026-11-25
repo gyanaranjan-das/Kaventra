@@ -8,12 +8,14 @@ describe('Multi-Tenant & Security Isolation (TVQ-TEST-001 Section 5.2, 6 & 7)', 
   const workspaceA = mockTenantContext.workspaceId;
   const workspaceB = '00000000-0000-0000-wsb0-000000000001';
 
-  it('enforces strict organization boundary in query keys', () => {
-    const keysOrgA = projectKeys.all(workspaceA);
-    const keysOrgB = projectKeys.all(workspaceB);
+  it('enforces strict organization and workspace boundary in query keys', () => {
+    const keysOrgA = projectKeys.workspace(orgA, workspaceA);
+    const keysOrgB = projectKeys.workspace(orgB, workspaceB);
 
     expect(keysOrgA).not.toEqual(keysOrgB);
+    expect(keysOrgA).toContain(orgA);
     expect(keysOrgA).toContain(workspaceA);
+    expect(keysOrgB).toContain(orgB);
     expect(keysOrgB).toContain(workspaceB);
   });
 
@@ -33,15 +35,15 @@ describe('Multi-Tenant & Security Isolation (TVQ-TEST-001 Section 5.2, 6 & 7)', 
   });
 
   it('guarantees client portal deliverable keys never leak internal task scopes', () => {
-    const internalTaskScope = taskKeys.all(workspaceA);
-    const clientDeliverableScope = deliverableKeys.all('proj-client-visible');
+    const internalTaskScope = taskKeys.project('proj-internal-1');
+    const clientDeliverableScope = deliverableKeys.project('proj-client-visible');
 
-    // Deliverable keys must use project or deliverable scope, never internal workspace task lists
-    expect(clientDeliverableScope).not.toContain(workspaceA);
+    // Deliverable keys must use project or deliverable scope, never internal task lists
+    expect(clientDeliverableScope).not.toEqual(internalTaskScope);
     expect(clientDeliverableScope).toContain('proj-client-visible');
     expect(clientDeliverableScope).toContain('deliverables');
 
-    // Deliverable scope should have zero references to tasks or internal operational lists
+    // Deliverable scope should have zero references to tasks
     expect(clientDeliverableScope.join(':')).not.toContain('tasks');
   });
 

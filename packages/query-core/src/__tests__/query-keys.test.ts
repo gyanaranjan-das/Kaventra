@@ -10,61 +10,53 @@ import {
 } from '../index';
 
 describe('Query Key Factories (TVQ-FE-008 & TVQ-TEST-001 Section 8)', () => {
+  const orgId = 'org-test-999';
   const wsId = 'ws-test-123';
   const projId = 'proj-test-456';
 
-  it('generates consistent project keys scoped to workspace', () => {
-    expect(projectKeys.all(wsId)).toEqual(['workspace', wsId, 'projects']);
-    expect(projectKeys.lists(wsId)).toEqual(['workspace', wsId, 'projects', 'list']);
-    expect(projectKeys.list(wsId, { status: 'ACTIVE' })).toEqual([
+  it('generates consistent project keys scoped to organization and workspace', () => {
+    expect(projectKeys.all).toEqual(['projects']);
+    expect(projectKeys.organization(orgId)).toEqual(['projects', 'org', orgId]);
+    expect(projectKeys.workspace(orgId, wsId)).toEqual([
+      'projects',
+      'org',
+      orgId,
       'workspace',
       wsId,
+    ]);
+    expect(projectKeys.lists(orgId, wsId)).toEqual([
       'projects',
+      'org',
+      orgId,
+      'workspace',
+      wsId,
       'list',
-      { status: 'ACTIVE' },
     ]);
-    expect(projectKeys.details(wsId)).toEqual(['workspace', wsId, 'projects', 'detail']);
-    expect(projectKeys.detail(wsId, projId)).toEqual([
-      'workspace',
-      wsId,
-      'projects',
-      'detail',
-      projId,
-    ]);
+    expect(projectKeys.detail(projId)).toEqual(['projects', 'detail', projId]);
+    expect(projectKeys.board(projId)).toEqual(['projects', 'detail', projId, 'board']);
   });
 
-  it('generates consistent task keys scoped to workspace and project', () => {
-    expect(taskKeys.all(wsId)).toEqual(['workspace', wsId, 'tasks']);
-    expect(taskKeys.lists(wsId)).toEqual(['workspace', wsId, 'tasks', 'list']);
-    expect(taskKeys.list(wsId, projId)).toEqual([
-      'workspace',
-      wsId,
-      'tasks',
-      'list',
-      { projectId: projId },
-    ]);
-    expect(taskKeys.detail(wsId, 'task-789')).toEqual([
-      'workspace',
-      wsId,
-      'tasks',
-      'detail',
-      'task-789',
-    ]);
+  it('generates consistent task keys scoped to project and detail', () => {
+    expect(taskKeys.all).toEqual(['tasks']);
+    expect(taskKeys.project(projId)).toEqual(['tasks', 'project', projId]);
+    expect(taskKeys.detail('task-789')).toEqual(['tasks', 'detail', 'task-789']);
   });
 
-  it('generates consistent deliverable keys scoped to project or deliverable ID', () => {
-    expect(deliverableKeys.all(projId)).toEqual(['project', projId, 'deliverables']);
-    expect(deliverableKeys.reviewCycle('deliv-111', 'cycle-222')).toEqual([
-      'deliverable',
+  it('generates consistent deliverable keys scoped to project or client review', () => {
+    expect(deliverableKeys.all).toEqual(['deliverables']);
+    expect(deliverableKeys.project(projId)).toEqual(['deliverables', 'project', projId]);
+    expect(deliverableKeys.detail('deliv-111')).toEqual(['deliverables', 'detail', 'deliv-111']);
+    expect(deliverableKeys.clientReview('deliv-111')).toEqual([
+      'deliverables',
+      'detail',
       'deliv-111',
-      'cycle',
-      'cycle-222',
+      'client-review',
     ]);
   });
 
   it('generates consistent capability and permission keys', () => {
-    expect(capabilityKeys.all('user-1', 'WORKSPACE', wsId)).toEqual([
-      'authorization',
+    expect(capabilityKeys.all).toEqual(['capabilities']);
+    expect(capabilityKeys.context('user-1', 'WORKSPACE', wsId)).toEqual([
       'capabilities',
       'user-1',
       'WORKSPACE',
@@ -72,9 +64,14 @@ describe('Query Key Factories (TVQ-FE-008 & TVQ-TEST-001 Section 8)', () => {
     ]);
   });
 
-  it('generates consistent file and billing keys', () => {
-    expect(fileKeys.all(wsId)).toEqual(['workspace', wsId, 'files']);
-    expect(billingKeys.organization('org-999')).toEqual(['organization', 'org-999', 'billing']);
-    expect(automationKeys.all(wsId)).toEqual(['workspace', wsId, 'automations']);
+  it('generates consistent file, billing, and automation keys', () => {
+    expect(fileKeys.all).toEqual(['files']);
+    expect(fileKeys.workspace(wsId)).toEqual(['files', 'workspace', wsId]);
+    expect(billingKeys.all).toEqual(['billing']);
+    expect(billingKeys.organization(orgId)).toEqual(['billing', 'org', orgId]);
+    expect(billingKeys.entitlements(orgId)).toEqual(['billing', 'org', orgId, 'entitlements']);
+    expect(billingKeys.usage(orgId)).toEqual(['billing', 'org', orgId, 'usage']);
+    expect(automationKeys.all).toEqual(['automations']);
+    expect(automationKeys.workspace(wsId)).toEqual(['automations', 'workspace', wsId]);
   });
 });

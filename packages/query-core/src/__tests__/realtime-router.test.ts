@@ -3,71 +3,109 @@ import { handleRealtimeEvent, projectKeys, taskKeys, deliverableKeys, billingKey
 import type { QueryClient } from '@tanstack/react-query';
 
 describe('Realtime Event Router (TVQ-FE-008 & TVQ-TEST-001 Section 9)', () => {
-  it('invalidates task query caches on task:created event', () => {
+  it('invalidates task query caches on task event', () => {
     const mockInvalidateQueries = vi.fn();
     const mockQueryClient = {
       invalidateQueries: mockInvalidateQueries,
     } as unknown as QueryClient;
 
-    const wsId = 'ws-test-123';
-    handleRealtimeEvent(mockQueryClient, wsId, {
-      type: 'task:created',
-      payload: { id: 'task-1', projectId: 'proj-1' },
-    });
+    handleRealtimeEvent(
+      {
+        eventId: 'evt-1',
+        eventType: 'task:created',
+        organizationId: 'org-1',
+        workspaceId: 'ws-1',
+        entityType: 'task',
+        entityId: 'task-100',
+        timestamp: new Date().toISOString(),
+        payload: { projectId: 'proj-500' },
+      },
+      mockQueryClient
+    );
 
     expect(mockInvalidateQueries).toHaveBeenCalledWith({
-      queryKey: taskKeys.all(wsId),
+      queryKey: projectKeys.board('proj-500'),
+    });
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: taskKeys.detail('task-100'),
     });
   });
 
-  it('invalidates project query caches on project:updated event', () => {
+  it('invalidates project query caches on project event', () => {
     const mockInvalidateQueries = vi.fn();
     const mockQueryClient = {
       invalidateQueries: mockInvalidateQueries,
     } as unknown as QueryClient;
 
-    const wsId = 'ws-test-123';
-    handleRealtimeEvent(mockQueryClient, wsId, {
-      type: 'project:updated',
-      payload: { id: 'proj-1', title: 'Updated Apollo' },
-    });
+    handleRealtimeEvent(
+      {
+        eventId: 'evt-2',
+        eventType: 'project:updated',
+        organizationId: 'org-1',
+        entityType: 'project',
+        entityId: 'proj-500',
+        timestamp: new Date().toISOString(),
+        payload: { title: 'Updated Apollo' },
+      },
+      mockQueryClient
+    );
 
     expect(mockInvalidateQueries).toHaveBeenCalledWith({
-      queryKey: projectKeys.all(wsId),
+      queryKey: projectKeys.all,
+    });
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: projectKeys.detail('proj-500'),
     });
   });
 
-  it('invalidates deliverable review cycles on deliverable:reviewed event', () => {
+  it('invalidates deliverable review cycles on deliverable event', () => {
     const mockInvalidateQueries = vi.fn();
     const mockQueryClient = {
       invalidateQueries: mockInvalidateQueries,
     } as unknown as QueryClient;
 
-    const wsId = 'ws-test-123';
-    handleRealtimeEvent(mockQueryClient, wsId, {
-      type: 'deliverable:reviewed',
-      payload: { deliverableId: 'deliv-1', cycleId: 'cycle-1' },
-    });
+    handleRealtimeEvent(
+      {
+        eventId: 'evt-3',
+        eventType: 'deliverable:reviewed',
+        organizationId: 'org-1',
+        entityType: 'deliverable',
+        entityId: 'deliv-200',
+        timestamp: new Date().toISOString(),
+        payload: { cycleId: 'cycle-1' },
+      },
+      mockQueryClient
+    );
 
     expect(mockInvalidateQueries).toHaveBeenCalledWith({
-      queryKey: deliverableKeys.reviewCycle('deliv-1', 'cycle-1'),
+      queryKey: deliverableKeys.all,
+    });
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: deliverableKeys.detail('deliv-200'),
     });
   });
 
-  it('invalidates billing info on billing:tier_updated event', () => {
+  it('invalidates billing info on billing event', () => {
     const mockInvalidateQueries = vi.fn();
     const mockQueryClient = {
       invalidateQueries: mockInvalidateQueries,
     } as unknown as QueryClient;
 
-    const wsId = 'ws-test-123';
-    handleRealtimeEvent(mockQueryClient, wsId, {
-      type: 'billing:tier_updated',
-      payload: { organizationId: 'org-456' },
-    });
+    handleRealtimeEvent(
+      {
+        eventId: 'evt-4',
+        eventType: 'billing:tier_updated',
+        organizationId: 'org-1',
+        entityType: 'billing',
+        entityId: 'org-1',
+        timestamp: new Date().toISOString(),
+        payload: {},
+      },
+      mockQueryClient
+    );
 
     expect(mockInvalidateQueries).toHaveBeenCalledWith({
-      queryKey: billingKeys.organization('org-456'),
+      queryKey: billingKeys.all,
     });
   });
 });
