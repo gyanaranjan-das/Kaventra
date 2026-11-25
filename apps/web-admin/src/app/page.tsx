@@ -34,6 +34,7 @@ interface AuditRecordItem {
 }
 
 export default function PlatformAdminHomePage() {
+  const [activeTab, setActiveTab] = useState<'overview' | 'tenants' | 'support' | 'audit' | 'backups'>('overview');
   const [metrics, setMetrics] = useState<PlatformMetrics | null>(null);
   const [tenants, setTenants] = useState<TenantItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditRecordItem[]>([]);
@@ -45,6 +46,26 @@ export default function PlatformAdminHomePage() {
     reason: string;
     expiresAt: string;
   } | null>(null);
+
+  // Synchronize URL query parameters for deep linking (TVQ-NAV-001 Section 13)
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get('tab');
+      if (tabParam && ['overview', 'tenants', 'support', 'audit', 'backups'].includes(tabParam)) {
+        setActiveTab(tabParam as any);
+      }
+    }
+  }, []);
+
+  const updateRouteState = (tab: 'overview' | 'tenants' | 'support' | 'audit' | 'backups') => {
+    setActiveTab(tab);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', tab);
+      window.history.replaceState({}, '', url.toString());
+    }
+  };
 
   const [formOrg, setFormOrg] = useState('c6366f14-8af8-4f52-9606-4bb4eb414d98');
   const [formReason, setFormReason] = useState('Investigating Stripe webhook idempotency issue');
@@ -201,6 +222,57 @@ export default function PlatformAdminHomePage() {
           <span className="text-slate-400 font-medium">Operator: Gyanaranjan Das</span>
         </div>
       </header>
+
+      {/* Breadcrumb Navigation and Section Tabs (TVQ-NAV-001 Section 8.3 & 14.1) */}
+      <div className="border-b border-slate-800 bg-slate-900/50 px-8 py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-400">
+          <span className="hover:text-slate-200">Platform Super Admin</span>
+          <span className="text-slate-600">/</span>
+          <span className="hover:text-slate-200">Operations</span>
+          <span className="text-slate-600">/</span>
+          <span className="text-white font-medium capitalize">
+            {activeTab === 'overview' && 'System Overview'}
+            {activeTab === 'tenants' && 'Tenants & Users'}
+            {activeTab === 'support' && 'Support Access Grants'}
+            {activeTab === 'audit' && 'Security Audit Log'}
+            {activeTab === 'backups' && 'Database Snapshots'}
+          </span>
+        </nav>
+
+        {/* Super Admin Navigation Groups */}
+        <div className="flex items-center gap-1 text-xs">
+          <button
+            onClick={() => updateRouteState('overview')}
+            className={`px-3 py-1 rounded-md transition-colors ${activeTab === 'overview' ? 'bg-rose-500/20 text-rose-300 font-semibold' : 'text-slate-400 hover:text-white'}`}
+          >
+            Overview
+          </button>
+          <button
+            onClick={() => updateRouteState('tenants')}
+            className={`px-3 py-1 rounded-md transition-colors ${activeTab === 'tenants' ? 'bg-rose-500/20 text-rose-300 font-semibold' : 'text-slate-400 hover:text-white'}`}
+          >
+            Tenants & Users
+          </button>
+          <button
+            onClick={() => updateRouteState('support')}
+            className={`px-3 py-1 rounded-md transition-colors ${activeTab === 'support' ? 'bg-rose-500/20 text-rose-300 font-semibold' : 'text-slate-400 hover:text-white'}`}
+          >
+            Support Access
+          </button>
+          <button
+            onClick={() => updateRouteState('audit')}
+            className={`px-3 py-1 rounded-md transition-colors ${activeTab === 'audit' ? 'bg-rose-500/20 text-rose-300 font-semibold' : 'text-slate-400 hover:text-white'}`}
+          >
+            Security & Audit
+          </button>
+          <button
+            onClick={() => updateRouteState('backups')}
+            className={`px-3 py-1 rounded-md transition-colors ${activeTab === 'backups' ? 'bg-rose-500/20 text-rose-300 font-semibold' : 'text-slate-400 hover:text-white'}`}
+          >
+            Database Snapshots
+          </button>
+        </div>
+      </div>
 
       {/* Main Administrative Dashboard */}
       <main className="flex-1 max-w-7xl w-full mx-auto p-8 space-y-8">

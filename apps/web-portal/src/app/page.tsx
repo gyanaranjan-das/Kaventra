@@ -36,6 +36,7 @@ interface DeliverableData {
 }
 
 export default function ClientPortalHomePage() {
+  const [activeTab, setActiveTab] = useState<'overview' | 'deliverables' | 'files' | 'activity' | 'people'>('deliverables');
   const [deliverable, setDeliverable] = useState<DeliverableData | null>(null);
   const [activeCycleId, setActiveCycleId] = useState<string>('f87527c5-352c-44fd-85c4-4039030cf6fe');
   const [clientContactId] = useState<string>('d876363b-33e1-4006-aa6c-eb8bae7eac7c');
@@ -44,6 +45,26 @@ export default function ClientPortalHomePage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [recentDecisions, setRecentDecisions] = useState<ReviewDecision[]>([]);
+
+  // Synchronize URL query parameters for deep linking (TVQ-NAV-001 Section 13)
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get('tab');
+      if (tabParam && ['overview', 'deliverables', 'files', 'activity', 'people'].includes(tabParam)) {
+        setActiveTab(tabParam as any);
+      }
+    }
+  }, []);
+
+  const updateRouteState = (tab: 'overview' | 'deliverables' | 'files' | 'activity' | 'people') => {
+    setActiveTab(tab);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', tab);
+      window.history.replaceState({}, '', url.toString());
+    }
+  };
 
   const deliverableId = '07981a4c-fdb4-47bc-a4f5-3f0d4b57fce4';
 
@@ -114,7 +135,52 @@ export default function ClientPortalHomePage() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans">
-      {/* Top Client Brand Header */}
+      {/* Breadcrumbs and Client Portal Navigation (TVQ-NAV-001 Section 8.2 & 14.1) */}
+      <div className="border-b border-slate-800 bg-slate-900/40 px-8 py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-400">
+          <span className="hover:text-slate-200">Acme Corp</span>
+          <span className="text-slate-600">/</span>
+          <span className="hover:text-slate-200">Portal</span>
+          <span className="text-slate-600">/</span>
+          <span className="text-white font-medium">Deliverables & Approvals</span>
+          <span className="text-slate-600">/</span>
+          <span className="text-teal-400 font-mono text-[11px]">v2.1</span>
+        </nav>
+
+        {/* Client Portal Capability Nav Tabs */}
+        <div className="flex items-center gap-1 text-xs">
+          <button
+            onClick={() => updateRouteState('overview')}
+            className={`px-3 py-1 rounded-md transition-colors ${activeTab === 'overview' ? 'bg-teal-500/20 text-teal-300 font-semibold' : 'text-slate-400 hover:text-white'}`}
+          >
+            Overview
+          </button>
+          <button
+            onClick={() => updateRouteState('deliverables')}
+            className={`px-3 py-1 rounded-md transition-colors ${activeTab === 'deliverables' ? 'bg-teal-500/20 text-teal-300 font-semibold' : 'text-slate-400 hover:text-white'}`}
+          >
+            Deliverables & Reviews
+          </button>
+          <button
+            onClick={() => updateRouteState('files')}
+            className={`px-3 py-1 rounded-md transition-colors ${activeTab === 'files' ? 'bg-teal-500/20 text-teal-300 font-semibold' : 'text-slate-400 hover:text-white'}`}
+          >
+            Shared Files
+          </button>
+          <button
+            onClick={() => updateRouteState('activity')}
+            className={`px-3 py-1 rounded-md transition-colors ${activeTab === 'activity' ? 'bg-teal-500/20 text-teal-300 font-semibold' : 'text-slate-400 hover:text-white'}`}
+          >
+            Activity
+          </button>
+          <button
+            onClick={() => updateRouteState('people')}
+            className={`px-3 py-1 rounded-md transition-colors ${activeTab === 'people' ? 'bg-teal-500/20 text-teal-300 font-semibold' : 'text-slate-400 hover:text-white'}`}
+          >
+            People
+          </button>
+        </div>
+      </div>
       <header className="border-b border-slate-800 bg-slate-900/60 backdrop-blur px-8 py-4 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <div className="w-9 h-9 rounded-xl bg-teal-600 flex items-center justify-center font-bold text-white shadow-md">

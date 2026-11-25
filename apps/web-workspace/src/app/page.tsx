@@ -501,44 +501,67 @@ export default function WorkspaceHomePage() {
             </select>
           </div>
 
-          {/* Module Navigation Tabs */}
-          <nav className="space-y-1 text-sm font-medium">
-            <button
-              onClick={() => setActiveTab('tasks')}
-              className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left ${activeTab === 'tasks' ? 'bg-blue-600/10 text-blue-400 font-bold' : 'text-slate-300 hover:bg-slate-800/60'}`}
-            >
-              📊 Projects & Tasks
-            </button>
-            <button
-              onClick={() => setActiveTab('chat')}
-              className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left ${activeTab === 'chat' ? 'bg-blue-600/10 text-blue-400 font-bold' : 'text-slate-300 hover:bg-slate-800/60'}`}
-            >
-              💬 Team Realtime Chat
-            </button>
-            <button
-              onClick={() => setActiveTab('vault')}
-              className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left ${activeTab === 'vault' ? 'bg-blue-600/10 text-blue-400 font-bold' : 'text-slate-300 hover:bg-slate-800/60'}`}
-            >
-              🪣 S3 Vault Files
-            </button>
-            <button
-              onClick={() => setActiveTab('automations')}
-              className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left ${activeTab === 'automations' ? 'bg-blue-600/10 text-blue-400 font-bold' : 'text-slate-300 hover:bg-slate-800/60'}`}
-            >
-              ⚡ Automation Rules
-            </button>
-            <button
-              onClick={() => setActiveTab('billing')}
-              className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left ${activeTab === 'billing' ? 'bg-blue-600/10 text-blue-400 font-bold' : 'text-slate-300 hover:bg-slate-800/60'}`}
-            >
-              💳 Billing & Plan
-            </button>
-            <button
-              onClick={() => setActiveTab('security')}
-              className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left ${activeTab === 'security' ? 'bg-blue-600/10 text-blue-400 font-bold' : 'text-slate-300 hover:bg-slate-800/60'}`}
-            >
-              🔐 Security & Passkeys
-            </button>
+          {/* Capability-Driven Navigation Groups (TVQ-NAV-001 Section 8.1) */}
+          <nav className="space-y-4 text-xs font-medium">
+            <div>
+              <div className="text-[10px] uppercase font-bold text-slate-500 px-2 tracking-wider mb-1">Primary</div>
+              <div className="space-y-1">
+                <button
+                  onClick={() => updateRouteState('tasks')}
+                  className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-left text-sm ${activeTab === 'tasks' ? 'bg-blue-600/10 text-blue-400 font-bold border border-blue-500/20' : 'text-slate-300 hover:bg-slate-800/60'}`}
+                >
+                  📊 Projects & Tasks
+                </button>
+                <button
+                  onClick={() => updateRouteState('chat')}
+                  className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-left text-sm ${activeTab === 'chat' ? 'bg-blue-600/10 text-blue-400 font-bold border border-blue-500/20' : 'text-slate-300 hover:bg-slate-800/60'}`}
+                >
+                  💬 Team Realtime Chat
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[10px] uppercase font-bold text-slate-500 px-2 tracking-wider mb-1">Resources</div>
+              <div className="space-y-1">
+                <button
+                  onClick={() => updateRouteState('vault')}
+                  className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-left text-sm ${activeTab === 'vault' ? 'bg-blue-600/10 text-blue-400 font-bold border border-blue-500/20' : 'text-slate-300 hover:bg-slate-800/60'}`}
+                >
+                  🪣 S3 Vault Files
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[10px] uppercase font-bold text-slate-500 px-2 tracking-wider mb-1">Operations</div>
+              <div className="space-y-1">
+                <button
+                  onClick={() => updateRouteState('automations')}
+                  className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-left text-sm ${activeTab === 'automations' ? 'bg-blue-600/10 text-blue-400 font-bold border border-blue-500/20' : 'text-slate-300 hover:bg-slate-800/60'}`}
+                >
+                  ⚡ Automation Rules
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <div className="text-[10px] uppercase font-bold text-slate-500 px-2 tracking-wider mb-1">Admin & Personal</div>
+              <div className="space-y-1">
+                <button
+                  onClick={() => updateRouteState('billing')}
+                  className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-left text-sm ${activeTab === 'billing' ? 'bg-blue-600/10 text-blue-400 font-bold border border-blue-500/20' : 'text-slate-300 hover:bg-slate-800/60'}`}
+                >
+                  💳 Billing & Plan
+                </button>
+                <button
+                  onClick={() => updateRouteState('security')}
+                  className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-left text-sm ${activeTab === 'security' ? 'bg-blue-600/10 text-blue-400 font-bold border border-blue-500/20' : 'text-slate-300 hover:bg-slate-800/60'}`}
+                >
+                  🔐 Security & Passkeys
+                </button>
+              </div>
+            </div>
           </nav>
 
           <div className="pt-2 border-t border-slate-800 space-y-1 text-xs">
@@ -571,15 +594,29 @@ export default function WorkspaceHomePage() {
       <main className="flex-1 flex flex-col overflow-y-auto">
         {/* Top Header */}
         <header className="h-16 border-b border-slate-800 bg-slate-900/40 px-6 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <h1 className="text-lg font-semibold text-white">
-              {activeTab === 'tasks' && projectTitle}
-              {activeTab === 'chat' && '#general — Realtime Team Chat'}
-              {activeTab === 'vault' && 'S3 Vault — Multipart Quarantined Storage'}
-              {activeTab === 'automations' && 'Automation Rule Engine (Flow 13)'}
-              {activeTab === 'billing' && 'Commercial Plan & Usage Limits (Flow 11)'}
-            </h1>
-            <Badge status={billing?.tier === 'PRO' ? 'APPROVED' : 'ACTIVE'} />
+          <div className="flex flex-col">
+            {/* Breadcrumb Navigation Hierarchy (TVQ-NAV-001 Section 14.1) */}
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[11px] text-slate-400">
+              {getBreadcrumbs().map((crumb, idx, arr) => (
+                <React.Fragment key={crumb}>
+                  <span className={idx === arr.length - 1 ? 'text-white font-medium' : 'hover:text-slate-200'}>
+                    {crumb}
+                  </span>
+                  {idx < arr.length - 1 && <span className="text-slate-600">/</span>}
+                </React.Fragment>
+              ))}
+            </nav>
+            <div className="flex items-center gap-3 mt-0.5">
+              <h1 className="text-base font-semibold text-white">
+                {activeTab === 'tasks' && projectTitle}
+                {activeTab === 'chat' && '#general — Realtime Team Chat'}
+                {activeTab === 'vault' && 'S3 Vault — Multipart Quarantined Storage'}
+                {activeTab === 'automations' && 'Automation Rule Engine (Flow 13)'}
+                {activeTab === 'billing' && 'Commercial Plan & Usage Limits (Flow 11)'}
+                {activeTab === 'security' && 'Passkeys & Security Credentials'}
+              </h1>
+              <Badge status={billing?.tier === 'PRO' ? 'APPROVED' : 'ACTIVE'} />
+            </div>
           </div>
 
           <div className="flex items-center gap-4">
@@ -659,23 +696,23 @@ export default function WorkspaceHomePage() {
         {/* TAB 1: KANBAN & TIMELINE & CAPACITY */}
         {activeTab === 'tasks' && (
           <div className="p-6 space-y-6">
-            {/* View Mode Switcher */}
+            {/* View Mode Switcher (TVQ-NAV-001 Section 13 URL State) */}
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => setTaskViewMode('kanban')}
+                  onClick={() => updateRouteState('tasks', 'kanban')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${taskViewMode === 'kanban' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-white bg-slate-900 border border-slate-800'}`}
                 >
                   📋 Kanban Board
                 </button>
                 <button
-                  onClick={() => setTaskViewMode('gantt')}
+                  onClick={() => updateRouteState('tasks', 'gantt')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${taskViewMode === 'gantt' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-white bg-slate-900 border border-slate-800'}`}
                 >
                   📈 Gantt / Timeline
                 </button>
                 <button
-                  onClick={() => setTaskViewMode('capacity')}
+                  onClick={() => updateRouteState('tasks', 'capacity')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${taskViewMode === 'capacity' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-white bg-slate-900 border border-slate-800'}`}
                 >
                   👥 Capacity Heatmap
