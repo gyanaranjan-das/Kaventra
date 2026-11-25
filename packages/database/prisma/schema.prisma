@@ -419,6 +419,20 @@ model AuditRecord {
   @@schema("audit")
 }
 
+model InboxMessage {
+  id             String    @id @default(uuid()) @db.Uuid
+  messageId      String    @unique @map("message_id") @db.VarChar(180)
+  consumerName   String    @map("consumer_name") @db.VarChar(120)
+  producerModule String    @map("producer_module") @db.VarChar(64)
+  payload        Json
+  processedAt    DateTime  @default(now()) @map("processed_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([consumerName, messageId])
+  @@map("inbox_messages")
+  @@schema("audit")
+}
+
 // ============================================================================
 // 5. CLIENT & COLLABORATION SCHEMAS
 // ============================================================================
@@ -467,9 +481,25 @@ model ClientProject {
 
   client             Client    @relation(fields: [clientId], references: [id], onDelete: Restrict)
   project            Project   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  visibility         ClientProjectVisibility?
 
   @@unique([clientId, projectId])
   @@map("client_projects")
+  @@schema("client")
+}
+
+model ClientProjectVisibility {
+  id                    String   @id @default(uuid()) @db.Uuid
+  clientProjectId       String   @unique @map("client_project_id") @db.Uuid
+  isMilestonesVisible   Boolean  @default(true) @map("is_milestones_visible")
+  isTimeTrackingVisible Boolean  @default(false) @map("is_time_tracking_visible")
+  isTasksVisible        Boolean  @default(true) @map("is_tasks_visible")
+  isDeliverablesVisible Boolean  @default(true) @map("is_deliverables_visible")
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  clientProject         ClientProject @relation(fields: [clientProjectId], references: [id], onDelete: Cascade)
+
+  @@map("client_project_visibility")
   @@schema("client")
 }
 
@@ -624,20 +654,111 @@ model StoredFile {
 // 7. BILLING SCHEMA
 // ============================================================================
 
+model BillingAccount {
+  id               String         @id @default(uuid()) @db.Uuid
+  ownerType        String         @map("owner_type") @db.VarChar(32) // "ORGANIZATION" or "USER"
+  organizationId   String?        @map("organization_id") @db.Uuid
+  userId           String?        @map("user_id") @db.Uuid
+  stripeCustomerId String?        @map("stripe_customer_id") @db.VarChar(120)
+  billingEmail     String?        @map("billing_email") @db.VarChar(255)
+  status           String         @default("ACTIVE") @db.VarChar(32)
+  currency         String         @default("USD") @db.VarChar(3)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  subscriptions    Subscription[]
+  invoices         Invoice[]
+  payments         Payment[]
+
+  @@unique([ownerType, organizationId])
+  @@unique([ownerType, userId])
+  @@map("billing_accounts")
+  @@schema("billing")
+}
+
+model Plan {
+  id              String         @id @default(uuid()) @db.Uuid
+  code            String         @unique @db.VarChar(64)
+  name            String         @db.VarChar(120)
+  description     String?        @db.VarChar(255)
+  tier            String         @default("STANDARD") @db.VarChar(32)
+  amountCents     Int            @default(0) @map("amount_cents")
+  currency        String         @default("USD") @db.VarChar(3)
+  billingInterval String         @default("MONTHLY") @map("billing_interval") @db.VarChar(32)
+  isActive        Boolean        @default(true) @map("is_active")
+  features        Json           @default("[]")
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  subscriptions   Subscription[]
+
+  @@map("plans")
+  @@schema("billing")
+}
+
 model Subscription {
-  id                   String    @id @default(uuid()) @db.Uuid
-  organizationId       String    @map("organization_id") @db.Uuid
-  stripeSubscriptionId String    @unique @map("stripe_subscription_id") @db.VarChar(120)
-  stripeCustomerId     String    @map("stripe_customer_id") @db.VarChar(120)
-  planTier             String    @default("FREE") @map("plan_tier") @db.VarChar(32)
-  status               String    @default("ACTIVE") @db.VarChar(32)
-  currentPeriodStart   DateTime  @map("current_period_start") @db.Timestamptz(6)
-  currentPeriodEnd     DateTime  @map("current_period_end") @db.Timestamptz(6)
-  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                   String          @id @default(uuid()) @db.Uuid
+  organizationId       String          @map("organization_id") @db.Uuid
+  billingAccountId     String?         @map("billing_account_id") @db.Uuid
+  planId               String?         @map("plan_id") @db.Uuid
+  stripeSubscriptionId String          @unique @map("stripe_subscription_id") @db.VarChar(120)
+  stripeCustomerId     String          @map("stripe_customer_id") @db.VarChar(120)
+  planTier             String          @default("FREE") @map("plan_tier") @db.VarChar(32)
+  status               String          @default("ACTIVE") @db.VarChar(32)
+  currentPeriodStart   DateTime        @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd     DateTime        @map("current_period_end") @db.Timestamptz(6)
+  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  billingAccount       BillingAccount? @relation(fields: [billingAccountId], references: [id], onDelete: SetNull)
+  plan                 Plan?           @relation(fields: [planId], references: [id], onDelete: SetNull)
 
   @@index([organizationId, status])
+  @@index([billingAccountId, status])
   @@map("subscriptions")
+  @@schema("billing")
+}
+
+model Invoice {
+  id               String         @id @default(uuid()) @db.Uuid
+  billingAccountId String         @map("billing_account_id") @db.Uuid
+  invoiceNumber    String         @unique @map("invoice_number") @db.VarChar(64)
+  amountDue        Decimal        @map("amount_due") @db.Decimal(12, 2)
+  amountPaid       Decimal        @default(0) @map("amount_paid") @db.Decimal(12, 2)
+  currency         String         @default("USD") @db.VarChar(3)
+  status           String         @default("DRAFT") @db.VarChar(32)
+  dueDate          DateTime?      @map("due_date") @db.Timestamptz(6)
+  paidAt           DateTime?      @map("paid_at") @db.Timestamptz(6)
+  stripeInvoiceId  String?        @map("stripe_invoice_id") @db.VarChar(120)
+  lineItems        Json           @default("[]") @map("line_items")
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  billingAccount   BillingAccount @relation(fields: [billingAccountId], references: [id], onDelete: Restrict)
+  payments         Payment[]
+
+  @@index([billingAccountId, status])
+  @@map("invoices")
+  @@schema("billing")
+}
+
+model Payment {
+  id                    String         @id @default(uuid()) @db.Uuid
+  billingAccountId      String         @map("billing_account_id") @db.Uuid
+  invoiceId             String?        @map("invoice_id") @db.Uuid
+  amount                Decimal        @db.Decimal(12, 2)
+  currency              String         @default("USD") @db.VarChar(3)
+  status                String         @default("PENDING") @db.VarChar(32)
+  paymentMethod         String         @default("CARD") @map("payment_method") @db.VarChar(32)
+  stripePaymentIntentId String?        @map("stripe_payment_intent_id") @db.VarChar(120)
+  errorMessage          String?        @map("error_message")
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  billingAccount        BillingAccount @relation(fields: [billingAccountId], references: [id], onDelete: Restrict)
+  invoice               Invoice?       @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+
+  @@index([billingAccountId, status])
+  @@map("payments")
   @@schema("billing")
 }
 
@@ -666,6 +787,35 @@ model UsageRecord {
 // ============================================================================
 // 8. PLATFORM SCHEMA
 // ============================================================================
+
+model PlatformSetting {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique @db.VarChar(120)
+  value       Json
+  description String?  @db.VarChar(255)
+  isPublic    Boolean  @default(false) @map("is_public")
+  updatedBy   String?  @map("updated_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("platform_settings")
+  @@schema("platform")
+}
+
+model FeatureFlag {
+  id             String   @id @default(uuid()) @db.Uuid
+  key            String   @unique @db.VarChar(120)
+  name           String   @db.VarChar(160)
+  description    String?  @db.VarChar(255)
+  isEnabled      Boolean  @default(false) @map("is_enabled")
+  targetRules    Json     @default("[]") @map("target_rules")
+  rolloutPercent Int      @default(0) @map("rollout_percent")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("feature_flags")
+  @@schema("platform")
+}
 
 model SupportAccessGrant {
   id                    String    @id @default(uuid()) @db.Uuid
@@ -702,4 +852,268 @@ model AutomationRule {
   @@index([workspaceId, triggerEvent, status])
   @@map("automation_rules")
   @@schema("automation")
+}
+
+// ============================================================================
+// 10. AUTHORIZATION SCHEMA
+// ============================================================================
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique @db.VarChar(64)
+  name        String   @db.VarChar(120)
+  description String?  @db.VarChar(255)
+  scopeType   String   @default("ORGANIZATION") @map("scope_type") @db.VarChar(32)
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  permissions RolePermission[]
+  assignments RoleAssignment[]
+
+  @@map("roles")
+  @@schema("authorization")
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  action      String   @db.VarChar(64)
+  resource    String   @db.VarChar(64)
+  description String?  @db.VarChar(255)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  roles RolePermission[]
+
+  @@unique([action, resource])
+  @@map("permissions")
+  @@schema("authorization")
+}
+
+model RolePermission {
+  id           String   @id @default(uuid()) @db.Uuid
+  roleId       String   @map("role_id") @db.Uuid
+  permissionId String   @map("permission_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@map("role_permissions")
+  @@schema("authorization")
+}
+
+model RoleAssignment {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String   @map("actor_id") @db.Uuid
+  roleId     String   @map("role_id") @db.Uuid
+  scopeType  String   @map("scope_type") @db.VarChar(32)
+  scopeId    String   @map("scope_id") @db.Uuid
+  grantedBy  String   @map("granted_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@index([actorId, scopeType, scopeId])
+  @@map("role_assignments")
+  @@schema("authorization")
+}
+
+model ResourceGrant {
+  id           String    @id @default(uuid()) @db.Uuid
+  resourceType String    @map("resource_type") @db.VarChar(64)
+  resourceId   String    @map("resource_id") @db.Uuid
+  granteeType  String    @map("grantee_type") @db.VarChar(32)
+  granteeId    String    @map("grantee_id") @db.Uuid
+  permission   String    @db.VarChar(64)
+  grantedBy    String    @map("granted_by") @db.Uuid
+  expiresAt    DateTime? @map("expires_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([resourceType, resourceId, granteeId])
+  @@map("resource_grants")
+  @@schema("authorization")
+}
+
+// ============================================================================
+// 11. ANALYTICS SCHEMA
+// ============================================================================
+
+model MetricSnapshot {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  workspaceId    String?  @map("workspace_id") @db.Uuid
+  metricName     String   @map("metric_name") @db.VarChar(120)
+  dimension      String?  @db.VarChar(64)
+  metricValue    Decimal  @map("metric_value") @db.Decimal(18, 4)
+  metadata       Json?    @default("{}")
+  recordedAt     DateTime @default(now()) @map("recorded_at") @db.Timestamptz(6)
+
+  @@index([organizationId, metricName, recordedAt])
+  @@map("metric_snapshots")
+  @@schema("analytics")
+}
+
+model Dashboard {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  workspaceId    String?  @map("workspace_id") @db.Uuid
+  title          String   @db.VarChar(160)
+  description    String?  @db.VarChar(255)
+  layoutConfig   Json     @default("[]") @map("layout_config")
+  createdBy      String   @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([organizationId, workspaceId])
+  @@map("dashboards")
+  @@schema("analytics")
+}
+
+model AnalyticsReport {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  title          String    @db.VarChar(160)
+  reportType     String    @map("report_type") @db.VarChar(64)
+  parameters     Json      @default("{}")
+  status         String    @default("PENDING") @db.VarChar(32)
+  storageFileId  String?   @map("storage_file_id") @db.Uuid
+  generatedAt    DateTime? @map("generated_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([organizationId, reportType])
+  @@map("analytics_reports")
+  @@schema("analytics")
+}
+
+// ============================================================================
+// 12. INTEGRATIONS SCHEMA
+// ============================================================================
+
+model IntegrationDefinition {
+  id           String   @id @default(uuid()) @db.Uuid
+  providerKey  String   @unique @map("provider_key") @db.VarChar(64)
+  name         String   @db.VarChar(120)
+  category     String   @default("COMMUNICATION") @db.VarChar(64)
+  authType     String   @default("OAUTH2") @map("auth_type") @db.VarChar(32)
+  scopes       String[] @default([])
+  isEnabled    Boolean  @default(true) @map("is_enabled")
+  configSchema Json     @default("{}") @map("config_schema")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  connections IntegrationConnection[]
+
+  @@map("integration_definitions")
+  @@schema("integrations")
+}
+
+model IntegrationConnection {
+  id                   String    @id @default(uuid()) @db.Uuid
+  ownerType            String    @default("ORGANIZATION") @map("owner_type") @db.VarChar(32)
+  organizationId       String    @map("organization_id") @db.Uuid
+  workspaceId          String?   @map("workspace_id") @db.Uuid
+  providerKey          String    @map("provider_key") @db.VarChar(64)
+  status               String    @default("CONNECTED") @db.VarChar(32)
+  accountIdentifier    String?   @map("account_identifier") @db.VarChar(160)
+  authPayloadEncrypted String?   @map("auth_payload_encrypted")
+  connectedBy          String    @map("connected_by") @db.Uuid
+  connectedAt          DateTime  @default(now()) @map("connected_at") @db.Timestamptz(6)
+  lastSyncAt           DateTime? @map("last_sync_at") @db.Timestamptz(6)
+
+  definition IntegrationDefinition  @relation(fields: [providerKey], references: [providerKey], onDelete: Cascade)
+  syncStates IntegrationSyncState[]
+
+  @@index([organizationId, providerKey])
+  @@map("integration_connections")
+  @@schema("integrations")
+}
+
+model ApiCredential {
+  id               String    @id @default(uuid()) @db.Uuid
+  name             String    @db.VarChar(120)
+  ownerType        String    @map("owner_type") @db.VarChar(32)
+  ownerId          String    @map("owner_id") @db.Uuid
+  keyPrefix        String    @map("key_prefix") @db.VarChar(16)
+  verifierHash     String    @map("verifier_hash") @db.VarChar(128)
+  scopes           String[]  @default([])
+  expiresAt        DateTime? @map("expires_at") @db.Timestamptz(6)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(6)
+  lastUsedAt       DateTime? @map("last_used_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([keyPrefix, verifierHash])
+  @@index([ownerType, ownerId])
+  @@map("api_credentials")
+  @@schema("integrations")
+}
+
+model IntegrationSyncState {
+  id           String    @id @default(uuid()) @db.Uuid
+  connectionId String    @map("connection_id") @db.Uuid
+  entityType   String    @map("entity_type") @db.VarChar(64)
+  lastCursor   String?   @map("last_cursor") @db.VarChar(255)
+  syncStatus   String    @default("IDLE") @map("sync_status") @db.VarChar(32)
+  syncErrors   Json?     @default("[]") @map("sync_errors")
+  syncedAt     DateTime? @map("synced_at") @db.Timestamptz(6)
+
+  connection IntegrationConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, entityType])
+  @@map("integration_sync_states")
+  @@schema("integrations")
+}
+
+model WebhookSubscription {
+  id               String    @id @default(uuid()) @db.Uuid
+  ownerType        String    @map("owner_type") @db.VarChar(32) // "ORGANIZATION" or "PLATFORM"
+  organizationId   String?   @map("organization_id") @db.Uuid
+  endpointUrl      String    @map("endpoint_url") @db.VarChar(512)
+  secretHash       String    @map("secret_hash") @db.VarChar(128)
+  subscribedEvents String[]  @default([]) @map("subscribed_events")
+  isActive         Boolean   @default(true) @map("is_active")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  deliveries       WebhookDelivery[]
+
+  @@index([organizationId, isActive])
+  @@map("webhook_subscriptions")
+  @@schema("integrations")
+}
+
+model WebhookDelivery {
+  id             String    @id @default(uuid()) @db.Uuid
+  subscriptionId String    @map("subscription_id") @db.Uuid
+  eventId        String    @map("event_id") @db.VarChar(180)
+  eventType      String    @map("event_type") @db.VarChar(120)
+  statusCode     Int?      @map("status_code")
+  attemptCount   Int       @default(1) @map("attempt_count")
+  deliveredAt    DateTime? @map("delivered_at") @db.Timestamptz(6)
+  responseBody   String?   @map("response_body")
+  errorMessage   String?   @map("error_message")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  subscription   WebhookSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([subscriptionId, eventId])
+  @@map("webhook_deliveries")
+  @@schema("integrations")
+}
+
+model WebhookIncomingEvent {
+  id           String    @id @default(uuid()) @db.Uuid
+  providerKey  String    @map("provider_key") @db.VarChar(64)
+  eventId      String    @map("event_id") @db.VarChar(180)
+  eventType    String    @map("event_type") @db.VarChar(120)
+  payload      Json
+  isProcessed  Boolean   @default(false) @map("is_processed")
+  processedAt  DateTime? @map("processed_at") @db.Timestamptz(6)
+  errorMessage String?   @map("error_message")
+  receivedAt   DateTime  @default(now()) @map("received_at") @db.Timestamptz(6)
+
+  @@unique([providerKey, eventId])
+  @@index([providerKey, isProcessed])
+  @@map("webhook_incoming_events")
+  @@schema("integrations")
 }

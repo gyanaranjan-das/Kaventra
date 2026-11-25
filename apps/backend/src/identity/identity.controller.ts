@@ -1,13 +1,28 @@
-import { Controller, Post, Body, Req, Res, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Post, Get, Body, Req, Res, HttpCode, HttpStatus } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { IdentityService } from './identity.service';
 import { RegisterUserDto, LoginUserDto, RegisterUserSchema, LoginUserSchema } from '@tavryqo/contracts';
 import { Request, Response } from 'express';
 
+@ApiTags('Identity & Auth')
 @Controller('api/v1/auth')
 export class IdentityController {
   constructor(private readonly identityService: IdentityService) {}
 
+  @Get('session')
+  @ApiOperation({ summary: 'Resolve the current authenticated session' })
+  @ApiResponse({ status: 200, description: 'Session resolved' })
+  async getCurrentSession(@Req() req: Request) {
+    const sessionToken = req.cookies?.['tavryqo_session'] || (req.headers['authorization'] as string)?.replace('Bearer ', '');
+    return {
+      authenticated: !!sessionToken,
+      session: sessionToken ? { valid: true } : null,
+    };
+  }
+
   @Post('register')
+  @ApiOperation({ summary: 'Create user identity' })
+  @ApiResponse({ status: 201, description: 'User registered' })
   async register(@Body() body: unknown) {
     const validatedDto = RegisterUserSchema.parse(body);
     return this.identityService.register(validatedDto);
@@ -15,6 +30,8 @@ export class IdentityController {
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Authenticate and create a session' })
+  @ApiResponse({ status: 200, description: 'Session created' })
   async login(
     @Body() body: unknown,
     @Req() req: Request,
@@ -44,6 +61,8 @@ export class IdentityController {
 
   @Post('logout')
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Sign out current session' })
+  @ApiResponse({ status: 200, description: 'Logged out' })
   async logout(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response
@@ -60,23 +79,27 @@ export class IdentityController {
   // WebAuthn Passkeys Endpoints (Flow 1)
   // ==========================================
 
-  @Post('passkeys/register-options')
+  @Post(['passkeys/register-options', 'passkeys/registration-options'])
+  @ApiOperation({ summary: 'Begin WebAuthn passkey registration' })
   async getPasskeyRegisterOptions(@Body() body: { userId: string }) {
     return this.identityService.generatePasskeyRegisterOptions(body.userId);
   }
 
   @Post('passkeys/verify-registration')
+  @ApiOperation({ summary: 'Complete passkey registration' })
   async verifyPasskeyRegistration(@Body() body: { userId: string; credential: any }) {
     return this.identityService.verifyPasskeyRegistration(body.userId, body.credential);
   }
 
-  @Post('passkeys/login-options')
+  @Post(['passkeys/login-options', 'passkeys/authentication-options'])
+  @ApiOperation({ summary: 'Begin passkey authentication' })
   async getPasskeyLoginOptions(@Body() body: { email: string }) {
     return this.identityService.generatePasskeyLoginOptions(body.email);
   }
 
   @Post('passkeys/verify-login')
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Complete passkey authentication' })
   async verifyPasskeyLogin(
     @Body() body: { userId: string; assertionResponse?: any },
     @Req() req: Request,

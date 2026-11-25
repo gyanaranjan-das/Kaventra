@@ -2,10 +2,16 @@ import { NestFactory } from '@nestjs/core';
 import { Logger } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { CorrelationInterceptor } from './common/interceptors/correlation.interceptor';
+import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
 
 async function bootstrap() {
   const logger = new Logger('TAVRYQO-Bootstrap');
   const app = await NestFactory.create(AppModule);
+
+  // Global correlation interceptor and RFC 7807 problem details filter
+  app.useGlobalInterceptors(new CorrelationInterceptor());
+  app.useGlobalFilters(new ProblemDetailsFilter());
 
   // CORS configuration for three Next.js applications
   app.enableCors({
@@ -24,12 +30,17 @@ async function bootstrap() {
     .setVersion('1.0.0')
     .addTag('Identity & Auth', 'Registration, login, sessions, and passkeys')
     .addTag('Organizations & Workspaces', 'Multi-tenant hierarchy and invitations')
+    .addTag('Authorization & Policies', 'RBAC, scoped assignments, resource grants')
     .addTag('Projects & Tasks', 'Kanban board, fluid reordering, workflows')
     .addTag('Resources & Storage', 'Timers, timesheets, and S3 upload sessions')
     .addTag('Client Collaboration', 'Portal review cycles and deliverable approvals')
+    .addTag('Analytics & Intelligence', 'Dashboards, metric snapshots, aggregates')
+    .addTag('Integrations & Webhooks', 'Provider catalogue, OAuth connections, sync state')
     .addTag('Commercial & Billing', 'Plan entitlements, Stripe webhooks, and usage')
     .addTag('Platform Administration', 'Operator consoles, 120m support grants')
-    .addTag('Automation & Webhooks', 'Event evaluation and HMAC-SHA256 delivery')
+    .addTag('Automation & Execution', 'Event evaluation and HMAC-SHA256 delivery')
+    .addTag('Audit & Compliance', 'Immutable audit trail, security events, event replay, and outbox delivery')
+    .addTag('Realtime Collaboration', 'Channels, real-time messaging, and review decisions')
     .addBearerAuth()
     .build();
 

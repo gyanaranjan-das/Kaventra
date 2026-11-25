@@ -13,6 +13,9 @@ import { BillingModule } from './billing/billing.module';
 import { PlatformModule } from './platform/platform.module';
 import { CollaborationModule } from './collaboration/collaboration.module';
 import { AutomationModule } from './automation/automation.module';
+import { AuthorizationModule } from './authorization/authorization.module';
+import { AnalyticsModule } from './analytics/analytics.module';
+import { IntegrationsModule } from './integrations/integrations.module';
 
 @Module({
   imports: [
@@ -23,6 +26,7 @@ import { AutomationModule } from './automation/automation.module';
     CommonModule,
     IdentityModule,
     OrganizationModule,
+    AuthorizationModule,
     ProjectsModule,
     ResourcesModule,
     AuditModule,
@@ -31,6 +35,8 @@ import { AutomationModule } from './automation/automation.module';
     PlatformModule,
     CollaborationModule,
     AutomationModule,
+    AnalyticsModule,
+    IntegrationsModule,
   ],
   controllers: [],
   providers: [PrismaService],

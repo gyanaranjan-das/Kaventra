@@ -6,15 +6,21 @@
   "packageManager": "pnpm@9.1.0",
   "author": "Gyanaranjan Das <dasgyanaranjan835@gmail.com>",
   "license": "UNLICENSED",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
     "dev:backend": "node -r tsconfig-paths/register apps/backend/dist/apps/backend/src/main.js",
+    "worker": "node -r tsconfig-paths/register apps/backend/dist/apps/backend/src/worker/main.js",
     "dev:workspace": "next dev apps/web-workspace -p 3000",
     "dev:portal": "next dev apps/web-portal -p 3001",
     "dev:admin": "next dev apps/web-admin -p 3002",
     "verify": "node packages/database/src/verify-endpoints.js",
     "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "clean": "turbo run clean && rm -rf node_modules",
     "db:generate": "turbo run db:generate",

@@ -1,8 +1,10 @@
 import { Controller, Post, Get, Body, Req, Headers, Param, BadRequestException } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ResourcesService } from './resources.service';
 import { AuthenticatedTenantRequest } from '../common/tenant-context.middleware';
 
-@Controller('resources')
+@ApiTags('Resources & Storage')
+@Controller(['api/v1/resources', 'resources'])
 export class ResourcesController {
   constructor(private readonly resourcesService: ResourcesService) {}
 

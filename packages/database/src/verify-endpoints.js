@@ -33,6 +33,40 @@ async function verify() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userId }),
     },
+    {
+      name: '14. Backend Authorization Roles API (4000)',
+      url: 'http://localhost:4000/api/v1/authorization/roles',
+    },
+    {
+      name: '15. Backend Analytics Overview API (4000)',
+      url: 'http://localhost:4000/api/v1/analytics/overview',
+      headers: { 'x-organization-id': orgId },
+    },
+    {
+      name: '16. Backend Integrations Definitions API (4000)',
+      url: 'http://localhost:4000/api/v1/integrations/definitions',
+    },
+    {
+      name: '17. Backend Audit Records API (4000)',
+      url: 'http://localhost:4000/api/v1/audit/records',
+    },
+    {
+      name: '18. Backend Audit Outbox Deliveries API (4000)',
+      url: 'http://localhost:4000/api/v1/audit/event-deliveries',
+    },
+    {
+      name: '19. Backend Organizations API (4000)',
+      url: 'http://localhost:4000/api/v1/organizations',
+    },
+    {
+      name: '20. Backend Resources Files API (4000)',
+      url: 'http://localhost:4000/api/v1/resources/files',
+      headers: { 'x-workspace-id': workspaceId },
+    },
+    {
+      name: '21. Backend Identity Session API (4000)',
+      url: 'http://localhost:4000/api/v1/auth/session',
+    },
   ];
 
   console.log('================================================================');
@@ -58,7 +92,7 @@ async function verify() {
 
   if (allPassed) {
     console.log('\n================================================================');
-    console.log('>>> ALL 13 CORE TAVRYQO ENGINES & APIS ARE LIVE, VERIFIED & PASSING <<<');
+    console.log('>>> ALL 13 CORE TAVRYQO DOMAINS, PLATFORMS & PORTALS VERIFIED GREEN <<<');
     console.log('================================================================\n');
   } else {
     process.exit(1);

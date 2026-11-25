@@ -118,4 +118,42 @@ export class OrganizationService {
       status: 'INVITATION_QUEUED',
     };
   }
+
+  async getOrganization(organizationId: string) {
+    const org = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      include: {
+        workspaces: true,
+        memberships: {
+          select: {
+            id: true,
+            userId: true,
+            membershipStatus: true,
+            joinedAt: true,
+          },
+        },
+      },
+    });
+    if (!org) {
+      throw new NotFoundException(`Organization ${organizationId} not found.`);
+    }
+    return { data: org };
+  }
+
+  async listUserOrganizations(userId: string) {
+    const orgs = await this.prisma.organization.findMany({
+      where: {
+        memberships: {
+          some: {
+            userId,
+            membershipStatus: 'ACTIVE',
+          },
+        },
+      },
+      include: {
+        workspaces: true,
+      },
+    });
+    return { data: orgs };
+  }
 }
