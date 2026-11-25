@@ -1,0 +1,151 @@
+version: '3.8'
+
+services:
+  # ===========================================================================
+  # 1. PRIMARY POSTGRESQL 16+ DATABASE (13 SCHEMAS + RLS)
+  # ===========================================================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: tavryqo-prod-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-root}
+      POSTGRES_DB: ${POSTGRES_DB:-tavryqo_dev}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d tavryqo_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ===========================================================================
+  # 2. REDIS 7+ DISTRIBUTED CACHE & PUB/SUB
+  # ===========================================================================
+  redis:
+    image: redis:7-alpine
+    container_name: tavryqo-prod-redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ===========================================================================
+  # 3. MINIO (S3 VAULT & QUARANTINE STORAGE)
+  # ===========================================================================
+  minio:
+    image: minio/minio:latest
+    container_name: tavryqo-prod-minio
+    restart: always
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadminpassword}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # ===========================================================================
+  # 4. MODULAR MONOLITH BACKEND (NESTJS 10.X)
+  # ===========================================================================
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    container_name: tavryqo-prod-backend
+    restart: always
+    environment:
+      PORT: 4000
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-root}@postgres:5432/${POSTGRES_DB:-tavryqo_dev}?schema=public
+      REDIS_URL: redis://redis:6379
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: ${MINIO_ROOT_USER:-minioadmin}
+      S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-minioadminpassword}
+    ports:
+      - "4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+  # ===========================================================================
+  # 5. ORGANIZATION WORKSPACE (NEXT.JS 14)
+  # ===========================================================================
+  web-workspace:
+    build:
+      context: .
+      dockerfile: apps/web-workspace/Dockerfile
+    container_name: tavryqo-prod-workspace
+    restart: always
+    environment:
+      PORT: 3000
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: http://backend:4000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+  # ===========================================================================
+  # 6. EXTERNAL CLIENT PORTAL (NEXT.JS 14)
+  # ===========================================================================
+  web-portal:
+    build:
+      context: .
+      dockerfile: apps/web-portal/Dockerfile
+    container_name: tavryqo-prod-portal
+    restart: always
+    environment:
+      PORT: 3001
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: http://backend:4000
+    ports:
+      - "3001:3001"
+    depends_on:
+      - backend
+
+  # ===========================================================================
+  # 7. PLATFORM SUPER ADMIN (NEXT.JS 14)
+  # ===========================================================================
+  web-admin:
+    build:
+      context: .
+      dockerfile: apps/web-admin/Dockerfile
+    container_name: tavryqo-prod-admin
+    restart: always
+    environment:
+      PORT: 3002
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: http://backend:4000
+    ports:
+      - "3002:3002"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  minio_data:
+    driver: local
