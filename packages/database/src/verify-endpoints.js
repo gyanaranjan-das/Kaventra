@@ -98,6 +98,10 @@ async function verify() {
       name: '26. Backend Health & Dependency Diagnostics (4000)',
       url: 'http://localhost:4000/api/v1/health',
     },
+    {
+      name: '27. Backend Release Quality Gates (4000)',
+      url: 'http://localhost:4000/api/v1/platform/quality-gates',
+    },
   ];
 
   console.log('================================================================');
@@ -121,13 +125,13 @@ async function verify() {
     }
   }
 
-  // 27. Automated NFR, Performance, Quality, Security, Infra & Observability Test Suite (TVQ-TEST-001, TVQ-SEC-001, TVQ-NFR-001, TVQ-INFRA-001, TVQ-OPS-001)
+  // 28. Automated NFR, Performance, Quality, Security, Infra, Observability & Strategy Test Suite (TVQ-TEST-001, TVQ-SEC-001, TVQ-NFR-001, TVQ-INFRA-001, TVQ-OPS-001, TVQ-QA-001)
   const { execSync } = require('child_process');
   try {
     execSync('npx vitest run', { stdio: 'pipe' });
-    console.log('[PASS] 27. Automated NFR, Performance, Isolation, Security, Infra & Observability Suite => All Tests Passing');
+    console.log('[PASS] 28. Automated NFR, Performance, Isolation, Security, Infra, Observability & Quality Suite => All Tests Passing');
   } catch (err) {
-    console.error(`[FAIL] 27. Automated NFR, Performance, Isolation, Security, Infra & Observability Suite => ${err.message}`);
+    console.error(`[FAIL] 28. Automated NFR, Performance, Isolation, Security, Infra, Observability & Quality Suite => ${err.message}`);
     allPassed = false;
   }
 

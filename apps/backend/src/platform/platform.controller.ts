@@ -34,6 +34,11 @@ export class PlatformController {
     return this.platformService.getSloRegister();
   }
 
+  @Get('quality-gates')
+  async getQualityGates() {
+    return this.platformService.getQualityGates();
+  }
+
   @Get('organizations')
   async listOrganizations(@Query('limit') limit?: number) {
     return this.platformService.listOrganizations(limit ? Number(limit) : 50);
