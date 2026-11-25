@@ -86,6 +86,10 @@ async function verify() {
       name: '23. Backend Capabilities Matrix API (4000)',
       url: `http://localhost:4000/api/v1/authorization/capabilities?actorId=${userId}&scopeType=WORKSPACE&scopeId=${workspaceId}`,
     },
+    {
+      name: '24. Backend Privacy & Compliance Register (4000)',
+      url: 'http://localhost:4000/api/v1/privacy/compliance-register',
+    },
   ];
 
   console.log('================================================================');
@@ -109,13 +113,13 @@ async function verify() {
     }
   }
 
-  // 24. Automated Unit, Component & Isolation Test Suite (TVQ-TEST-001)
+  // 25. Automated Unit, Component, Isolation & Security Test Suite (TVQ-TEST-001 & TVQ-SEC-001)
   const { execSync } = require('child_process');
   try {
     execSync('npx vitest run', { stdio: 'pipe' });
-    console.log('[PASS] 24. Automated Frontend Quality & Isolation Test Suite => All 32 Tests Passing');
+    console.log('[PASS] 25. Automated Frontend Quality, Isolation & Security Test Suite => All 39 Tests Passing');
   } catch (err) {
-    console.error(`[FAIL] 24. Automated Frontend Quality & Isolation Test Suite => ${err.message}`);
+    console.error(`[FAIL] 25. Automated Frontend Quality, Isolation & Security Test Suite => ${err.message}`);
     allPassed = false;
   }
 

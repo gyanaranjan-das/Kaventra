@@ -13,6 +13,16 @@ async function bootstrap() {
   app.useGlobalInterceptors(new CorrelationInterceptor());
   app.useGlobalFilters(new ProblemDetailsFilter());
 
+  // Security Headers Middleware (TVQ-SEC-001 Section 10.5)
+  app.use((req: any, res: any, next: any) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+  });
+
   // CORS configuration for three Next.js applications
   app.enableCors({
     origin: [

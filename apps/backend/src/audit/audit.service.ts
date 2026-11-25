@@ -69,6 +69,43 @@ export class AuditService {
     return { data: event };
   }
 
+  async recordEvent(params: {
+    organizationId?: string;
+    workspaceId?: string;
+    actorType: string;
+    actorId?: string;
+    eventCategory: string;
+    actionKey: string;
+    outcome: string;
+    resourceType?: string;
+    resourceId?: string;
+    reason?: string;
+    metadata?: any;
+  }) {
+    try {
+      const isUuid = (val?: string) => Boolean(val && val.length === 36 && val.includes('-'));
+      return await this.prisma.auditRecord.create({
+        data: {
+          organizationId: isUuid(params.organizationId) ? params.organizationId : undefined,
+          workspaceId: isUuid(params.workspaceId) ? params.workspaceId : undefined,
+          eventCategory: params.eventCategory,
+          actionKey: params.actionKey,
+          outcome: params.outcome,
+          actorType: params.actorType,
+          actorUserId: isUuid(params.actorId) ? params.actorId : undefined,
+          targetType: params.resourceType,
+          reason: params.reason,
+          metadata: {
+            resourceId: params.resourceId,
+            ...(params.metadata || {}),
+          },
+        },
+      });
+    } catch (e) {
+      return null;
+    }
+  }
+
   async listEventDeliveries(limit = 50) {
     const boundedLimit = Math.min(limit, 100);
     const deliveries = await this.prisma.outboxEvent.findMany({

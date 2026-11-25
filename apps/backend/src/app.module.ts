@@ -16,6 +16,7 @@ import { AutomationModule } from './automation/automation.module';
 import { AuthorizationModule } from './authorization/authorization.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { IntegrationsModule } from './integrations/integrations.module';
+import { PrivacyModule } from './privacy/privacy.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { IntegrationsModule } from './integrations/integrations.module';
     AutomationModule,
     AnalyticsModule,
     IntegrationsModule,
+    PrivacyModule,
   ],
   controllers: [],
   providers: [PrismaService],
