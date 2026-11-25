@@ -43,6 +43,12 @@
       ],
       "@tavryqo/api-client/*": [
         "../../packages/api-client/src/*"
+      ],
+      "@tavryqo/query-core": [
+        "../../packages/query-core/src/index.ts"
+      ],
+      "@tavryqo/query-core/*": [
+        "../../packages/query-core/src/*"
       ]
     }
   },
