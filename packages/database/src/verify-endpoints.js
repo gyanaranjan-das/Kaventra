@@ -94,6 +94,10 @@ async function verify() {
       name: '25. Backend SLO & Quality Register (4000)',
       url: 'http://localhost:4000/api/v1/platform/slo-register',
     },
+    {
+      name: '26. Backend Health & Dependency Diagnostics (4000)',
+      url: 'http://localhost:4000/api/v1/health',
+    },
   ];
 
   console.log('================================================================');
@@ -117,13 +121,13 @@ async function verify() {
     }
   }
 
-  // 26. Automated NFR, Performance, Quality, Security & Infra Test Suite (TVQ-TEST-001, TVQ-SEC-001, TVQ-NFR-001, TVQ-INFRA-001)
+  // 27. Automated NFR, Performance, Quality, Security, Infra & Observability Test Suite (TVQ-TEST-001, TVQ-SEC-001, TVQ-NFR-001, TVQ-INFRA-001, TVQ-OPS-001)
   const { execSync } = require('child_process');
   try {
     execSync('npx vitest run', { stdio: 'pipe' });
-    console.log('[PASS] 26. Automated NFR, Performance, Isolation, Security & Infra Suite => All 52 Tests Passing');
+    console.log('[PASS] 27. Automated NFR, Performance, Isolation, Security, Infra & Observability Suite => All Tests Passing');
   } catch (err) {
-    console.error(`[FAIL] 26. Automated NFR, Performance, Isolation, Security & Infra Suite => ${err.message}`);
+    console.error(`[FAIL] 27. Automated NFR, Performance, Isolation, Security, Infra & Observability Suite => ${err.message}`);
     allPassed = false;
   }
 

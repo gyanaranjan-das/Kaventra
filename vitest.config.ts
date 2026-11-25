@@ -17,6 +17,7 @@ export default defineConfig({
       '@tavryqo/ui': path.resolve(__dirname, './packages/ui/src/index.tsx'),
       '@tavryqo/query-core': path.resolve(__dirname, './packages/query-core/src/index.ts'),
       '@tavryqo/testing': path.resolve(__dirname, './packages/testing/src/index.ts'),
+      '@tavryqo/database': path.resolve(__dirname, './packages/database/src/index.ts'),
     },
   },
 });

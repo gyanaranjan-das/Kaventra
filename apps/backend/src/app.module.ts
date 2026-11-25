@@ -17,6 +17,8 @@ import { AuthorizationModule } from './authorization/authorization.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { IntegrationsModule } from './integrations/integrations.module';
 import { PrivacyModule } from './privacy/privacy.module';
+import { HealthModule } from './health/health.module';
+import { ObservabilityModule } from './observability/observability.module';
 
 @Module({
   imports: [
@@ -25,6 +27,8 @@ import { PrivacyModule } from './privacy/privacy.module';
       envFilePath: ['.env.local', '.env'],
     }),
     CommonModule,
+    ObservabilityModule,
+    HealthModule,
     IdentityModule,
     OrganizationModule,
     AuthorizationModule,
