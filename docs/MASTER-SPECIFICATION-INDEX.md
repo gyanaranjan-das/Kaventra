@@ -45,6 +45,7 @@ There are zero missing architectural boundaries, unmapped database tables, or am
 - **Software Requirements Specification (SRS / Phase 2):** Covers D1 through D10 (Identity, Workspace Tenancy, RBAC/ABAC Authorization, Projects & Kanban, Realtime Channels, Client Portal Projections, Resource Allocations, Analytics, Integrations, and Compliance Audit).
 
 ### 2.2 System & Architectural Design (HLD / Phase 3)
+- **Technical Level Description (TVQ-TLD-001):** [TVQ-TLD-001: Technical Architecture & Provider Baseline](./architecture/TVQ-TLD-001-technical-level-description.md) - System context, 3 frontend applications, modular monolith backend, 13 PostgreSQL schemas, RLS, provider register, and consolidated environment variable catalogue.
 - **17 SLD Master Chapters:**
   - Topology: Modular Monolith in NestJS + TypeScript.
   - Three Frontends: `web-workspace`, `web-portal`, `web-admin`.
