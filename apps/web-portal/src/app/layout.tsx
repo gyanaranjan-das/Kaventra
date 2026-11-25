@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import { QueryProvider } from '../providers/query-provider';
+import { AppProviders } from '../providers/app-providers';
 
 export const metadata: Metadata = {
-  title: 'TAVRYQO Client Portal | Deliverables & Review Center',
-  description: 'Secure, client-facing deliverable review, feedback, and approval portal.',
+  title: 'TAVRYQO Client Portal | Deliverables & Milestone Approvals',
+  description: 'External client portal for project deliverables, review cycles, and approval tracking.',
 };
 
 export default function RootLayout({
@@ -15,9 +15,15 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="min-h-screen bg-[var(--surface-canvas)] text-[var(--text-primary)] antialiased selection:bg-[#345CF5] selection:text-white">
-        <QueryProvider>
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 z-50 px-4 py-2 bg-[#345CF5] text-white rounded-lg shadow-lg font-medium"
+        >
+          Skip to main content
+        </a>
+        <AppProviders>
           {children}
-        </QueryProvider>
+        </AppProviders>
       </body>
     </html>
   );

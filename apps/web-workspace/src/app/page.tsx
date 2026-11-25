@@ -634,7 +634,7 @@ export default function WorkspaceHomePage() {
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col overflow-y-auto">
+      <main id="main-content" className="flex-1 flex flex-col overflow-y-auto">
         {/* Top Header */}
         <header className="h-16 border-b border-slate-800 bg-slate-900/40 px-6 flex items-center justify-between shrink-0">
           <div className="flex flex-col">

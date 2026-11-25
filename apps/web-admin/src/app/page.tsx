@@ -275,7 +275,7 @@ export default function PlatformAdminHomePage() {
       </div>
 
       {/* Main Administrative Dashboard */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-8 space-y-8">
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto p-8 space-y-8">
         {/* Metric Cards (Live from PostgreSQL) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           <Card>

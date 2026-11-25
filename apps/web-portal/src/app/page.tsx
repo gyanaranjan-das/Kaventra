@@ -213,7 +213,7 @@ export default function ClientPortalHomePage() {
       </header>
 
       {/* Main Review Center */}
-      <main className="max-w-6xl mx-auto p-8 space-y-8">
+      <main id="main-content" className="max-w-6xl mx-auto p-8 space-y-8">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-2xl font-bold text-white">Active Deliverable Review (TVQ-FE-004 Flow 8)</h2>

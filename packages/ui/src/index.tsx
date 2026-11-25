@@ -125,6 +125,20 @@ export const Card: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ className
   );
 };
 
+// 4.1 Skeleton Loader Primitive (TVQ-APP-001 Section 12)
+export interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {
+  className?: string;
+}
+
+export const Skeleton: React.FC<SkeletonProps> = ({ className, ...props }) => {
+  return (
+    <div
+      className={cn('animate-pulse rounded-md bg-[#EEF0EC]', className)}
+      {...props}
+    />
+  );
+};
+
 // ============================================================================
 // LAYER 3: COMPOSITE COMPONENTS (TVQ-DS-001 Section 10 & 11)
 // ============================================================================
@@ -307,5 +321,54 @@ export const AccessDeniedNotice: React.FC<AccessDeniedNoticeProps> = ({
     </div>
   );
 };
+
+// 7. RFC 7807 Problem Details Error View (TVQ-APP-001 Section 14)
+export interface ErrorViewProps {
+  title?: string;
+  detail?: string;
+  status?: number | string;
+  instance?: string;
+  onReset?: () => void;
+  className?: string;
+}
+
+export const ErrorView: React.FC<ErrorViewProps> = ({
+  title = 'An unexpected error occurred',
+  detail = 'We encountered an issue processing your request. Please try again or contact support if the issue persists.',
+  status = 500,
+  instance,
+  onReset,
+  className,
+}) => {
+  return (
+    <div className={cn('min-h-[50vh] flex items-center justify-center p-6', className)}>
+      <div className="max-w-md w-full bg-white border border-[#E7EAE6] rounded-2xl p-6 shadow-sm text-center space-y-4">
+        <div className="w-12 h-12 mx-auto rounded-full bg-[#FFEBEE] text-[#C43D42] flex items-center justify-center font-bold text-xl">
+          !
+        </div>
+        <div className="space-y-1">
+          <h2 className="text-lg font-bold text-[#202522] tracking-tight">{title}</h2>
+          <p className="text-xs text-[#59615C] leading-relaxed">{detail}</p>
+        </div>
+        {instance && (
+          <div className="text-[10px] font-mono text-[#7C857E] bg-[#F1F3F0] py-1 px-2 rounded inline-block">
+            Trace: {instance}
+          </div>
+        )}
+        <div className="pt-2 flex items-center justify-center gap-3">
+          {onReset && (
+            <Button variant="primary" size="sm" onClick={onReset}>
+              Try Again
+            </Button>
+          )}
+          <Button variant="secondary" size="sm" onClick={() => (window.location.href = '/')}>
+            Return Home
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 
 
