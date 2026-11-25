@@ -4,7 +4,7 @@ import { useWorkspaceStore } from '../index';
 describe('useWorkspaceStore (TVQ-FE-008 & TVQ-TEST-001 Section 8)', () => {
   beforeEach(() => {
     const store = useWorkspaceStore.getState();
-    store.setActiveTab('tasks');
+    store.setActiveTab('dashboard');
     store.setActiveViewMode('kanban');
     store.setActiveWorkspace('9339a4f0-34b0-4fd6-9e36-2bf5215efa26');
     store.setActiveOrganization('c6366f14-8af8-4f52-9606-4bb4eb414d98');
@@ -15,7 +15,7 @@ describe('useWorkspaceStore (TVQ-FE-008 & TVQ-TEST-001 Section 8)', () => {
 
   it('initializes with default operational workspace state', () => {
     const state = useWorkspaceStore.getState();
-    expect(state.activeTab).toBe('tasks');
+    expect(state.activeTab).toBe('dashboard');
     expect(state.activeViewMode).toBe('kanban');
     expect(state.sidebarCollapsed).toBe(false);
     expect(state.activeWorkspaceId).toBe('9339a4f0-34b0-4fd6-9e36-2bf5215efa26');

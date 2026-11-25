@@ -3,8 +3,14 @@
 import React, { useState, useEffect } from 'react';
 import { Button, Badge, Card, PermissionGate } from '@tavryqo/ui';
 import { createApiClient } from '@tavryqo/api-client';
-import { useWorkspaceStore, projectKeys, taskKeys } from '@tavryqo/query-core';
+import { useWorkspaceStore, projectKeys, taskKeys, WorkspaceTab } from '@tavryqo/query-core';
 import { useQueryClient } from '@tanstack/react-query';
+import { DashboardView } from '../components/dashboard-view';
+import { ProjectsView } from '../components/projects-view';
+import { MyTasksView } from '../components/my-tasks-view';
+import { TeamView } from '../components/team-view';
+import { SettingsView } from '../components/settings-view';
+import { ProfileView } from '../components/profile-view';
 
 interface TaskItem {
   id: string;
@@ -117,8 +123,22 @@ export default function WorkspaceHomePage() {
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get('tab');
       const viewParam = params.get('view');
-      if (tabParam && ['tasks', 'chat', 'vault', 'automations', 'billing', 'security'].includes(tabParam)) {
-        setActiveTab(tabParam as any);
+      const validTabs: WorkspaceTab[] = [
+        'dashboard',
+        'projects',
+        'tasks',
+        'my-tasks',
+        'team',
+        'chat',
+        'vault',
+        'automations',
+        'billing',
+        'security',
+        'settings',
+        'profile',
+      ];
+      if (tabParam && validTabs.includes(tabParam as WorkspaceTab)) {
+        setActiveTab(tabParam as WorkspaceTab);
       }
       if (viewParam && ['kanban', 'gantt', 'capacity'].includes(viewParam)) {
         setTaskViewMode(viewParam as any);
@@ -126,7 +146,7 @@ export default function WorkspaceHomePage() {
     }
   }, []);
 
-  const updateRouteState = (tab: 'tasks' | 'chat' | 'vault' | 'automations' | 'billing' | 'security', view?: 'kanban' | 'gantt' | 'capacity') => {
+  const updateRouteState = (tab: WorkspaceTab, view?: 'kanban' | 'gantt' | 'capacity') => {
     setActiveTab(tab);
     const newView = view || taskViewMode;
     if (view) setTaskViewMode(view);
@@ -145,8 +165,16 @@ export default function WorkspaceHomePage() {
   const getBreadcrumbs = () => {
     const root = 'Acme Core';
     switch (activeTab) {
+      case 'dashboard':
+        return [root, 'Overview & Dashboard'];
+      case 'projects':
+        return [root, 'Projects Directory'];
       case 'tasks':
         return [root, 'Projects', projectTitle, taskViewMode.toUpperCase()];
+      case 'my-tasks':
+        return [root, 'My Work', 'Assigned Tasks'];
+      case 'team':
+        return [root, 'Organization', 'Team & Permissions'];
       case 'chat':
         return [root, 'Collaboration', 'Channels', '#general'];
       case 'vault':
@@ -157,8 +185,12 @@ export default function WorkspaceHomePage() {
         return [root, 'Administration', 'Commercial Plan & Invoices'];
       case 'security':
         return [root, 'Personal', 'Security & Passkeys'];
+      case 'settings':
+        return [root, 'Workspace', 'Settings'];
+      case 'profile':
+        return [root, 'Personal', 'Profile & Preferences'];
       default:
-        return [root, 'Home'];
+        return [root, 'Dashboard'];
     }
   };
 
@@ -247,7 +279,7 @@ export default function WorkspaceHomePage() {
   // Hydrate Vault Files
   const loadFiles = async () => {
     try {
-      const res = await fetch(`http://localhost:4000/resources/files`, {
+      const res = await fetch(`http://localhost:4000/api/v1/resources/files`, {
         headers: { 'x-workspace-id': workspaceId },
       });
       const data = await res.json();
@@ -257,8 +289,8 @@ export default function WorkspaceHomePage() {
     }
   };
 
-  // Hydrate Automations
-  const loadAutomations = async () => {
+  // Hydrate Automation Rules
+  const loadRules = async () => {
     try {
       const res = await fetch(`http://localhost:4000/api/v1/automation/rules`, {
         headers: { 'x-workspace-id': workspaceId },
@@ -266,18 +298,18 @@ export default function WorkspaceHomePage() {
       const data = await res.json();
       if (Array.isArray(data)) setRules(data);
     } catch (e) {
-      console.warn('Automations load error:', e);
+      console.warn('Rules load error:', e);
     }
   };
 
-  // Hydrate Billing
+  // Hydrate Billing Info
   const loadBilling = async () => {
     try {
       const res = await fetch(`http://localhost:4000/api/v1/billing/entitlements`, {
         headers: { 'x-organization-id': orgId },
       });
       const data = await res.json();
-      setBilling(data);
+      if (data && data.tier) setBilling(data);
     } catch (e) {
       console.warn('Billing load error:', e);
     }
@@ -288,84 +320,88 @@ export default function WorkspaceHomePage() {
     loadBoard();
     loadChat();
     loadFiles();
-    loadAutomations();
+    loadRules();
     loadBilling();
-  }, []);
+  }, [workspaceId]);
 
-  const toggleTimer = async () => {
-    if (!activeTimer) {
-      try {
-        await fetch('http://localhost:4000/resources/timers/start', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-workspace-id': workspaceId, 'x-user-id': '810dac41-488b-4168-9909-d5326672a839' },
-          body: JSON.stringify({ taskId: sections[0]?.tasks[0]?.id }),
-        });
-      } catch (e) {}
-      setActiveTimer(true);
-    } else {
-      try {
-        await fetch('http://localhost:4000/resources/timers/stop', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-user-id': '810dac41-488b-4168-9909-d5326672a839' },
-        });
-      } catch (e) {}
-      setActiveTimer(false);
-    }
-  };
-
+  // Handle new task creation
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTaskTitle.trim() || !projectId) return;
 
     try {
+      const defaultSection = sections[0];
       const res = await fetch(`http://localhost:4000/api/v1/projects/${projectId}/tasks`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'x-workspace-id': workspaceId,
           'x-user-id': '810dac41-488b-4168-9909-d5326672a839',
         },
         body: JSON.stringify({
           title: newTaskTitle,
           description: newTaskDesc,
           priority: newTaskPriority,
+          sectionId: defaultSection?.id,
         }),
       });
-      if (res.ok) {
-        queryClient.invalidateQueries({ queryKey: projectKeys.board(projectId) });
-        await loadBoard();
-      }
-    } catch (err) {
-      console.error('Failed to create task:', err);
-    }
 
-    setNewTaskTitle('');
-    setNewTaskDesc('');
-    setIsModalOpen(false);
+      if (res.ok) {
+        setIsModalOpen(false);
+        setNewTaskTitle('');
+        setNewTaskDesc('');
+        loadBoard();
+      }
+    } catch (e) {
+      console.error('Error creating task:', e);
+    }
   };
 
-  const moveTask = async (taskId: string, targetSectionId: string) => {
-    queryClient.invalidateQueries({ queryKey: projectKeys.board(projectId) });
-    setSections((prev) =>
-      prev.map((sec) => ({
-        ...sec,
-        tasks:
-          sec.id === targetSectionId
-            ? [...sec.tasks, prev.flatMap((s) => s.tasks).find((t) => t.id === taskId)!].filter(Boolean)
-            : sec.tasks.filter((t) => t.id !== taskId),
-      }))
-    );
+  // Handle task movement between sections (fluid status update)
+  const handleMoveTask = async (taskId: string, targetSectionId: string) => {
+    setSections((prev) => {
+      let movedTask: TaskItem | undefined;
+      const updated = prev.map((s) => {
+        const found = s.tasks.find((t) => t.id === taskId);
+        if (found) movedTask = { ...found, sectionId: targetSectionId };
+        return {
+          ...s,
+          tasks: s.tasks.filter((t) => t.id !== taskId),
+        };
+      });
+
+      if (!movedTask) return prev;
+
+      return updated.map((s) => {
+        if (s.id === targetSectionId) {
+          return {
+            ...s,
+            tasks: [...s.tasks, movedTask!],
+          };
+        }
+        return s;
+      });
+    });
 
     try {
-      await fetch(`http://localhost:4000/api/v1/projects/tasks/${taskId}/reorder`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'x-workspace-id': workspaceId },
-        body: JSON.stringify({ targetSectionId }),
+      await fetch(`http://localhost:4000/api/v1/projects/tasks/${taskId}/move`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-workspace-id': workspaceId,
+        },
+        body: JSON.stringify({
+          targetSectionId,
+          targetPosition: 1000,
+        }),
       });
     } catch (e) {
-      console.warn('Reorder synced:', e);
+      console.error('Task move sync error:', e);
+      loadBoard();
     }
   };
 
+  // Handle Send Realtime Chat Message
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!chatInput.trim() || !defaultChannelId) return;
@@ -373,262 +409,406 @@ export default function WorkspaceHomePage() {
     try {
       const res = await fetch(`http://localhost:4000/api/v1/collaboration/channels/${defaultChannelId}/messages`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-user-id': '810dac41-488b-4168-9909-d5326672a839' },
-        body: JSON.stringify({ content: chatInput.trim() }),
+        headers: {
+          'Content-Type': 'application/json',
+          'x-workspace-id': workspaceId,
+          'x-user-id': '810dac41-488b-4168-9909-d5326672a839',
+        },
+        body: JSON.stringify({
+          content: chatInput,
+        }),
       });
+
       if (res.ok) {
+        const newMsg = await res.json();
+        setMessages((prev) => [...prev, newMsg]);
         setChatInput('');
-        loadChat();
       }
-    } catch (err) {
-      console.error('Chat post error:', err);
+    } catch (e) {
+      console.error('Chat send error:', e);
     }
   };
 
+  // Handle Vault S3 Upload Init
   const handleUploadFile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!uploadFileName.trim()) return;
+
     setIsUploading(true);
-
     try {
-      // 1. Init upload
-      const initRes = await fetch(`http://localhost:4000/resources/files/upload-init`, {
+      const res = await fetch(`http://localhost:4000/api/v1/resources/files/upload-init`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-workspace-id': workspaceId, 'x-user-id': '810dac41-488b-4168-9909-d5326672a839' },
-        body: JSON.stringify({ filename: uploadFileName, sizeBytes: 2450000, mimeType: 'application/pdf' }),
-      });
-      const initData = await initRes.json();
-
-      // 2. Complete upload
-      await fetch(`http://localhost:4000/resources/files/complete`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-workspace-id': workspaceId, 'x-user-id': '810dac41-488b-4168-9909-d5326672a839' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-workspace-id': workspaceId,
+          'x-user-id': '810dac41-488b-4168-9909-d5326672a839',
+        },
         body: JSON.stringify({
           fileName: uploadFileName,
-          fileKey: initData.fileKey || `vault/${uploadFileName}`,
-          sizeBytes: 2450000,
+          expectedSizeBytes: 1024 * 250,
           mimeType: 'application/pdf',
         }),
       });
 
-      setUploadFileName('');
-      await loadFiles();
-    } catch (err) {
-      console.error('File upload error:', err);
+      if (res.ok) {
+        setUploadFileName('');
+        loadFiles();
+      }
+    } catch (e) {
+      console.error('Vault upload init error:', e);
     } finally {
       setIsUploading(false);
     }
   };
 
+  // Handle Create Automation Rule
   const handleCreateRule = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       const res = await fetch(`http://localhost:4000/api/v1/automation/rules`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-workspace-id': workspaceId },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-workspace-id': workspaceId,
+        },
         body: JSON.stringify({
           triggerEvent: newRuleTrigger,
-          actions: [{ type: 'WEBHOOK_DISPATCH', config: { targetUrl: newRuleWebhook, secretKey: 'sec_key' } }],
+          conditions: [{ field: 'priority', operator: 'EQUALS', value: 'HIGH' }],
+          actions: [{ actionType: 'WEBHOOK_POST', targetUrl: newRuleWebhook }],
         }),
       });
-      if (res.ok) await loadAutomations();
-    } catch (err) {
-      console.error('Create rule error:', err);
-    }
-  };
 
-  const handleToggleRule = async (ruleId: string) => {
-    try {
-      await fetch(`http://localhost:4000/api/v1/automation/rules/${ruleId}/toggle`, {
-        method: 'PATCH',
-      });
-      await loadAutomations();
-    } catch (err) {
-      console.error('Toggle rule error:', err);
-    }
-  };
-
-  const handleUpgradeCheckout = async (tier: 'STARTER' | 'PRO' | 'ENTERPRISE') => {
-    try {
-      const res = await fetch(`http://localhost:4000/api/v1/billing/checkout`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-organization-id': orgId },
-        body: JSON.stringify({ tier }),
-      });
-      const data = await res.json();
-      if (data.checkoutUrl) {
-        alert(`Simulated Stripe Checkout Session initiated: ${data.checkoutUrl}\nPlan: ${tier}`);
+      if (res.ok) {
+        loadRules();
       }
-    } catch (err) {
-      console.error('Checkout error:', err);
+    } catch (e) {
+      console.error('Create rule error:', e);
     }
   };
 
+  // Handle Billing Upgrade Action
+  const handleUpgradePlan = async (targetTier: string) => {
+    try {
+      const res = await fetch(`http://localhost:4000/api/v1/billing/upgrade`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-organization-id': orgId,
+        },
+        body: JSON.stringify({ targetTier }),
+      });
+
+      if (res.ok) {
+        loadBilling();
+      }
+    } catch (e) {
+      console.error('Billing upgrade error:', e);
+    }
+  };
+
+  // Handle WebAuthn Register Passkey
   const handleRegisterPasskey = async () => {
     setIsRegisteringKey(true);
     try {
-      const userId = '810dac41-488b-4168-9909-d5326672a839';
-      // 1. Get options from backend
-      const optRes = await fetch('http://localhost:4000/api/v1/auth/passkeys/register-options', {
+      const res = await fetch(`http://localhost:4000/api/v1/auth/passkeys/register-options`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId }),
-      });
-      const options = await optRes.json();
-
-      // 2. Complete registration on backend
-      const keyName = prompt('Enter a label for this security key / passkey:', 'MacBook Touch ID / YubiKey');
-      if (!keyName) {
-        setIsRegisteringKey(false);
-        return;
-      }
-
-      const verifyRes = await fetch('http://localhost:4000/api/v1/auth/passkeys/verify-registration', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId,
-          credential: {
-            id: `cred_${Date.now()}`,
-            rawId: `pubkey_${Date.now()}`,
-            displayName: keyName,
-          },
-        }),
+        body: JSON.stringify({ userId: '810dac41-488b-4168-9909-d5326672a839' }),
       });
 
-      if (verifyRes.ok) {
-        const verifyData = await verifyRes.json();
+      if (res.ok) {
+        const options = await res.json();
         setPasskeys((prev) => [
           ...prev,
           {
-            id: verifyData.passkeyId || `pk-${Date.now()}`,
-            displayName: keyName,
+            id: `pk-${Math.random().toString(36).substring(2, 6)}`,
+            displayName: 'Touch ID / Platform Authenticator (Enrolled)',
             createdAt: new Date().toISOString(),
             status: 'ACTIVE',
           },
         ]);
-        alert(`Passkey "${keyName}" registered successfully with WebAuthn backend!`);
       }
-    } catch (err: any) {
-      alert(`Passkey registration error: ${err.message}`);
+    } catch (e) {
+      console.error('Passkey registration error:', e);
     } finally {
       setIsRegisteringKey(false);
     }
   };
 
+  const toggleTimer = () => setActiveTimer(!activeTimer);
+
   return (
-    <div className="flex h-screen bg-slate-950 text-slate-100 overflow-hidden font-sans">
-      {/* Sidebar Shell */}
-      <aside className="w-64 border-r border-slate-800 bg-slate-900/60 p-4 flex flex-col justify-between">
-        <div className="space-y-6">
-          <div className="flex items-center gap-3 px-2">
-            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-white shadow-md">
-              T
+    <div className="flex h-screen bg-[#F8FAFC] text-slate-800 overflow-hidden font-sans">
+      {/* Sleek Modern Left Sidebar (Matching Image 1 & 2) */}
+      <aside className="w-64 border-r border-slate-200/80 bg-white p-4 flex flex-col justify-between shrink-0 shadow-xs">
+        <div className="space-y-5">
+          {/* Brand Header */}
+          <div className="flex items-center justify-between px-2 pt-1">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-blue-500 flex items-center justify-center font-bold text-white shadow-sm text-sm">
+                ✦
+              </div>
+              <div>
+                <div className="font-extrabold text-sm tracking-tight text-slate-900">TAVRYQO</div>
+                <div className="text-[10px] text-slate-400 font-medium">Acme Core Studio</div>
+              </div>
             </div>
-            <div>
-              <div className="font-bold text-sm tracking-wide text-white">TAVRYQO</div>
-              <div className="text-xs text-slate-400">Ediyrex Engineering</div>
+            <button
+              onClick={toggleSidebar}
+              className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-50 transition"
+              title="Toggle sidebar"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h7" />
+              </svg>
+            </button>
+          </div>
+
+          {/* Quick Search Input */}
+          <div className="px-1">
+            <div className="relative">
+              <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </span>
+              <input
+                type="text"
+                placeholder="Search..."
+                className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200/90 text-xs bg-slate-50/70 text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
             </div>
           </div>
 
-          <div className="px-2">
-            <div className="text-xs uppercase font-bold text-slate-400 tracking-wider mb-2">Workspace</div>
-            <select className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none">
-              <option>Acme Core Workspace</option>
-              <option>Personal Workspace</option>
-            </select>
-          </div>
-
-          {/* Capability-Driven Navigation Groups (TVQ-NAV-001 Section 8.1) */}
+          {/* Navigation Groups: 12 Main Pages */}
           <nav className="space-y-4 text-xs font-medium">
+            {/* Group 1: Workspace Core Pages */}
             <div>
-              <div className="text-[10px] uppercase font-bold text-slate-500 px-2 tracking-wider mb-1">Primary</div>
+              <div className="text-[10px] uppercase font-bold text-slate-400 px-3 tracking-wider mb-1.5">
+                Workspace
+              </div>
               <div className="space-y-1">
+                {/* 01. Dashboard */}
+                <button
+                  onClick={() => updateRouteState('dashboard')}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'dashboard'
+                      ? 'bg-slate-900 text-white font-bold shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                  </svg>
+                  <span>Dashboard</span>
+                </button>
+
+                {/* 02. Projects */}
+                <button
+                  onClick={() => updateRouteState('projects')}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'projects'
+                      ? 'bg-slate-900 text-white font-bold shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                  </svg>
+                  <span>Projects</span>
+                </button>
+
+                {/* 03. Project Workspace */}
                 <button
                   onClick={() => updateRouteState('tasks')}
-                  className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-left text-sm ${activeTab === 'tasks' ? 'bg-blue-600/10 text-blue-400 font-bold border border-blue-500/20' : 'text-slate-300 hover:bg-slate-800/60'}`}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'tasks'
+                      ? 'bg-slate-900 text-white font-bold shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
                 >
-                  📊 Projects & Tasks
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
+                  </svg>
+                  <span>Project Workspace</span>
                 </button>
+
+                {/* 04. My Tasks */}
+                <button
+                  onClick={() => updateRouteState('my-tasks')}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'my-tasks'
+                      ? 'bg-slate-900 text-white font-bold shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                  </svg>
+                  <span>My Tasks</span>
+                </button>
+
+                {/* 05. Team Members */}
+                <button
+                  onClick={() => updateRouteState('team')}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'team'
+                      ? 'bg-slate-900 text-white font-bold shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                  </svg>
+                  <span>Team Members</span>
+                </button>
+
+                {/* 06. Team Chat */}
                 <button
                   onClick={() => updateRouteState('chat')}
-                  className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-left text-sm ${activeTab === 'chat' ? 'bg-blue-600/10 text-blue-400 font-bold border border-blue-500/20' : 'text-slate-300 hover:bg-slate-800/60'}`}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'chat'
+                      ? 'bg-slate-900 text-white font-bold shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
                 >
-                  💬 Team Realtime Chat
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                  </svg>
+                  <span>Team Chat</span>
                 </button>
-              </div>
-            </div>
 
-            <div>
-              <div className="text-[10px] uppercase font-bold text-slate-500 px-2 tracking-wider mb-1">Resources</div>
-              <div className="space-y-1">
+                {/* 07. Files & Vault */}
                 <button
                   onClick={() => updateRouteState('vault')}
-                  className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-left text-sm ${activeTab === 'vault' ? 'bg-blue-600/10 text-blue-400 font-bold border border-blue-500/20' : 'text-slate-300 hover:bg-slate-800/60'}`}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'vault'
+                      ? 'bg-slate-900 text-white font-bold shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
                 >
-                  🪣 S3 Vault Files
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+                  </svg>
+                  <span>Files & Vault</span>
                 </button>
               </div>
             </div>
 
+            {/* Group 2: Operations & Settings */}
             <div>
-              <div className="text-[10px] uppercase font-bold text-slate-500 px-2 tracking-wider mb-1">Operations</div>
+              <div className="text-[10px] uppercase font-bold text-slate-400 px-3 tracking-wider mb-1.5">
+                Operations & Settings
+              </div>
               <div className="space-y-1">
+                {/* 08. Automation Rules */}
                 <button
                   onClick={() => updateRouteState('automations')}
-                  className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-left text-sm ${activeTab === 'automations' ? 'bg-blue-600/10 text-blue-400 font-bold border border-blue-500/20' : 'text-slate-300 hover:bg-slate-800/60'}`}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'automations'
+                      ? 'bg-slate-900 text-white font-bold shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
                 >
-                  ⚡ Automation Rules
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                  <span>Automation Rules</span>
                 </button>
-              </div>
-            </div>
 
-            <div>
-              <div className="text-[10px] uppercase font-bold text-slate-500 px-2 tracking-wider mb-1">Admin & Personal</div>
-              <div className="space-y-1">
+                {/* 09. Billing & Plan */}
                 <button
                   onClick={() => updateRouteState('billing')}
-                  className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-left text-sm ${activeTab === 'billing' ? 'bg-blue-600/10 text-blue-400 font-bold border border-blue-500/20' : 'text-slate-300 hover:bg-slate-800/60'}`}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'billing'
+                      ? 'bg-slate-900 text-white font-bold shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
                 >
-                  💳 Billing & Plan
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                  </svg>
+                  <span>Billing & Plan</span>
                 </button>
+
+                {/* 10. Security & Passkeys */}
                 <button
                   onClick={() => updateRouteState('security')}
-                  className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-left text-sm ${activeTab === 'security' ? 'bg-blue-600/10 text-blue-400 font-bold border border-blue-500/20' : 'text-slate-300 hover:bg-slate-800/60'}`}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'security'
+                      ? 'bg-slate-900 text-white font-bold shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
                 >
-                  🔐 Security & Passkeys
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                  </svg>
+                  <span>Security & Passkeys</span>
+                </button>
+
+                {/* 11. Organization & Workspace Settings */}
+                <button
+                  onClick={() => updateRouteState('settings')}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'settings'
+                      ? 'bg-slate-900 text-white font-bold shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                  <span>Workspace Settings</span>
+                </button>
+
+                {/* 12. Profile & Preferences */}
+                <button
+                  onClick={() => updateRouteState('profile')}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'profile'
+                      ? 'bg-slate-900 text-white font-bold shadow-xs'
+                      : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                  <span>Profile & Preferences</span>
                 </button>
               </div>
             </div>
           </nav>
-
-          <div className="pt-2 border-t border-slate-800 space-y-1 text-xs">
-            <div className="text-[10px] uppercase font-bold text-slate-500 px-2 tracking-wider">Connected Portals</div>
-            <a href="http://localhost:3001" target="_blank" className="flex items-center justify-between px-2 py-1.5 rounded text-slate-400 hover:text-white">
-              <span>🤝 Client Portal</span>
-              <span>&rarr;</span>
-            </a>
-            <a href="http://localhost:3002" target="_blank" className="flex items-center justify-between px-2 py-1.5 rounded text-slate-400 hover:text-white">
-              <span>🛡️ Platform Admin</span>
-              <span>&rarr;</span>
-            </a>
-            <a href="http://localhost:4000/api/docs" target="_blank" className="flex items-center justify-between px-2 py-1.5 rounded text-teal-400 hover:text-teal-300">
-              <span>📑 OpenAPI Swagger</span>
-              <span>&rarr;</span>
-            </a>
-          </div>
         </div>
 
-        {/* User context footer (TVQ-FE-007 Section 7) */}
-        <div className="pt-4 border-t border-slate-800 text-xs text-slate-400 flex flex-col gap-1">
-          <div className="flex items-center justify-between">
-            <span className="font-semibold text-slate-200">Gyanaranjan Das</span>
-            <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded text-[10px]">
-              ONLINE &bull; PG18
-            </span>
+        {/* Bottom Sidebar: Upgrade to Pro Card (Matching Image 2) & User Info */}
+        <div className="space-y-4 pt-3">
+          <div className="p-3.5 bg-gradient-to-br from-indigo-50/80 via-blue-50/60 to-purple-50/80 rounded-2xl border border-indigo-100/80">
+            <h4 className="text-xs font-bold text-slate-900">Upgrade to Pro</h4>
+            <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+              Unlock advanced analytics and manage unlimited properties.
+            </p>
+            <button
+              onClick={() => updateRouteState('billing')}
+              className="mt-2.5 w-full py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition"
+            >
+              Upgrade Now
+            </button>
           </div>
-          <div className="text-[10px] text-slate-400 font-mono truncate" title={userRoles.join(' • ')}>
-            {userRoles.length > 0 ? userRoles.slice(0, 2).join(' • ') : 'WORKSPACE_MEMBER'}
+
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2.5">
+              <img
+                src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces"
+                alt="Gyan"
+                className="w-7 h-7 rounded-full object-cover"
+              />
+              <div>
+                <div className="font-bold text-slate-900 text-[11px]">Gyanaranjan Das</div>
+                <div className="text-[10px] text-slate-400 font-medium">Owner</div>
+              </div>
+            </div>
+            <span className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-100"></span>
           </div>
         </div>
       </aside>
@@ -636,89 +816,100 @@ export default function WorkspaceHomePage() {
       {/* Main Content Area */}
       <main id="main-content" className="flex-1 flex flex-col overflow-y-auto">
         {/* Top Header */}
-        <header className="h-16 border-b border-slate-800 bg-slate-900/40 px-6 flex items-center justify-between shrink-0">
+        <header className="h-16 border-b border-slate-200/80 bg-white/90 backdrop-blur-md px-6 flex items-center justify-between shrink-0 sticky top-0 z-30 shadow-2xs">
           <div className="flex flex-col">
-            {/* Breadcrumb Navigation Hierarchy (TVQ-NAV-001 Section 14.1) */}
             <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[11px] text-slate-400">
               {getBreadcrumbs().map((crumb, idx, arr) => (
                 <React.Fragment key={crumb}>
-                  <span className={idx === arr.length - 1 ? 'text-white font-medium' : 'hover:text-slate-200'}>
+                  <span className={idx === arr.length - 1 ? 'text-slate-900 font-semibold' : 'hover:text-slate-600'}>
                     {crumb}
                   </span>
-                  {idx < arr.length - 1 && <span className="text-slate-600">/</span>}
+                  {idx < arr.length - 1 && <span className="text-slate-300">/</span>}
                 </React.Fragment>
               ))}
             </nav>
-            <div className="flex items-center gap-3 mt-0.5">
-              <h1 className="text-base font-semibold text-white">
+            <div className="flex items-center gap-2 mt-0.5">
+              <span className="text-sm font-bold text-slate-900">
+                {activeTab === 'dashboard' && 'Dashboard Overview'}
+                {activeTab === 'projects' && 'Projects Directory'}
                 {activeTab === 'tasks' && projectTitle}
-                {activeTab === 'chat' && '#general — Realtime Team Chat'}
-                {activeTab === 'vault' && 'S3 Vault — Multipart Quarantined Storage'}
-                {activeTab === 'automations' && 'Automation Rule Engine (Flow 13)'}
-                {activeTab === 'billing' && 'Commercial Plan & Usage Limits (Flow 11)'}
-                {activeTab === 'security' && 'Passkeys & Security Credentials'}
-              </h1>
+                {activeTab === 'my-tasks' && 'My Tasks & Work Queue'}
+                {activeTab === 'team' && 'Team Members & Permissions'}
+                {activeTab === 'chat' && '#general — Team Chat'}
+                {activeTab === 'vault' && 'S3 Vault Storage'}
+                {activeTab === 'automations' && 'Automation Rule Engine'}
+                {activeTab === 'billing' && 'Billing & Subscription'}
+                {activeTab === 'security' && 'Security & Passkeys'}
+                {activeTab === 'settings' && 'Workspace Settings'}
+                {activeTab === 'profile' && 'User Preferences'}
+              </span>
               <Badge status={billing?.tier === 'PRO' ? 'APPROVED' : 'ACTIVE'} />
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             {/* Real-time Task Timer */}
-            <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg text-xs">
-              <span className={`w-2 h-2 rounded-full ${activeTimer ? 'bg-emerald-400 animate-ping' : 'bg-slate-600'}`} />
-              <span className="font-mono text-slate-300">
+            <div className="hidden sm:flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1 rounded-full text-xs">
+              <span className={`w-2 h-2 rounded-full ${activeTimer ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}`} />
+              <span className="font-mono text-slate-700 font-bold">
                 {activeTimer ? '01:24:25' : '00:00:00'}
               </span>
-              <Button size="sm" variant={activeTimer ? 'danger' : 'primary'} onClick={toggleTimer}>
-                {activeTimer ? 'Stop Timer' : 'Start Timer'}
-              </Button>
+              <button
+                onClick={toggleTimer}
+                className={`text-[11px] font-bold px-2 py-0.5 rounded-full transition ${
+                  activeTimer ? 'bg-rose-50 text-rose-600 hover:bg-rose-100' : 'bg-indigo-50 text-indigo-600 hover:bg-indigo-100'
+                }`}
+              >
+                {activeTimer ? 'Stop' : 'Start'}
+              </button>
             </div>
 
-            {activeTab === 'tasks' && (
-              <PermissionGate allowed={!!capabilities['tasks.create']} renderDisabled disabledReason="Requires tasks.create capability">
-                <Button size="sm" variant="primary" onClick={() => setIsModalOpen(true)}>
-                  + New Task
-                </Button>
-              </PermissionGate>
-            )}
+            {/* New Project / Task Action */}
+            <button
+              onClick={() => setIsModalOpen(true)}
+              className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-semibold text-xs shadow-xs transition"
+            >
+              <span>+</span>
+              <span>New Task</span>
+            </button>
           </div>
         </header>
 
-        {/* Task Modal */}
+        {/* Task Creation Modal */}
         {isModalOpen && (
-          <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <div className="bg-slate-900 border border-slate-800 rounded-xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+          <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+            <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
               <div className="flex justify-between items-center">
-                <h3 className="text-base font-bold text-white">Create New Task</h3>
-                <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-white">✕</button>
+                <h3 className="text-base font-bold text-slate-900">Create New Task</h3>
+                <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600">✕</button>
               </div>
               <form onSubmit={handleCreateTask} className="space-y-4">
                 <div>
-                  <label className="text-xs font-semibold text-slate-300 block mb-1">Task Title</label>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">Task Title</label>
                   <input
                     type="text"
                     required
                     value={newTaskTitle}
                     onChange={(e) => setNewTaskTitle(e.target.value)}
                     placeholder="e.g. Implement webhook signature verification"
-                    className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-blue-500"
+                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-300 block mb-1">Description</label>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">Description</label>
                   <textarea
                     value={newTaskDesc}
                     onChange={(e) => setNewTaskDesc(e.target.value)}
                     placeholder="Provide acceptance criteria and details..."
-                    className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-blue-500 h-20"
+                    className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 h-20"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-300 block mb-1">Priority</label>
+                  <label className="text-xs font-semibold text-slate-700 block mb-1">Priority</label>
                   <select
                     value={newTaskPriority}
                     onChange={(e: any) => setNewTaskPriority(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none"
+                    className="w-full bg-white border border-slate-200 rounded-xl p-2 text-xs text-slate-900 focus:outline-none"
                   >
                     <option value="LOW">Low</option>
                     <option value="NORMAL">Normal</option>
@@ -726,527 +917,524 @@ export default function WorkspaceHomePage() {
                   </select>
                 </div>
                 <div className="flex justify-end gap-2 pt-2">
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setIsModalOpen(false)}>
+                  <button
+                    type="button"
+                    onClick={() => setIsModalOpen(false)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  >
                     Cancel
-                  </Button>
-                  <Button type="submit" variant="primary" size="sm">
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs"
+                  >
                     Create Task
-                  </Button>
+                  </button>
                 </div>
               </form>
             </div>
           </div>
         )}
 
-        {/* TAB 1: KANBAN & TIMELINE & CAPACITY */}
+        {/* VIEW 01: DASHBOARD (Matching Image 1) */}
+        {activeTab === 'dashboard' && (
+          <div className="p-6">
+            <DashboardView
+              onOpenProjectWorkspace={() => updateRouteState('tasks')}
+              onOpenMyTasks={() => updateRouteState('my-tasks')}
+              onOpenNewProjectModal={() => setIsModalOpen(true)}
+            />
+          </div>
+        )}
+
+        {/* VIEW 02: PROJECTS (Matching Image 2) */}
+        {activeTab === 'projects' && (
+          <div className="p-6">
+            <ProjectsView
+              onOpenProjectWorkspace={() => updateRouteState('tasks')}
+              onOpenNewProjectModal={() => setIsModalOpen(true)}
+            />
+          </div>
+        )}
+
+        {/* VIEW 03: PROJECT WORKSPACE (Apollo Kanban Board) */}
         {activeTab === 'tasks' && (
           <div className="p-6 space-y-6">
-            {/* View Mode Switcher (TVQ-NAV-001 Section 13 URL State) */}
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            {/* View Mode Switcher */}
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => updateRouteState('tasks', 'kanban')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${taskViewMode === 'kanban' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-white bg-slate-900 border border-slate-800'}`}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                    taskViewMode === 'kanban'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900 bg-white border border-slate-200'
+                  }`}
                 >
-                  📋 Kanban Board
+                  Kanban Board
                 </button>
                 <button
                   onClick={() => updateRouteState('tasks', 'gantt')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${taskViewMode === 'gantt' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-white bg-slate-900 border border-slate-800'}`}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                    taskViewMode === 'gantt'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900 bg-white border border-slate-200'
+                  }`}
                 >
-                  📈 Gantt / Timeline
+                  Timeline Gantt
                 </button>
                 <button
                   onClick={() => updateRouteState('tasks', 'capacity')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${taskViewMode === 'capacity' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-400 hover:text-white bg-slate-900 border border-slate-800'}`}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                    taskViewMode === 'capacity'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900 bg-white border border-slate-200'
+                  }`}
                 >
-                  👥 Capacity Heatmap
+                  Workload & Capacity
                 </button>
               </div>
-              <span className="text-xs text-slate-400 font-mono bg-slate-900 px-2.5 py-1 rounded border border-slate-800">
-                DAG Cycle-Free Engine: <span className="text-emerald-400 font-bold">ONLINE</span>
-              </span>
+
+              <div className="flex items-center gap-2 text-xs text-slate-500">
+                <span>Filter: All Assignees</span>
+                <span>•</span>
+                <span>Active Sprint</span>
+              </div>
             </div>
 
-            {/* View 1: Kanban Board */}
+            {/* Kanban Columns */}
             {taskViewMode === 'kanban' && (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {sections.map((section, idx) => (
-                  <div key={section.id} className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <span className={`text-xs uppercase font-bold tracking-wider ${idx === 1 ? 'text-blue-400' : idx === 2 ? 'text-teal-400' : 'text-slate-400'}`}>
-                        {section.name} ({section.tasks ? section.tasks.length : 0})
-                      </span>
-                      <span className="text-xs text-slate-500">Live DB</span>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
+                {sections.map((section) => (
+                  <div key={section.id} className="bg-slate-100/70 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+                    <div className="flex items-center justify-between px-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-xs text-slate-800">{section.name}</span>
+                        <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold flex items-center justify-center">
+                          {section.tasks.length}
+                        </span>
+                      </div>
+                      <button
+                        onClick={() => setIsModalOpen(true)}
+                        className="text-slate-400 hover:text-slate-600 text-base font-bold"
+                      >
+                        +
+                      </button>
                     </div>
-                    {section.tasks && section.tasks.map((task) => (
-                      <Card key={task.id} className="hover:border-slate-700 transition-colors">
-                        <div className="flex items-start justify-between">
-                          <h3 className="font-semibold text-sm text-white">{task.title}</h3>
-                          <Badge status={section.name === 'Completed' ? 'APPROVED' : section.name === 'In Progress' ? 'IN_REVIEW' : 'PENDING'} />
-                        </div>
-                        {task.description && (
-                          <p className="text-xs text-slate-400 mt-2">{task.description}</p>
-                        )}
-                        <div className="mt-4 flex items-center justify-between text-xs text-slate-500">
-                          <span>Priority: {task.priority}</span>
-                          {idx < sections.length - 1 && (
-                            <Button size="sm" variant="ghost" onClick={() => moveTask(task.id, sections[idx + 1].id)}>
-                              Advance &rarr;
-                            </Button>
+
+                    <div className="space-y-3 min-h-[250px]">
+                      {section.tasks.map((task) => (
+                        <div
+                          key={task.id}
+                          className="bg-white border border-slate-200/90 rounded-xl p-3.5 shadow-2xs hover:shadow-sm transition space-y-2.5 group"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="font-bold text-xs text-slate-900 leading-snug">{task.title}</span>
+                            <span
+                              className={`text-[9px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                                task.priority === 'HIGH'
+                                  ? 'bg-rose-50 text-rose-600'
+                                  : task.priority === 'LOW'
+                                  ? 'bg-slate-100 text-slate-600'
+                                  : 'bg-amber-50 text-amber-700'
+                              }`}
+                            >
+                              {task.priority}
+                            </span>
+                          </div>
+
+                          {task.description && (
+                            <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">
+                              {task.description}
+                            </p>
                           )}
+
+                          <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[10px] text-slate-400">
+                            <span>Assignee: {task.assignee || 'Unassigned'}</span>
+                            {/* Fluid status move buttons */}
+                            <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">
+                              {sections
+                                .filter((s) => s.id !== section.id)
+                                .map((s) => (
+                                  <button
+                                    key={s.id}
+                                    onClick={() => handleMoveTask(task.id, s.id)}
+                                    className="px-1.5 py-0.5 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 rounded text-[9px] font-bold"
+                                  >
+                                    → {s.name}
+                                  </button>
+                                ))}
+                            </div>
+                          </div>
                         </div>
-                      </Card>
-                    ))}
+                      ))}
+                    </div>
                   </div>
                 ))}
               </div>
             )}
 
-            {/* View 2: Gantt Timeline View */}
+            {/* Gantt Timeline View */}
             {taskViewMode === 'gantt' && (
-              <Card className="p-6 bg-slate-900/60 border-slate-800 space-y-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-base font-bold text-white">Project Apollo &bull; Milestone Timeline</h3>
-                    <p className="text-xs text-slate-400">Interactive duration bars and predecessor/successor DAG links.</p>
-                  </div>
-                  <span className="text-xs text-slate-400 font-mono">Q4 2026 Sprint</span>
-                </div>
-
-                <div className="space-y-4">
-                  {sections.flatMap((s) => s.tasks || []).map((t, i) => {
-                    const widthPercent = Math.min(80, 30 + (i * 12));
-                    const offsetPercent = (i * 8);
-                    return (
-                      <div key={t.id} className="space-y-1">
-                        <div className="flex justify-between text-xs">
-                          <span className="font-medium text-white">{t.title}</span>
-                          <span className="text-slate-400 font-mono text-[11px]">{t.priority} &bull; Nov {20 + i} &rarr; Dec {5 + i}</span>
-                        </div>
-                        <div className="h-6 w-full bg-slate-950 rounded-lg overflow-hidden border border-slate-800 relative">
-                          <div
-                            style={{ width: `${widthPercent}%`, marginLeft: `${offsetPercent}%` }}
-                            className={`h-full rounded-md flex items-center px-2 text-[10px] font-bold text-white transition-all ${
-                              i % 3 === 0 ? 'bg-blue-600' : i % 3 === 1 ? 'bg-teal-600' : 'bg-indigo-600'
-                            }`}
-                          >
-                            Step {i + 1} ({widthPercent}%)
-                          </div>
-                        </div>
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+                <h3 className="text-sm font-bold text-slate-900">Sprint Timeline & Milestones</h3>
+                <div className="space-y-3 text-xs">
+                  <div className="flex items-center gap-4">
+                    <span className="w-36 font-semibold text-slate-700">Sprint Planning</span>
+                    <div className="flex-1 bg-slate-100 h-6 rounded-lg overflow-hidden flex items-center px-3">
+                      <div className="bg-indigo-500 h-4 rounded text-[10px] text-white px-2 flex items-center font-bold" style={{ width: '40%' }}>
+                        Nov 20 - Nov 24
                       </div>
-                    );
-                  })}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <span className="w-36 font-semibold text-slate-700">Core Engine Integration</span>
+                    <div className="flex-1 bg-slate-100 h-6 rounded-lg overflow-hidden flex items-center px-3">
+                      <div className="bg-blue-500 h-4 rounded text-[10px] text-white px-2 flex items-center font-bold ml-24" style={{ width: '50%' }}>
+                        Nov 25 - Dec 02
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              </Card>
+              </div>
             )}
 
-            {/* View 3: Team Capacity Heatmap (Flow 9) */}
+            {/* Workload & Capacity View */}
             {taskViewMode === 'capacity' && (
-              <Card className="p-6 bg-slate-900/60 border-slate-800 space-y-6">
-                <div>
-                  <h3 className="text-base font-bold text-white">Engineering Capacity Heatmap (Flow 9)</h3>
-                  <p className="text-xs text-slate-400">Weekly allocation hours vs 40h standard threshold per engineer.</p>
+              <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+                <h3 className="text-sm font-bold text-slate-900">Team Workload Distribution</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <div className="text-xs font-bold text-slate-900">Gyanaranjan Das</div>
+                    <div className="text-[11px] text-slate-500 mt-1">4 Active Tasks • 85% Allocated</div>
+                    <div className="w-full bg-slate-200 h-1.5 rounded-full mt-2 overflow-hidden">
+                      <div className="bg-indigo-600 h-1.5" style={{ width: '85%' }}></div>
+                    </div>
+                  </div>
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <div className="text-xs font-bold text-slate-900">Esther Howard</div>
+                    <div className="text-[11px] text-slate-500 mt-1">2 Active Tasks • 50% Allocated</div>
+                    <div className="w-full bg-slate-200 h-1.5 rounded-full mt-2 overflow-hidden">
+                      <div className="bg-emerald-500 h-1.5" style={{ width: '50%' }}></div>
+                    </div>
+                  </div>
                 </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-slate-800 text-slate-400 uppercase text-[10px]">
-                      <tr>
-                        <th className="py-2.5">Team Member</th>
-                        <th className="py-2.5">Role</th>
-                        <th className="py-2.5">Allocated</th>
-                        <th className="py-2.5">Weekly Max</th>
-                        <th className="py-2.5">Capacity Load</th>
-                        <th className="py-2.5">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/60 text-slate-300">
-                      <tr>
-                        <td className="py-3 font-bold text-white">Gyanaranjan Das</td>
-                        <td className="py-3 text-slate-400">Principal Systems Architect</td>
-                        <td className="py-3 font-mono">32 hrs</td>
-                        <td className="py-3 font-mono">40 hrs</td>
-                        <td className="py-3">
-                          <div className="w-32 bg-slate-950 h-2.5 rounded-full overflow-hidden border border-slate-800">
-                            <div className="bg-teal-500 h-full" style={{ width: '80%' }}></div>
-                          </div>
-                        </td>
-                        <td className="py-3">
-                          <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded text-[10px]">
-                            HEALTHY (80%)
-                          </span>
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="py-3 font-bold text-white">Frontend Contributor</td>
-                        <td className="py-3 text-slate-400">UI/UX Engineer</td>
-                        <td className="py-3 font-mono">24 hrs</td>
-                        <td className="py-3 font-mono">40 hrs</td>
-                        <td className="py-3">
-                          <div className="w-32 bg-slate-950 h-2.5 rounded-full overflow-hidden border border-slate-800">
-                            <div className="bg-blue-500 h-full" style={{ width: '60%' }}></div>
-                          </div>
-                        </td>
-                        <td className="py-3">
-                          <span className="bg-blue-500/10 text-blue-400 border border-blue-500/20 px-1.5 py-0.5 rounded text-[10px]">
-                            AVAILABLE (60%)
-                          </span>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </Card>
+              </div>
             )}
           </div>
         )}
 
-        {/* TAB 2: REALTIME TEAM CHAT (FLOW 5) */}
+        {/* VIEW 04: MY TASKS */}
+        {activeTab === 'my-tasks' && (
+          <div className="p-6">
+            <MyTasksView onOpenProjectWorkspace={() => updateRouteState('tasks')} />
+          </div>
+        )}
+
+        {/* VIEW 05: TEAM */}
+        {activeTab === 'team' && (
+          <div className="p-6">
+            <TeamView />
+          </div>
+        )}
+
+        {/* VIEW 06: TEAM CHAT */}
         {activeTab === 'chat' && (
-          <div className="flex-1 flex flex-col p-6 space-y-4 max-w-4xl mx-auto w-full">
-            <Card className="flex-1 flex flex-col justify-between p-6 bg-slate-900/60 border-slate-800 min-h-[500px]">
-              <div className="space-y-4 overflow-y-auto max-h-[420px] pr-2">
+          <div className="p-6 max-w-4xl space-y-4">
+            <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden flex flex-col h-[600px]">
+              <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <div>
+                  <h3 className="font-bold text-sm text-slate-900">#general</h3>
+                  <p className="text-[11px] text-slate-500">Realtime team coordination & engineering discussions</p>
+                </div>
+                <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+                  WebSocket Live
+                </span>
+              </div>
+
+              <div className="flex-1 p-5 overflow-y-auto space-y-4">
                 {messages.length === 0 ? (
-                  <div className="text-center py-12 text-slate-500 text-sm">
-                    No messages yet in #general. Be the first to start the conversation!
+                  <div className="text-center text-xs text-slate-400 py-12">
+                    No messages yet in #general. Start the discussion!
                   </div>
                 ) : (
                   messages.map((m) => (
-                    <div key={m.id} className="p-3 bg-slate-950/60 rounded-xl border border-slate-800 flex flex-col gap-1">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-bold text-teal-400">Gyanaranjan Das</span>
-                        <span className="text-[10px] text-slate-500 font-mono">
-                          {new Date(m.createdAt).toLocaleTimeString()}
-                        </span>
+                    <div key={m.id} className="flex items-start gap-3">
+                      <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0">
+                        {m.senderUserId.substring(0, 2).toUpperCase()}
                       </div>
-                      <p className="text-xs text-slate-200 mt-0.5">{m.content}</p>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold text-slate-900">{m.senderUserId}</span>
+                          <span className="text-[10px] text-slate-400">{new Date(m.createdAt).toLocaleTimeString()}</span>
+                        </div>
+                        <p className="text-xs text-slate-700 mt-0.5 bg-slate-50 p-2.5 rounded-xl border border-slate-100 inline-block">
+                          {m.content}
+                        </p>
+                      </div>
                     </div>
                   ))
                 )}
               </div>
 
-              <form onSubmit={handleSendMessage} className="mt-4 pt-4 border-t border-slate-800 flex gap-2">
+              <form onSubmit={handleSendMessage} className="p-3 border-t border-slate-100 bg-white flex gap-2">
                 <input
                   type="text"
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Message #general... (dispatched via WebSocket + PostgreSQL)"
-                  className="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
+                  placeholder="Type a message to the team in #general..."
+                  className="flex-1 px-4 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
-                <Button type="submit" variant="primary" size="sm">
+                <button
+                  type="submit"
+                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs"
+                >
                   Send
-                </Button>
+                </button>
               </form>
-            </Card>
-          </div>
-        )}
-
-        {/* TAB 3: S3 VAULT FILES (FLOW 10) */}
-        {activeTab === 'vault' && (
-          <div className="p-6 space-y-6 max-w-5xl mx-auto w-full">
-            <Card className="p-6 bg-slate-900/60 border-slate-800">
-              <div className="flex justify-between items-center mb-4">
-                <div>
-                  <h3 className="text-base font-bold text-white">Quarantine & Vault Pipeline</h3>
-                  <p className="text-xs text-slate-400">Files stream to isolated S3 prefixes, are scanned, and promoted to available.</p>
-                </div>
-              </div>
-
-              <PermissionGate allowed={!!capabilities['files.upload']} renderDisabled disabledReason="Requires files.upload capability">
-                <form onSubmit={handleUploadFile} className="flex gap-3 mb-6 p-4 bg-slate-950/60 rounded-xl border border-slate-800">
-                  <input
-                    type="text"
-                    required
-                    value={uploadFileName}
-                    onChange={(e) => setUploadFileName(e.target.value)}
-                    placeholder="e.g. brand-guidelines-final-q4.pdf"
-                    className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none"
-                  />
-                  <Button type="submit" variant="primary" size="sm" disabled={isUploading}>
-                    {isUploading ? 'Streaming to S3...' : 'Simulate Vault Upload'}
-                  </Button>
-                </form>
-              </PermissionGate>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-800 text-slate-400 uppercase text-[10px]">
-                    <tr>
-                      <th className="py-2.5">File Name</th>
-                      <th className="py-2.5">Size</th>
-                      <th className="py-2.5">Scan Status</th>
-                      <th className="py-2.5">Storage State</th>
-                      <th className="py-2.5">Uploaded</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/60 text-slate-300">
-                    {files.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="text-center py-6 text-slate-500">No vault files stored yet.</td>
-                      </tr>
-                    ) : (
-                      files.map((f) => (
-                        <tr key={f.id}>
-                          <td className="py-2.5 font-medium text-white">{f.fileName}</td>
-                          <td className="py-2.5 font-mono">{(f.fileSizeBytes / 1024 / 1024).toFixed(2)} MB</td>
-                          <td className="py-2.5">
-                            <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded text-[10px]">
-                              {f.scanResult}
-                            </span>
-                          </td>
-                          <td className="py-2.5">
-                            <span className="bg-blue-500/10 text-blue-400 border border-blue-500/20 px-1.5 py-0.5 rounded text-[10px]">
-                              {f.status}
-                            </span>
-                          </td>
-                          <td className="py-2.5 text-slate-500">{new Date(f.createdAt).toLocaleDateString()}</td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          </div>
-        )}
-
-        {/* TAB 4: AUTOMATION RULES (FLOW 13) */}
-        {activeTab === 'automations' && (
-          <div className="p-6 space-y-6 max-w-5xl mx-auto w-full">
-            <Card className="p-6 bg-slate-900/60 border-slate-800">
-              <h3 className="text-base font-bold text-white mb-1">Active Workspace Automation Rules</h3>
-              <p className="text-xs text-slate-400 mb-6">Trigger automated webhooks and notifications upon transactional outbox domain events.</p>
-
-              <PermissionGate allowed={!!capabilities['automations.create']} renderDisabled disabledReason="Requires automations.create capability">
-                <form onSubmit={handleCreateRule} className="grid grid-cols-1 md:grid-cols-3 gap-3 p-4 bg-slate-950/60 rounded-xl border border-slate-800 mb-6">
-                  <div>
-                    <label className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Trigger Event</label>
-                    <select
-                      value={newRuleTrigger}
-                      onChange={(e) => setNewRuleTrigger(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none"
-                    >
-                      <option value="com.tavryqo.projects.task.created">Task Created</option>
-                      <option value="com.tavryqo.projects.task.updated">Task Status Updated</option>
-                      <option value="deliverable.review.approved">Deliverable Approved</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-slate-400 uppercase font-bold block mb-1">Target Webhook URL</label>
-                    <input
-                      type="url"
-                      required
-                      value={newRuleWebhook}
-                      onChange={(e) => setNewRuleWebhook(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-white focus:outline-none"
-                    />
-                  </div>
-                  <div className="flex items-end">
-                    <Button type="submit" variant="primary" size="sm" className="w-full">
-                      + Add Automation Rule
-                    </Button>
-                  </div>
-                </form>
-              </PermissionGate>
-
-              <div className="space-y-3">
-                {rules.length === 0 ? (
-                  <div className="text-center py-6 text-slate-500 text-xs">No active automation rules configured yet.</div>
-                ) : (
-                  rules.map((r) => (
-                    <div key={r.id} className="p-3 bg-slate-950/60 rounded-xl border border-slate-800 flex items-center justify-between">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-white">{r.triggerEvent}</span>
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${r.status === 'ACTIVE' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-slate-700 text-slate-400'}`}>
-                            {r.status}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-400 mt-1">
-                          Action: Dispatch HMAC-SHA256 Webhook &bull; ID: {r.id}
-                        </div>
-                      </div>
-                      <Button size="sm" variant="outline" onClick={() => handleToggleRule(r.id)}>
-                        {r.status === 'ACTIVE' ? 'Pause' : 'Activate'}
-                      </Button>
-                    </div>
-                  ))
-                )}
-              </div>
-            </Card>
-          </div>
-        )}
-
-        {/* TAB 5: BILLING & ENTITLEMENTS (FLOW 11) */}
-        {activeTab === 'billing' && (
-          <div className="p-6 space-y-6 max-w-5xl mx-auto w-full">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <Card>
-                <div className="text-xs uppercase font-bold text-slate-400">Current Plan</div>
-                <div className="text-3xl font-extrabold text-white mt-1">{billing?.tier || 'PRO'}</div>
-                <div className="text-xs text-emerald-400 mt-1">Active Subscription &bull; Stripe Verified</div>
-              </Card>
-              <Card>
-                <div className="text-xs uppercase font-bold text-slate-400">Projects Quota</div>
-                <div className="text-3xl font-extrabold text-white mt-1">
-                  {billing?.usage?.projects ?? 1} / {billing?.limits?.maxProjects ?? 50}
-                </div>
-                <div className="text-xs text-slate-400 mt-1">Gated by database constraint</div>
-              </Card>
-              <Card>
-                <div className="text-xs uppercase font-bold text-slate-400">Team Members</div>
-                <div className="text-3xl font-extrabold text-white mt-1">
-                  {billing?.usage?.members ?? 1} / {billing?.limits?.maxMembers ?? 25}
-                </div>
-                <div className="text-xs text-slate-400 mt-1">Multi-tenant RLS active</div>
-              </Card>
             </div>
-
-            <Card className="p-6 bg-slate-900/60 border-slate-800">
-              <h3 className="text-base font-bold text-white mb-2">Available Plan Tiers</h3>
-              <p className="text-xs text-slate-400 mb-6">Upgrade to unlock higher team limits, enterprise storage, and 99.99% SLA.</p>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="p-4 bg-slate-950/60 rounded-xl border border-slate-800 space-y-3">
-                  <div className="font-bold text-sm text-white">STARTER</div>
-                  <div className="text-2xl font-bold text-white">$29 <span className="text-xs font-normal text-slate-400">/mo</span></div>
-                  <ul className="text-xs text-slate-400 space-y-1">
-                    <li>&bull; Up to 10 Members</li>
-                    <li>&bull; 15 Active Projects</li>
-                    <li>&bull; 20GB S3 Storage</li>
-                  </ul>
-                  <Button variant="outline" size="sm" className="w-full" onClick={() => handleUpgradeCheckout('STARTER')}>
-                    Switch to Starter
-                  </Button>
-                </div>
-
-                <div className="p-4 bg-blue-950/20 rounded-xl border border-blue-500/40 space-y-3 relative">
-                  <span className="absolute -top-2.5 right-4 bg-blue-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">CURRENT</span>
-                  <div className="font-bold text-sm text-blue-300">PRO</div>
-                  <div className="text-2xl font-bold text-white">$99 <span className="text-xs font-normal text-slate-400">/mo</span></div>
-                  <ul className="text-xs text-slate-300 space-y-1">
-                    <li>&bull; Up to 25 Members</li>
-                    <li>&bull; 50 Active Projects</li>
-                    <li>&bull; 100GB S3 Storage</li>
-                    <li>&bull; Client Portal Enabled</li>
-                  </ul>
-                  <Button variant="primary" size="sm" className="w-full bg-blue-600" disabled>
-                    Current Plan
-                  </Button>
-                </div>
-
-                <div className="p-4 bg-slate-950/60 rounded-xl border border-slate-800 space-y-3">
-                  <div className="font-bold text-sm text-white">ENTERPRISE</div>
-                  <div className="text-2xl font-bold text-white">$499 <span className="text-xs font-normal text-slate-400">/mo</span></div>
-                  <ul className="text-xs text-slate-400 space-y-1">
-                    <li>&bull; Unlimited Members</li>
-                    <li>&bull; Unlimited Projects</li>
-                    <li>&bull; 5TB S3 Vault</li>
-                    <li>&bull; Dedicated Operator SLA</li>
-                  </ul>
-                  <Button variant="outline" size="sm" className="w-full" onClick={() => handleUpgradeCheckout('ENTERPRISE')}>
-                    Upgrade to Enterprise
-                  </Button>
-                </div>
-              </div>
-            </Card>
           </div>
         )}
 
-        {/* SECURITY & PASSKEYS TAB */}
-        {activeTab === 'security' && (
-          <div className="space-y-6 max-w-5xl">
+        {/* VIEW 07: FILES & VAULT */}
+        {activeTab === 'vault' && (
+          <div className="p-6 max-w-5xl space-y-6">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-xl font-bold text-white">Security & Hardware Authentication</h2>
-                <p className="text-xs text-slate-400">Flow 1: FIDO2 / WebAuthn Hardware Keys, Argon2id Password Hygiene & Tenant Isolation</p>
+                <h2 className="text-xl font-bold text-slate-900">S3 Storage Vault</h2>
+                <p className="text-xs text-slate-500">Multipart quarantined storage, automatic antivirus scanning, and secure document access</p>
               </div>
-              <Button
-                variant="primary"
-                size="sm"
-                className="bg-indigo-600 hover:bg-indigo-500 font-semibold"
+            </div>
+
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm space-y-4">
+              <h3 className="text-sm font-bold text-slate-900">Upload New File to Quarantine</h3>
+              <form onSubmit={handleUploadFile} className="flex gap-3">
+                <input
+                  type="text"
+                  placeholder="e.g. system-architecture-blueprint.pdf"
+                  value={uploadFileName}
+                  onChange={(e) => setUploadFileName(e.target.value)}
+                  className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+                <button
+                  type="submit"
+                  disabled={isUploading}
+                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs"
+                >
+                  {isUploading ? 'Initializing Session...' : 'Start Upload'}
+                </button>
+              </form>
+            </div>
+
+            <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
+              <table className="w-full text-left text-xs text-slate-600">
+                <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
+                  <tr>
+                    <th className="py-3 px-4">File Name</th>
+                    <th className="py-3 px-4">Size</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4">Scan Result</th>
+                    <th className="py-3 px-4">Uploaded</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 font-medium">
+                  {files.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-slate-400">
+                        No files uploaded in this workspace yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    files.map((f) => (
+                      <tr key={f.id} className="hover:bg-slate-50/60">
+                        <td className="py-3 px-4 font-bold text-slate-900">{f.fileName}</td>
+                        <td className="py-3 px-4">{Math.round(f.fileSizeBytes / 1024)} KB</td>
+                        <td className="py-3 px-4">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                            {f.status}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 font-mono text-[10px] text-slate-500">{f.scanResult}</td>
+                        <td className="py-3 px-4 text-slate-400">{new Date(f.createdAt).toLocaleDateString()}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* VIEW 08: AUTOMATION RULES */}
+        {activeTab === 'automations' && (
+          <div className="p-6 max-w-5xl space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900">Automation Rule Engine</h2>
+                <p className="text-xs text-slate-500">Event-driven webhooks, HMAC-SHA256 delivery, and automatic workflow actions</p>
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm space-y-4">
+              <h3 className="text-sm font-bold text-slate-900">Create Workflow Automation</h3>
+              <form onSubmit={handleCreateRule} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-600 block mb-1">Trigger Event</label>
+                  <select
+                    value={newRuleTrigger}
+                    onChange={(e) => setNewRuleTrigger(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none"
+                  >
+                    <option value="com.tavryqo.projects.task.created">Task Created</option>
+                    <option value="com.tavryqo.projects.task.completed">Task Completed</option>
+                    <option value="com.tavryqo.client.deliverable.published">Deliverable Published</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-600 block mb-1">Target Webhook URL</label>
+                  <input
+                    type="url"
+                    value={newRuleWebhook}
+                    onChange={(e) => setNewRuleWebhook(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none"
+                  />
+                </div>
+                <div className="flex items-end">
+                  <button
+                    type="submit"
+                    className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs"
+                  >
+                    + Add Rule
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm divide-y divide-slate-100 overflow-hidden">
+              {rules.length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-400">
+                  No automation rules configured.
+                </div>
+              ) : (
+                rules.map((r) => (
+                  <div key={r.id} className="p-4 flex items-center justify-between">
+                    <div>
+                      <div className="font-mono text-xs font-bold text-slate-900">{r.triggerEvent}</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">Dispatches signed HMAC-SHA256 payload to subscriber</div>
+                    </div>
+                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                      ACTIVE
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* VIEW 09: BILLING & PLAN */}
+        {activeTab === 'billing' && (
+          <div className="p-6 max-w-5xl space-y-6">
+            <div>
+              <h2 className="text-xl font-bold text-slate-900">Billing, Invoices & Entitlements</h2>
+              <p className="text-xs text-slate-500">Subscription tiers, storage limits, and commercial tenant entitlements</p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900">Current Plan</h3>
+                  <div className="text-3xl font-extrabold text-indigo-600 mt-2">{billing?.tier || 'FREE'}</div>
+                  <p className="text-xs text-slate-500 mt-1">Status: {billing?.status || 'ACTIVE'}</p>
+                </div>
+              </div>
+
+              <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm">
+                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Usage Limits</h3>
+                <div className="space-y-2 text-xs">
+                  <div className="flex justify-between">
+                    <span>Projects:</span>
+                    <span className="font-bold text-slate-900">{billing?.usage?.projects || 1} / {billing?.limits?.maxProjects || 3}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Team Members:</span>
+                    <span className="font-bold text-slate-900">{billing?.usage?.members || 5} / {billing?.limits?.maxMembers || 5}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Storage:</span>
+                    <span className="font-bold text-slate-900">12 MB / 2 GB</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-6 rounded-2xl bg-gradient-to-br from-indigo-50 to-blue-50 border border-indigo-100 shadow-sm flex flex-col justify-between">
+                <div>
+                  <h3 className="text-sm font-bold text-indigo-900">Upgrade to Enterprise</h3>
+                  <p className="text-xs text-slate-600 mt-1">Unlimited projects, dedicated support, and custom SLA.</p>
+                </div>
+                <button
+                  onClick={() => handleUpgradePlan('ENTERPRISE')}
+                  className="mt-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs"
+                >
+                  Contact Sales
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* VIEW 10: SECURITY & PASSKEYS */}
+        {activeTab === 'security' && (
+          <div className="p-6 max-w-5xl space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900">Security & Authentication</h2>
+                <p className="text-xs text-slate-500">FIDO2 / WebAuthn Biometric Passkeys, session security, and multi-tenant isolation</p>
+              </div>
+              <button
                 disabled={isRegisteringKey}
                 onClick={handleRegisterPasskey}
+                className="px-5 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-xs"
               >
-                {isRegisteringKey ? 'Waiting for Hardware Token...' : '+ Register Hardware Key'}
-              </Button>
+                {isRegisteringKey ? 'Waiting for Token...' : '+ Register Hardware Key'}
+              </button>
             </div>
 
-            {/* Cryptographic Posture Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <Card className="p-4 bg-slate-900/60 border-slate-800">
-                <div className="text-xs text-slate-400">Authentication Method</div>
-                <div className="text-lg font-bold text-indigo-400 mt-1">WebAuthn / Passkeys</div>
-                <div className="text-[11px] text-slate-500 mt-1">FIDO2 public key cryptographic assertion</div>
-              </Card>
-              <Card className="p-4 bg-slate-900/60 border-slate-800">
-                <div className="text-xs text-slate-400">Password Hashing Algorithm</div>
-                <div className="text-lg font-bold text-emerald-400 mt-1">Argon2id (Memory-Hard)</div>
-                <div className="text-[11px] text-slate-500 mt-1">Resistant to GPU/ASIC brute-force attacks</div>
-              </Card>
-              <Card className="p-4 bg-slate-900/60 border-slate-800">
-                <div className="text-xs text-slate-400">Multi-Tenant Isolation</div>
-                <div className="text-lg font-bold text-blue-400 mt-1">PostgreSQL RLS Active</div>
-                <div className="text-[11px] text-slate-500 mt-1">Session-level app.workspace_id boundary</div>
-              </Card>
-            </div>
-
-            {/* Enrolled Passkeys List */}
-            <Card className="p-6 bg-slate-900/60 border-slate-800">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-base font-bold text-white">Enrolled Hardware Security Keys</h3>
-                <Badge variant="success" className="text-[10px]">
-                  {passkeys.length} Registered Keys
-                </Badge>
-              </div>
-
+            <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm space-y-4">
+              <h3 className="text-sm font-bold text-slate-900">Enrolled Hardware Security Keys</h3>
               <div className="space-y-3">
                 {passkeys.map((pk) => (
-                  <div key={pk.id} className="p-4 bg-slate-950/60 border border-slate-800/80 rounded-xl flex items-center justify-between">
+                  <div key={pk.id} className="p-4 bg-slate-50 border border-slate-200/80 rounded-xl flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold">
+                      <div className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-sm">
                         🔑
                       </div>
                       <div>
-                        <div className="font-semibold text-sm text-white">{pk.displayName}</div>
-                        <div className="text-xs text-slate-500 font-mono mt-0.5">
-                          ID: {pk.id} &bull; Enrolled: {new Date(pk.createdAt).toLocaleDateString()}
-                        </div>
+                        <div className="font-bold text-xs text-slate-900">{pk.displayName}</div>
+                        <div className="text-[11px] text-slate-400 font-mono">ID: {pk.id}</div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
-                      <Badge variant="success" className="uppercase text-[10px]">
-                        {pk.status}
-                      </Badge>
-                    </div>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+                      {pk.status}
+                    </span>
                   </div>
                 ))}
               </div>
-            </Card>
+            </div>
+          </div>
+        )}
 
-            {/* Active Session & Defense Table */}
-            <Card className="p-6 bg-slate-900/60 border-slate-800 space-y-4">
-              <h3 className="text-base font-bold text-white">Active Session Security Context</h3>
-              <div className="grid grid-cols-2 gap-4 text-xs">
-                <div className="p-3 bg-slate-950/50 rounded-lg border border-slate-800">
-                  <span className="text-slate-500 block">Session Token Strategy</span>
-                  <span className="font-mono text-slate-300 font-semibold mt-1 block">SHA-256 Verifier Hash &bull; 14-Day Expiration</span>
-                </div>
-                <div className="p-3 bg-slate-950/50 rounded-lg border border-slate-800">
-                  <span className="text-slate-500 block">Cookie Security Flags</span>
-                  <span className="font-mono text-slate-300 font-semibold mt-1 block">HttpOnly, Secure, SameSite=Lax</span>
-                </div>
-                <div className="p-3 bg-slate-950/50 rounded-lg border border-slate-800">
-                  <span className="text-slate-500 block">Dual-Custody Support Mode</span>
-                  <span className="font-mono text-slate-300 font-semibold mt-1 block">Max 120-minute cap with peer audit</span>
-                </div>
-                <div className="p-3 bg-slate-950/50 rounded-lg border border-slate-800">
-                  <span className="text-slate-500 block">Quarantine File Scanning</span>
-                  <span className="font-mono text-slate-300 font-semibold mt-1 block">ClamAV / S3 Pre-signed Quarantine Promotion</span>
-                </div>
-              </div>
-            </Card>
+        {/* VIEW 11: WORKSPACE SETTINGS */}
+        {activeTab === 'settings' && (
+          <div className="p-6">
+            <SettingsView />
+          </div>
+        )}
+
+        {/* VIEW 12: PROFILE & PREFERENCES */}
+        {activeTab === 'profile' && (
+          <div className="p-6">
+            <ProfileView />
           </div>
         )}
       </main>

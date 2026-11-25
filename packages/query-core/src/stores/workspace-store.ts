@@ -1,7 +1,19 @@
 import { create } from 'zustand';
 
 export type TaskViewMode = 'kanban' | 'gantt' | 'capacity';
-export type WorkspaceTab = 'tasks' | 'chat' | 'vault' | 'automations' | 'billing' | 'security';
+export type WorkspaceTab =
+  | 'dashboard'
+  | 'projects'
+  | 'tasks'
+  | 'my-tasks'
+  | 'team'
+  | 'chat'
+  | 'vault'
+  | 'automations'
+  | 'billing'
+  | 'security'
+  | 'settings'
+  | 'profile';
 
 export interface WorkspaceClientState {
   // Active Context IDs (Frontend Selection Only - Backend authoritatively resolves data)
@@ -23,7 +35,7 @@ export interface WorkspaceClientState {
 export const useWorkspaceStore = create<WorkspaceClientState>((set) => ({
   activeOrganizationId: 'c6366f14-8af8-4f52-9606-4bb4eb414d98',
   activeWorkspaceId: '9339a4f0-34b0-4fd6-9e36-2bf5215efa26',
-  activeTab: 'tasks',
+  activeTab: 'dashboard',
   activeViewMode: 'kanban',
   sidebarCollapsed: false,
 
@@ -36,7 +48,7 @@ export const useWorkspaceStore = create<WorkspaceClientState>((set) => ({
     set({
       activeOrganizationId: '',
       activeWorkspaceId: '',
-      activeTab: 'tasks',
+      activeTab: 'dashboard',
       activeViewMode: 'kanban',
     }),
 }));
