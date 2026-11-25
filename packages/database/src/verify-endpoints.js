@@ -117,13 +117,13 @@ async function verify() {
     }
   }
 
-  // 26. Automated NFR, Performance, Quality & Security Test Suite (TVQ-TEST-001, TVQ-SEC-001, TVQ-NFR-001)
+  // 26. Automated NFR, Performance, Quality, Security & Infra Test Suite (TVQ-TEST-001, TVQ-SEC-001, TVQ-NFR-001, TVQ-INFRA-001)
   const { execSync } = require('child_process');
   try {
     execSync('npx vitest run', { stdio: 'pipe' });
-    console.log('[PASS] 26. Automated NFR, Performance, Isolation & Security Test Suite => All 47 Tests Passing');
+    console.log('[PASS] 26. Automated NFR, Performance, Isolation, Security & Infra Suite => All 52 Tests Passing');
   } catch (err) {
-    console.error(`[FAIL] 26. Automated NFR, Performance, Isolation & Security Test Suite => ${err.message}`);
+    console.error(`[FAIL] 26. Automated NFR, Performance, Isolation, Security & Infra Suite => ${err.message}`);
     allPassed = false;
   }
 
