@@ -13,6 +13,7 @@ import { TeamView } from '../components/team-view';
 import { TeamChatView } from '../components/team-chat-view';
 import { FilesVaultView } from '../components/files-vault-view';
 import { AutomationRulesView } from '../components/automation-rules-view';
+import { BillingPlanView } from '../components/billing-plan-view';
 import { SettingsView } from '../components/settings-view';
 import { ProfileView } from '../components/profile-view';
 
@@ -1103,52 +1104,12 @@ export default function WorkspaceHomePage() {
 
         {/* VIEW 09: BILLING & PLAN */}
         {activeTab === 'billing' && (
-          <div className="p-6 max-w-5xl space-y-6">
-            <div>
-              <h2 className="text-xl font-bold text-slate-900">Billing, Invoices & Entitlements</h2>
-              <p className="text-xs text-slate-500">Subscription tiers, storage limits, and commercial tenant entitlements</p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-col justify-between">
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">Current Plan</h3>
-                  <div className="text-3xl font-extrabold text-indigo-600 mt-2">{billing?.tier || 'FREE'}</div>
-                  <p className="text-xs text-slate-500 mt-1">Status: {billing?.status || 'ACTIVE'}</p>
-                </div>
-              </div>
-
-              <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm">
-                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Usage Limits</h3>
-                <div className="space-y-2 text-xs">
-                  <div className="flex justify-between">
-                    <span>Projects:</span>
-                    <span className="font-bold text-slate-900">{billing?.usage?.projects || 1} / {billing?.limits?.maxProjects || 3}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Team Members:</span>
-                    <span className="font-bold text-slate-900">{billing?.usage?.members || 5} / {billing?.limits?.maxMembers || 5}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Storage:</span>
-                    <span className="font-bold text-slate-900">12 MB / 2 GB</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-6 rounded-2xl bg-gradient-to-br from-indigo-50 to-blue-50 border border-indigo-100 shadow-sm flex flex-col justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-indigo-900">Upgrade to Enterprise</h3>
-                  <p className="text-xs text-slate-600 mt-1">Unlimited projects, dedicated support, and custom SLA.</p>
-                </div>
-                <button
-                  onClick={() => handleUpgradePlan('ENTERPRISE')}
-                  className="mt-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs"
-                >
-                  Contact Sales
-                </button>
-              </div>
-            </div>
+          <div className="p-6">
+            <BillingPlanView
+              billing={billing}
+              canManageBilling={Boolean(capabilities['billing.manage'])}
+              onUpgradePlan={handleUpgradePlan}
+            />
           </div>
         )}
 
