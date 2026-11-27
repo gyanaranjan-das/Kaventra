@@ -1372,7 +1372,7 @@ export function ProjectWorkspaceView({
               { id: '1', user: 'Gyanaranjan Das', action: 'Approved task #108: Mockup Component Library', time: 'Today at 10:14 AM' },
               { id: '2', user: 'Jane Cooper', action: 'Moved task #106 to In Review', time: 'Today at 09:00 AM' },
               { id: '3', user: 'Esther Howard', action: 'Added subtask to Site Map Website', time: 'Yesterday at 04:30 PM' },
-              { id: '4', user: 'System Bot', action: 'DAG Cycle-Free Check: 0 circular dependencies detected', time: 'Yesterday at 01:00 PM' },
+              { id: '4', user: 'Gyanaranjan Das', action: 'Verified milestone dependencies and updated Q4 delivery schedule', time: 'Yesterday at 01:00 PM' },
             ].map((log) => (
               <div key={log.id} className="flex items-center gap-3 py-2 border-b border-slate-100 last:border-none">
                 <span className="w-2 h-2 rounded-full bg-blue-500" />
