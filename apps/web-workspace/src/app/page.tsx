@@ -101,6 +101,7 @@ export default function WorkspaceHomePage() {
   const [newProjectDesc, setNewProjectDesc] = useState('');
   const [newProjectPriority, setNewProjectPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('HIGH');
   const [showUserMenu, setShowUserMenu] = useState<boolean>(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
   const [showWorkspaceSwitcher, setShowWorkspaceSwitcher] = useState<boolean>(false);
   const [activeWorkspaceName, setActiveWorkspaceName] = useState<string>('Acme Core Studio');
   const [showCommandPalette, setShowCommandPalette] = useState<boolean>(false);
@@ -576,11 +577,23 @@ export default function WorkspaceHomePage() {
 
   return (
     <div className="flex h-screen bg-[#F8FAFC] text-slate-800 overflow-hidden font-sans">
-      {/* Sleek Modern Left Sidebar (Matching Image 1 & 2) */}
-      <aside className="w-64 border-r border-slate-200/80 bg-white p-4 flex flex-col justify-between shrink-0 shadow-xs">
-        <div className="space-y-5">
+      {/* Mobile Sidebar Backdrop */}
+      {mobileNavOpen && (
+        <div
+          onClick={() => setMobileNavOpen(false)}
+          className="fixed inset-0 bg-slate-900/40 z-30 md:hidden"
+        />
+      )}
+
+      {/* Collapsible & Responsive Left Sidebar (Section 5 Hierarchy) */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 md:static border-r border-slate-200/80 bg-white p-3.5 flex flex-col justify-between shrink-0 shadow-xs transition-all duration-200 ${
+          sidebarCollapsed ? 'w-20' : 'w-64'
+        } ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
+      >
+        <div className="space-y-4 overflow-y-auto pr-0.5">
           {/* Brand Header + Workspace Switcher Dropdown */}
-          <div className="relative flex items-center justify-between px-2 pt-1">
+          <div className="relative flex items-center justify-between px-1.5 pt-1">
             <button
               onClick={() => setShowWorkspaceSwitcher(!showWorkspaceSwitcher)}
               className="flex items-center gap-2.5 text-left hover:bg-slate-50 p-1 -ml-1 rounded-xl transition flex-1 min-w-0"
@@ -589,30 +602,32 @@ export default function WorkspaceHomePage() {
               <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-blue-500 flex items-center justify-center font-bold text-white shadow-sm text-sm shrink-0">
                 ✦
               </div>
-              <div className="min-w-0">
-                <div className="font-extrabold text-sm tracking-tight text-slate-900">TAVRYQO</div>
-                <div className="text-[10px] text-slate-400 font-medium truncate flex items-center gap-1">
-                  <span>{activeWorkspaceName}</span>
-                  <span>⌄</span>
+              {!sidebarCollapsed && (
+                <div className="min-w-0">
+                  <div className="font-extrabold text-sm tracking-tight text-slate-900">TAVRYQO</div>
+                  <div className="text-[10px] text-slate-400 font-medium truncate flex items-center gap-1">
+                    <span>{activeWorkspaceName}</span>
+                    <span>⌄</span>
+                  </div>
                 </div>
-              </div>
+              )}
             </button>
             <button
               onClick={toggleSidebar}
-              className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-50 transition shrink-0"
-              title="Toggle sidebar"
+              className="hidden md:inline-flex text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-50 transition shrink-0"
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h7" />
               </svg>
             </button>
 
-            {showWorkspaceSwitcher && (
+            {showWorkspaceSwitcher && !sidebarCollapsed && (
               <div className="absolute top-full left-1 right-1 mt-1 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-40 text-xs space-y-0.5">
                 <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Switch Workspace
+                  Workspace Selector
                 </div>
-                {['Acme Core Studio', 'Acme Design Lab', 'TAVRYQO Internal'].map((ws) => (
+                {['Acme Core Workspace', 'Acme Design Lab', 'Ediyrex Engineering'].map((ws) => (
                   <button
                     key={ws}
                     onClick={() => {
@@ -623,7 +638,7 @@ export default function WorkspaceHomePage() {
                       activeWorkspaceName === ws ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    <span>{ws}</span>
+                    <span className="truncate">{ws}</span>
                     {activeWorkspaceName === ws && <span>✓</span>}
                   </button>
                 ))}
@@ -632,213 +647,250 @@ export default function WorkspaceHomePage() {
           </div>
 
           {/* Global Search / Command Palette Trigger */}
-          <div className="px-1">
-            <button
-              type="button"
-              onClick={() => setShowCommandPalette(true)}
-              className="w-full flex items-center justify-between pl-3 pr-2.5 py-1.5 rounded-xl border border-slate-200/90 text-xs bg-slate-50/70 text-slate-400 hover:border-slate-300 hover:bg-slate-50 transition"
-            >
-              <span className="flex items-center gap-2">
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-                <span>Search...</span>
-              </span>
-              <kbd className="text-[10px] font-mono bg-white border border-slate-200 px-1.5 py-0.5 rounded text-slate-400">
-                Ctrl K
-              </kbd>
-            </button>
-          </div>
+          {!sidebarCollapsed && (
+            <div className="px-1">
+              <button
+                type="button"
+                onClick={() => setShowCommandPalette(true)}
+                className="w-full flex items-center justify-between pl-3 pr-2.5 py-1.5 rounded-xl border border-slate-200/90 text-xs bg-slate-50/70 text-slate-400 hover:border-slate-300 hover:bg-slate-50 transition"
+              >
+                <span className="flex items-center gap-2">
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                  <span>Search...</span>
+                </span>
+                <kbd className="text-[10px] font-mono bg-white border border-slate-200 px-1.5 py-0.5 rounded text-slate-400">
+                  Ctrl K
+                </kbd>
+              </button>
+            </div>
+          )}
 
-          {/* Navigation Groups: 12 Main Pages */}
-          <nav className="space-y-4 text-xs font-medium">
-            {/* Group 1: Workspace Core Pages */}
+          {/* Section 5 Navigation Hierarchy */}
+          <nav className="space-y-3.5 text-xs font-medium">
+            {/* WORKSPACE */}
             <div>
-              <div className="text-[10px] uppercase font-bold text-slate-400 px-3 tracking-wider mb-1.5">
-                Workspace
-              </div>
-              <div className="space-y-1">
-                {/* 01. Dashboard */}
+              {!sidebarCollapsed && (
+                <div className="text-[10px] uppercase font-bold text-slate-400 px-3 tracking-wider mb-1">
+                  Workspace
+                </div>
+              )}
+              <div className="space-y-0.5">
                 <button
-                  onClick={() => updateRouteState('dashboard')}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'dashboard'
-                    ? 'bg-slate-900 text-white font-bold shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
-                    }`}
+                  onClick={() => { updateRouteState('dashboard'); setMobileNavOpen(false); }}
+                  title="Overview"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'dashboard' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
                 >
                   <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
                   </svg>
-                  <span>Dashboard</span>
+                  {!sidebarCollapsed && <span>Overview</span>}
                 </button>
 
-                {/* 02. Projects */}
                 <button
-                  onClick={() => updateRouteState('projects')}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'projects'
-                    ? 'bg-slate-900 text-white font-bold shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
-                    }`}
+                  onClick={() => { updateRouteState('projects'); setMobileNavOpen(false); }}
+                  title="Projects"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'projects' || activeTab === 'tasks' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
                 >
                   <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
                   </svg>
-                  <span>Projects</span>
+                  {!sidebarCollapsed && <span>Projects</span>}
                 </button>
 
-                {/* 03. Project Workspace */}
                 <button
-                  onClick={() => updateRouteState('tasks')}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'tasks'
-                    ? 'bg-slate-900 text-white font-bold shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
-                    }`}
-                >
-                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
-                  </svg>
-                  <span>Project Workspace</span>
-                </button>
-
-                {/* 04. My Tasks */}
-                <button
-                  onClick={() => updateRouteState('my-tasks')}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'my-tasks'
-                    ? 'bg-slate-900 text-white font-bold shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
-                    }`}
+                  onClick={() => { updateRouteState('my-tasks'); setMobileNavOpen(false); }}
+                  title="My Tasks"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'my-tasks' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
                 >
                   <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
                   </svg>
-                  <span>My Tasks</span>
-                </button>
-
-                {/* 05. Team Members */}
-                <button
-                  onClick={() => updateRouteState('team')}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'team'
-                    ? 'bg-slate-900 text-white font-bold shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
-                    }`}
-                >
-                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-                  </svg>
-                  <span>Team Members</span>
-                </button>
-
-                {/* 06. Team Chat */}
-                <button
-                  onClick={() => updateRouteState('chat')}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'chat'
-                    ? 'bg-slate-900 text-white font-bold shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
-                    }`}
-                >
-                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                  </svg>
-                  <span>Team Chat</span>
-                </button>
-
-                {/* 07. Files & Vault */}
-                <button
-                  onClick={() => updateRouteState('vault')}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'vault'
-                    ? 'bg-slate-900 text-white font-bold shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
-                    }`}
-                >
-                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
-                  </svg>
-                  <span>Files & Vault</span>
+                  {!sidebarCollapsed && <span>My Tasks</span>}
                 </button>
               </div>
             </div>
 
-            {/* Group 2: Operations & Settings */}
+            {/* COLLABORATION */}
             <div>
-              <div className="text-[10px] uppercase font-bold text-slate-400 px-3 tracking-wider mb-1.5">
-                Operations & Settings
-              </div>
-              <div className="space-y-1">
-                {/* 08. Automation Rules */}
+              {!sidebarCollapsed && (
+                <div className="text-[10px] uppercase font-bold text-slate-400 px-3 tracking-wider mb-1">
+                  Collaboration
+                </div>
+              )}
+              <div className="space-y-0.5">
                 <button
-                  onClick={() => updateRouteState('automations')}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'automations'
-                    ? 'bg-slate-900 text-white font-bold shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
-                    }`}
+                  onClick={() => { updateRouteState('team'); setMobileNavOpen(false); }}
+                  title="Team"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'team' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
                 >
                   <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
                   </svg>
-                  <span>Automation Rules</span>
+                  {!sidebarCollapsed && <span>Team</span>}
                 </button>
 
-                {/* 09. Billing & Plan */}
                 <button
-                  onClick={() => updateRouteState('billing')}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'billing'
-                    ? 'bg-slate-900 text-white font-bold shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
-                    }`}
+                  onClick={() => { updateRouteState('chat'); setMobileNavOpen(false); }}
+                  title="Team Chat"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'chat' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                  </svg>
+                  {!sidebarCollapsed && <span>Team Chat</span>}
+                </button>
+              </div>
+            </div>
+
+            {/* RESOURCES */}
+            <div>
+              {!sidebarCollapsed && (
+                <div className="text-[10px] uppercase font-bold text-slate-400 px-3 tracking-wider mb-1">
+                  Resources
+                </div>
+              )}
+              <button
+                onClick={() => { updateRouteState('vault'); setMobileNavOpen(false); }}
+                title="Files & Vault"
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                  activeTab === 'vault' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                }`}
+              >
+                <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+                </svg>
+                {!sidebarCollapsed && <span>Files & Vault</span>}
+              </button>
+            </div>
+
+            {/* OPERATIONS */}
+            <div>
+              {!sidebarCollapsed && (
+                <div className="text-[10px] uppercase font-bold text-slate-400 px-3 tracking-wider mb-1">
+                  Operations
+                </div>
+              )}
+              <button
+                onClick={() => { updateRouteState('automations'); setMobileNavOpen(false); }}
+                title="Automation Rules"
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                  activeTab === 'automations' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                }`}
+              >
+                <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+                {!sidebarCollapsed && <span>Automation Rules</span>}
+              </button>
+            </div>
+
+            {/* ADMINISTRATION */}
+            <div>
+              {!sidebarCollapsed && (
+                <div className="text-[10px] uppercase font-bold text-slate-400 px-3 tracking-wider mb-1">
+                  Administration
+                </div>
+              )}
+              <div className="space-y-0.5">
+                <button
+                  onClick={() => { updateRouteState('billing'); setMobileNavOpen(false); }}
+                  title="Billing & Plan"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'billing' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
                 >
                   <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
                   </svg>
-                  <span>Billing & Plan</span>
+                  {!sidebarCollapsed && <span>Billing & Plan</span>}
                 </button>
 
-                {/* 10. Security & Passkeys */}
                 <button
-                  onClick={() => updateRouteState('security')}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'security'
-                    ? 'bg-slate-900 text-white font-bold shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
-                    }`}
+                  onClick={() => { updateRouteState('security'); setMobileNavOpen(false); }}
+                  title="Security & Passkeys"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'security' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
                 >
                   <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                   </svg>
-                  <span>Security & Passkeys</span>
+                  {!sidebarCollapsed && <span>Security & Passkeys</span>}
                 </button>
 
-                {/* 11. Organization & Workspace Settings */}
                 <button
-                  onClick={() => updateRouteState('settings')}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'settings'
-                    ? 'bg-slate-900 text-white font-bold shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
-                    }`}
+                  onClick={() => { updateRouteState('settings'); setMobileNavOpen(false); }}
+                  title="Organization Settings"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${
+                    activeTab === 'settings' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  }`}
                 >
                   <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                   </svg>
-                  <span>Workspace Settings</span>
+                  {!sidebarCollapsed && <span>Organization Settings</span>}
                 </button>
+              </div>
+            </div>
+
+            {/* CONNECTED APPLICATIONS */}
+            <div className="pt-2 border-t border-slate-100">
+              {!sidebarCollapsed && (
+                <div className="text-[10px] uppercase font-bold text-slate-400 px-3 tracking-wider mb-1">
+                  Connected Applications
+                </div>
+              )}
+              <div className="space-y-0.5">
+                <a
+                  href="http://localhost:3001"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Client Portal"
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+                    </svg>
+                    {!sidebarCollapsed && <span>Client Portal</span>}
+                  </span>
+                  {!sidebarCollapsed && <span className="text-[10px] text-slate-400">↗</span>}
+                </a>
+                <a
+                  href="http://localhost:3002"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Platform Administration"
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                    </svg>
+                    {!sidebarCollapsed && <span>Platform Administration</span>}
+                  </span>
+                  {!sidebarCollapsed && <span className="text-[10px] text-slate-400">↗</span>}
+                </a>
               </div>
             </div>
           </nav>
         </div>
 
-        {/* Bottom Sidebar: Upgrade to Pro Card (Matching Image 2) & User Info */}
-        <div className="space-y-4 pt-3">
-          <div className="p-3.5 bg-gradient-to-br from-indigo-50/80 via-blue-50/60 to-purple-50/80 rounded-2xl border border-indigo-100/80">
-            <h4 className="text-xs font-bold text-slate-900">Upgrade to Pro</h4>
-            <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-              Unlock advanced analytics and manage unlimited properties.
-            </p>
-            <button
-              onClick={() => updateRouteState('billing')}
-              className="mt-2.5 w-full py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition"
-            >
-              Upgrade Now
-            </button>
-          </div>
+        {/* Bottom Sidebar: User Account & Preferences Menu */}
+        <div className="pt-3">
 
           <div className="relative pt-2 border-t border-slate-100">
             {showUserMenu && (
@@ -899,8 +951,18 @@ export default function WorkspaceHomePage() {
       {/* Main Content Area */}
       <main id="main-content" className="flex-1 flex flex-col overflow-y-auto">
         {/* Top Header */}
-        <header className="h-16 border-b border-slate-200/80 bg-white/90 backdrop-blur-md px-6 flex items-center justify-between shrink-0 sticky top-0 z-30 shadow-2xs">
-          <div className="flex flex-col">
+        <header className="h-16 border-b border-slate-200/80 bg-white/90 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between shrink-0 sticky top-0 z-30 shadow-2xs">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setMobileNavOpen(true)}
+              className="md:hidden p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+              aria-label="Open navigation"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
+            <div className="flex flex-col">
             <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[11px] text-slate-400">
               {getBreadcrumbs().map((crumb, idx, arr) => (
                 <React.Fragment key={crumb}>
@@ -927,6 +989,7 @@ export default function WorkspaceHomePage() {
                 {activeTab === 'profile' && 'User Preferences'}
               </span>
               <Badge status={billing?.tier === 'PRO' ? 'APPROVED' : 'ACTIVE'} />
+            </div>
             </div>
           </div>
 
