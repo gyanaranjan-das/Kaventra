@@ -11,13 +11,13 @@ async function verify() {
     { name: '3. Client Portal Accept Invite (3001)', url: 'http://localhost:3001/accept-invite' },
     { name: '4. Platform Admin Frontend (3002)', url: 'http://localhost:3002' },
     { name: '5. OpenAPI 3.1 Swagger Docs (4000)', url: 'http://localhost:4000/api/docs' },
-    { 
-      name: '6. Backend Projects API (4000)', 
+    {
+      name: '6. Backend Projects API (4000)',
       url: 'http://localhost:4000/api/v1/projects',
       headers: { 'x-workspace-id': workspaceId }
     },
-    { 
-      name: '7. Backend Billing Entitlements (4000)', 
+    {
+      name: '7. Backend Billing Entitlements (4000)',
       url: 'http://localhost:4000/api/v1/billing/entitlements',
       headers: { 'x-organization-id': orgId }
     },
@@ -26,8 +26,8 @@ async function verify() {
     { name: '10. Backend Security Audit Logs (4000)', url: 'http://localhost:4000/api/v1/platform/audit-logs' },
     { name: '11. Backend Deliverables Review (4000)', url: `http://localhost:4000/api/v1/client/deliverables/${deliverableId}` },
     { name: '12. Backend Validate Invite API (4000)', url: `http://localhost:4000/api/v1/client/contacts/validate-invite?contactId=${clientContactId}` },
-    { 
-      name: '13. Backend WebAuthn Passkeys Options (4000)', 
+    {
+      name: '13. Backend WebAuthn Passkeys Options (4000)',
       url: 'http://localhost:4000/api/v1/auth/passkeys/register-options',
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -115,7 +115,7 @@ async function verify() {
   let allPassed = true;
   for (const ep of endpoints) {
     try {
-      const res = await fetch(ep.url, { 
+      const res = await fetch(ep.url, {
         method: ep.method || 'GET',
         headers: ep.headers,
         body: ep.body,
