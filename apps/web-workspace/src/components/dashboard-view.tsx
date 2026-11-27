@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Badge, Button } from '@tavryqo/ui';
 
 interface DashboardViewProps {
@@ -16,13 +16,18 @@ export function DashboardView({
 }: DashboardViewProps) {
   const [taskFilter, setTaskFilter] = useState<'today' | 'tomorrow' | 'upcoming'>('today');
   const [scheduleFilter, setScheduleFilter] = useState<'meetings' | 'milestones'>('milestones');
+  const [todayFormatted, setTodayFormatted] = useState<string>('');
 
-  const todayFormatted = new Date().toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  useEffect(() => {
+    setTodayFormatted(
+      new Date().toLocaleDateString('en-US', {
+        weekday: 'long',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })
+    );
+  }, []);
 
   // Upcoming Milestones
   const upcomingMilestones = [

@@ -95,12 +95,51 @@ export default function WorkspaceHomePage() {
   const [projectTitle, setProjectTitle] = useState('Project Apollo: Q4 Deliverables');
   const [projectId, setProjectId] = useState<string>('');
   const [activeTimer, setActiveTimer] = useState<boolean>(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
+
+  useEffect(() => {
+    if (!activeTimer) return;
+    const id = window.setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [activeTimer]);
+
+  const formatTimer = (totalSecs: number) => {
+    const hrs = String(Math.floor(totalSecs / 3600)).padStart(2, '0');
+    const mins = String(Math.floor((totalSecs % 3600) / 60)).padStart(2, '0');
+    const secs = String(totalSecs % 60).padStart(2, '0');
+    return `${hrs}:${mins}:${secs}`;
+  };
+
+  const PROJECT_NAMES_BY_ID: Record<string, string> = {
+    'p-apollo': 'Project Apollo',
+    'p-web': 'Website Design',
+    'p-01': 'Website Redesign',
+    'p-02': 'Mobile App Development',
+    'p-03': 'API Integration',
+    'p-04': 'Database Migration',
+    'p-05': 'Security Audit',
+    'p-06': 'Marketing Dashboard',
+    'p-07': 'Client Portal v2',
+  };
+
+  const openProjectWorkspace = (selectedProjectId?: string) => {
+    if (selectedProjectId) {
+      setProjectId(selectedProjectId);
+      if (PROJECT_NAMES_BY_ID[selectedProjectId]) {
+        setProjectTitle(PROJECT_NAMES_BY_ID[selectedProjectId]);
+      }
+    }
+    updateRouteState('tasks');
+  };
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState<boolean>(false);
   const [newProjectName, setNewProjectName] = useState('');
   const [newProjectDesc, setNewProjectDesc] = useState('');
   const [newProjectPriority, setNewProjectPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('HIGH');
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
+  const [showUserMenu, setShowUserMenu] = useState<boolean>(false);
   const [showWorkspaceSwitcher, setShowWorkspaceSwitcher] = useState<boolean>(false);
   const [activeWorkspaceName, setActiveWorkspaceName] = useState<string>('Acme Core Studio');
   const [showCommandPalette, setShowCommandPalette] = useState<boolean>(false);
@@ -233,18 +272,13 @@ export default function WorkspaceHomePage() {
 
   // Chat State
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [chatInput, setChatInput] = useState('');
   const [defaultChannelId, setDefaultChannelId] = useState<string>('');
 
   // Vault State
   const [files, setFiles] = useState<VaultFile[]>([]);
-  const [uploadFileName, setUploadFileName] = useState('');
-  const [isUploading, setIsUploading] = useState(false);
 
   // Automations State
   const [rules, setRules] = useState<AutomationRuleItem[]>([]);
-  const [newRuleTrigger, setNewRuleTrigger] = useState('com.tavryqo.projects.task.created');
-  const [newRuleWebhook, setNewRuleWebhook] = useState('https://webhook.site/tavryqo-demo');
 
   // Billing State
   const [billing, setBilling] = useState<BillingInfo | null>(null);
@@ -267,6 +301,7 @@ export default function WorkspaceHomePage() {
       const res = await fetch(`http://localhost:4000/api/v1/projects`, {
         headers: { 'x-workspace-id': workspaceId },
       });
+      if (!res.ok) return;
       const data = await res.json();
       if (Array.isArray(data) && data.length > 0) {
         const proj = data[0];
@@ -274,6 +309,7 @@ export default function WorkspaceHomePage() {
         setProjectTitle(proj.name);
 
         const boardRes = await fetch(`http://localhost:4000/api/v1/projects/${proj.id}/board`);
+        if (!boardRes.ok) return;
         const boardData = await boardRes.json();
         if (boardData && boardData.sections) {
           setSections(boardData.sections);
@@ -290,14 +326,15 @@ export default function WorkspaceHomePage() {
       const chRes = await fetch(`http://localhost:4000/api/v1/collaboration/channels`, {
         headers: { 'x-workspace-id': workspaceId },
       });
+      if (!chRes.ok) return;
       let channels = await chRes.json();
       if (!Array.isArray(channels) || channels.length === 0) {
-        // Create default general channel
         const createRes = await fetch(`http://localhost:4000/api/v1/collaboration/channels`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-workspace-id': workspaceId },
           body: JSON.stringify({ name: 'general', topic: 'Main engineering coordination' }),
         });
+        if (!createRes.ok) return;
         const newCh = await createRes.json();
         channels = [newCh];
       }
@@ -305,6 +342,7 @@ export default function WorkspaceHomePage() {
       if (channels.length > 0) {
         setDefaultChannelId(channels[0].id);
         const msgRes = await fetch(`http://localhost:4000/api/v1/collaboration/channels/${channels[0].id}/messages`);
+        if (!msgRes.ok) return;
         const msgData = await msgRes.json();
         if (Array.isArray(msgData)) setMessages(msgData);
       }
@@ -319,6 +357,7 @@ export default function WorkspaceHomePage() {
       const res = await fetch(`http://localhost:4000/api/v1/resources/files`, {
         headers: { 'x-workspace-id': workspaceId },
       });
+      if (!res.ok) return;
       const data = await res.json();
       if (Array.isArray(data)) setFiles(data);
     } catch (e) {
@@ -332,6 +371,7 @@ export default function WorkspaceHomePage() {
       const res = await fetch(`http://localhost:4000/api/v1/automation/rules`, {
         headers: { 'x-workspace-id': workspaceId },
       });
+      if (!res.ok) return;
       const data = await res.json();
       if (Array.isArray(data)) setRules(data);
     } catch (e) {
@@ -345,6 +385,7 @@ export default function WorkspaceHomePage() {
       const res = await fetch(`http://localhost:4000/api/v1/billing/entitlements`, {
         headers: { 'x-organization-id': orgId },
       });
+      if (!res.ok) return;
       const data = await res.json();
       if (data && data.tier) setBilling(data);
     } catch (e) {
@@ -435,91 +476,6 @@ export default function WorkspaceHomePage() {
     } catch (e) {
       console.error('Task move sync error:', e);
       loadBoard();
-    }
-  };
-
-  // Handle Send Realtime Chat Message
-  const handleSendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!chatInput.trim() || !defaultChannelId) return;
-
-    try {
-      const res = await fetch(`http://localhost:4000/api/v1/collaboration/channels/${defaultChannelId}/messages`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-workspace-id': workspaceId,
-          'x-user-id': '810dac41-488b-4168-9909-d5326672a839',
-        },
-        body: JSON.stringify({
-          content: chatInput,
-        }),
-      });
-
-      if (res.ok) {
-        const newMsg = await res.json();
-        setMessages((prev) => [...prev, newMsg]);
-        setChatInput('');
-      }
-    } catch (e) {
-      console.error('Chat send error:', e);
-    }
-  };
-
-  // Handle Vault S3 Upload Init
-  const handleUploadFile = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!uploadFileName.trim()) return;
-
-    setIsUploading(true);
-    try {
-      const res = await fetch(`http://localhost:4000/api/v1/resources/files/upload-init`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-workspace-id': workspaceId,
-          'x-user-id': '810dac41-488b-4168-9909-d5326672a839',
-        },
-        body: JSON.stringify({
-          fileName: uploadFileName,
-          expectedSizeBytes: 1024 * 250,
-          mimeType: 'application/pdf',
-        }),
-      });
-
-      if (res.ok) {
-        setUploadFileName('');
-        loadFiles();
-      }
-    } catch (e) {
-      console.error('Vault upload init error:', e);
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
-  // Handle Create Automation Rule
-  const handleCreateRule = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      const res = await fetch(`http://localhost:4000/api/v1/automation/rules`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-workspace-id': workspaceId,
-        },
-        body: JSON.stringify({
-          triggerEvent: newRuleTrigger,
-          conditions: [{ field: 'priority', operator: 'EQUALS', value: 'HIGH' }],
-          actions: [{ actionType: 'WEBHOOK_POST', targetUrl: newRuleWebhook }],
-        }),
-      });
-
-      if (res.ok) {
-        loadRules();
-      }
-    } catch (e) {
-      console.error('Create rule error:', e);
     }
   };
 
@@ -960,7 +916,7 @@ export default function WorkspaceHomePage() {
             <div className="hidden sm:flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1 rounded-full text-xs">
               <span className={`w-2 h-2 rounded-full ${activeTimer ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'}`} />
               <span className="font-mono text-slate-700 font-bold">
-                {activeTimer ? '01:24:25' : '00:00:00'}
+                {formatTimer(elapsedSeconds)}
               </span>
               <button
                 onClick={toggleTimer}
@@ -1227,7 +1183,7 @@ export default function WorkspaceHomePage() {
         {activeTab === 'dashboard' && (
           <div className="p-6">
             <DashboardView
-              onOpenProjectWorkspace={() => updateRouteState('tasks')}
+              onOpenProjectWorkspace={(id) => openProjectWorkspace(id)}
               onOpenMyTasks={() => updateRouteState('my-tasks')}
               onOpenNewProjectModal={() => setIsNewProjectModalOpen(true)}
             />
@@ -1238,7 +1194,7 @@ export default function WorkspaceHomePage() {
         {activeTab === 'projects' && (
           <div className="p-6">
             <ProjectsView
-              onOpenProjectWorkspace={() => updateRouteState('tasks')}
+              onOpenProjectWorkspace={(id) => openProjectWorkspace(id)}
               onOpenNewProjectModal={() => setIsNewProjectModalOpen(true)}
             />
           </div>

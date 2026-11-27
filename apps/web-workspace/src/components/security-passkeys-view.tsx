@@ -190,7 +190,7 @@ export function SecurityPasskeysView({
               <div>
                 <div className="font-bold text-xs text-slate-900">{pk.displayName}</div>
                 <div className="text-[11px] text-slate-400 font-mono">
-                  ID: {pk.id} • Added {new Date(pk.createdAt).toLocaleDateString()}
+                  ID: {pk.id} • Added {new Date(pk.createdAt).toISOString().split('T')[0]}
                 </div>
               </div>
               <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
