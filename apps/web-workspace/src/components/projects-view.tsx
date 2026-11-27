@@ -14,10 +14,31 @@ export function ProjectsView({
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'IN_PROGRESS' | 'COMPLETED' | 'AT_RISK'>('ALL');
   const [priorityFilter, setPriorityFilter] = useState<'ALL' | 'HIGH' | 'MEDIUM' | 'LOW'>('ALL');
-  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
   const [showFilterDrawer, setShowFilterDrawer] = useState(false);
+  const [sortBy, setSortBy] = useState<'name' | 'progress' | 'dueDate' | 'priority'>('name');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 6;
 
   const projects = [
+    {
+      id: 'p-apollo',
+      name: 'Project Apollo',
+      status: 'Active',
+      priority: 'High',
+      progress: 65,
+      tasksCompleted: 31,
+      totalTasks: 48,
+      dueDate: '15 December',
+      dueSort: '2026-12-15',
+      owner: 'Gyan',
+      teamCount: 6,
+      avatars: [
+        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces',
+        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&crop=faces',
+      ],
+    },
     {
       id: 'p-01',
       name: 'Website Redesign',
@@ -27,6 +48,7 @@ export function ProjectsView({
       tasksCompleted: 31,
       totalTasks: 45,
       dueDate: '15-03-2026',
+      dueSort: '2026-03-15',
       owner: 'Gyanaranjan Das',
       teamCount: 6,
       avatars: [
@@ -43,6 +65,7 @@ export function ProjectsView({
       tasksCompleted: 28,
       totalTasks: 67,
       dueDate: '30-04-2026',
+      dueSort: '2026-04-30',
       owner: 'Leslie Alexander',
       teamCount: 4,
       avatars: [
@@ -59,6 +82,7 @@ export function ProjectsView({
       tasksCompleted: 20,
       totalTasks: 23,
       dueDate: '20-02-2026',
+      dueSort: '2026-02-20',
       owner: 'Kristin Watson',
       teamCount: 3,
       avatars: [
@@ -75,6 +99,7 @@ export function ProjectsView({
       tasksCompleted: 18,
       totalTasks: 18,
       dueDate: '15-03-2026',
+      dueSort: '2026-03-15',
       owner: 'Gyanaranjan Das',
       teamCount: 2,
       avatars: [
@@ -85,12 +110,13 @@ export function ProjectsView({
     {
       id: 'p-05',
       name: 'Security Audit',
-      status: 'In Progress',
+      status: 'At Risk',
       priority: 'Low',
       progress: 16,
       tasksCompleted: 12,
       totalTasks: 45,
       dueDate: '05-02-2026',
+      dueSort: '2026-02-05',
       owner: 'Esther Howard',
       teamCount: 5,
       avatars: [
@@ -103,10 +129,11 @@ export function ProjectsView({
       name: 'Marketing Dashboard',
       status: 'In Progress',
       priority: 'Medium',
-      progress: 0,
-      tasksCompleted: 0,
+      progress: 12,
+      tasksCompleted: 5,
       totalTasks: 45,
       dueDate: '25-03-2026',
+      dueSort: '2026-03-25',
       owner: 'Jane Cooper',
       teamCount: 3,
       avatars: [
@@ -114,18 +141,61 @@ export function ProjectsView({
         'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&crop=faces',
       ],
     },
+    {
+      id: 'p-07',
+      name: 'Client Portal v2',
+      status: 'Active',
+      priority: 'High',
+      progress: 54,
+      tasksCompleted: 19,
+      totalTasks: 35,
+      dueDate: '10-05-2026',
+      dueSort: '2026-05-10',
+      owner: 'Gyan',
+      teamCount: 5,
+      avatars: [
+        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&crop=faces',
+        'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=64&h=64&fit=crop&crop=faces',
+      ],
+    },
   ];
 
-  const filteredProjects = projects.filter((p) => {
-    const matchesSearch = p.name.toLowerCase().includes(searchTerm.toLowerCase()) || p.owner.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStatus =
-      statusFilter === 'ALL' ||
-      (statusFilter === 'COMPLETED' && p.status === 'Completed') ||
-      (statusFilter === 'IN_PROGRESS' && p.status === 'In Progress') ||
-      (statusFilter === 'AT_RISK' && p.status === 'At Risk');
-    const matchesPriority = priorityFilter === 'ALL' || p.priority.toUpperCase() === priorityFilter;
-    return matchesSearch && matchesStatus && matchesPriority;
-  });
+  const priorityRank: Record<string, number> = { High: 3, Medium: 2, Low: 1 };
+
+  const filteredProjects = projects
+    .filter((p) => {
+      const matchesSearch = p.name.toLowerCase().includes(searchTerm.toLowerCase()) || p.owner.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesStatus =
+        statusFilter === 'ALL' ||
+        (statusFilter === 'ACTIVE' && p.status === 'Active') ||
+        (statusFilter === 'COMPLETED' && p.status === 'Completed') ||
+        (statusFilter === 'IN_PROGRESS' && p.status === 'In Progress') ||
+        (statusFilter === 'AT_RISK' && p.status === 'At Risk');
+      const matchesPriority = priorityFilter === 'ALL' || p.priority.toUpperCase() === priorityFilter;
+      return matchesSearch && matchesStatus && matchesPriority;
+    })
+    .sort((a, b) => {
+      let cmp = 0;
+      if (sortBy === 'name') cmp = a.name.localeCompare(b.name);
+      else if (sortBy === 'progress') cmp = a.progress - b.progress;
+      else if (sortBy === 'dueDate') cmp = a.dueSort.localeCompare(b.dueSort);
+      else if (sortBy === 'priority') cmp = (priorityRank[a.priority] || 0) - (priorityRank[b.priority] || 0);
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+
+  const totalPages = Math.max(1, Math.ceil(filteredProjects.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedProjects = filteredProjects.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  const toggleSort = (field: 'name' | 'progress' | 'dueDate' | 'priority') => {
+    if (sortBy === field) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(field);
+      setSortDir('asc');
+    }
+    setCurrentPage(1);
+  };
 
   return (
     <div className="space-y-6">
@@ -221,6 +291,31 @@ export function ProjectsView({
               <span>Filter</span>
             </button>
 
+            {/* Sort Selector */}
+            <div className="flex items-center gap-1.5">
+              <select
+                value={sortBy}
+                onChange={(e) => {
+                  setSortBy(e.target.value as any);
+                  setCurrentPage(1);
+                }}
+                aria-label="Sort projects by"
+                className="border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-600 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              >
+                <option value="name">Sort: Name</option>
+                <option value="progress">Sort: Progress</option>
+                <option value="dueDate">Sort: Due Date</option>
+                <option value="priority">Sort: Priority</option>
+              </select>
+              <button
+                onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
+                className="px-2 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                title="Toggle sort direction"
+              >
+                {sortDir === 'asc' ? '↑' : '↓'}
+              </button>
+            </div>
+
             {/* Layout view mode toggle */}
             <div className="flex bg-slate-100 p-0.5 rounded-xl text-slate-600">
               <button
@@ -252,10 +347,14 @@ export function ProjectsView({
               <span className="font-semibold text-slate-500">Status:</span>
               <select
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as any)}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value as any);
+                  setCurrentPage(1);
+                }}
                 className="border border-slate-200 rounded-lg px-2.5 py-1 text-slate-700 bg-white"
               >
                 <option value="ALL">All Statuses</option>
+                <option value="ACTIVE">Active</option>
                 <option value="IN_PROGRESS">In Progress</option>
                 <option value="COMPLETED">Completed</option>
                 <option value="AT_RISK">At Risk</option>
@@ -281,7 +380,7 @@ export function ProjectsView({
         {/* 3-Column Card Layout (Matching Image 2) */}
         {viewMode === 'grid' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 pt-2">
-            {filteredProjects.map((proj) => (
+            {paginatedProjects.map((proj) => (
               <div
                 key={proj.id}
                 onClick={() => onOpenProjectWorkspace(proj.id)}
@@ -344,8 +443,9 @@ export function ProjectsView({
                     </div>
                   </div>
 
-                  <div className="text-xs text-slate-500 mb-5">
-                    {proj.tasksCompleted}/{proj.totalTasks} tasks completed
+                  <div className="flex items-center justify-between text-xs text-slate-500 mb-5">
+                    <span>{proj.tasksCompleted}/{proj.totalTasks} tasks completed</span>
+                    <span className="font-medium text-slate-600">Owner: {proj.owner}</span>
                   </div>
                 </div>
 
@@ -378,18 +478,26 @@ export function ProjectsView({
             <table className="w-full text-left text-xs text-slate-600">
               <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
                 <tr>
-                  <th className="py-3 px-4">Project Name</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Owner</th>
-                  <th className="py-3 px-4">Progress</th>
-                  <th className="py-3 px-4">Due Date</th>
+                  <th onClick={() => toggleSort('name')} className="py-3 px-4 cursor-pointer hover:text-slate-900 select-none">
+                    Project Name {sortBy === 'name' ? (sortDir === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th className="py-3 px-4">Project Status</th>
+                  <th className="py-3 px-4">Project Owner</th>
+                  <th onClick={() => toggleSort('progress')} className="py-3 px-4 cursor-pointer hover:text-slate-900 select-none">
+                    Progress {sortBy === 'progress' ? (sortDir === 'asc' ? '↑' : '↓') : ''}
+                  </th>
+                  <th onClick={() => toggleSort('dueDate')} className="py-3 px-4 cursor-pointer hover:text-slate-900 select-none">
+                    Due Date {sortBy === 'dueDate' ? (sortDir === 'asc' ? '↑' : '↓') : ''}
+                  </th>
                   <th className="py-3 px-4">Team</th>
-                  <th className="py-3 px-4">Priority</th>
+                  <th onClick={() => toggleSort('priority')} className="py-3 px-4 cursor-pointer hover:text-slate-900 select-none">
+                    Priority {sortBy === 'priority' ? (sortDir === 'asc' ? '↑' : '↓') : ''}
+                  </th>
                   <th className="py-3 px-4 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium">
-                {filteredProjects.map((proj) => (
+                {paginatedProjects.map((proj) => (
                   <tr
                     key={proj.id}
                     onClick={() => onOpenProjectWorkspace(proj.id)}
@@ -446,25 +554,36 @@ export function ProjectsView({
 
         {/* Pagination (Matching Image 2) */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-100 text-xs text-slate-500">
-          <div>Showing 1-{filteredProjects.length} of 40 Projects</div>
+          <div>
+            Showing {filteredProjects.length === 0 ? 0 : (safePage - 1) * pageSize + 1}-
+            {Math.min(safePage * pageSize, filteredProjects.length)} of {filteredProjects.length} Projects
+          </div>
           <div className="flex items-center gap-1 font-semibold">
-            <button className="w-8 h-8 rounded-lg border border-slate-200 flex items-center justify-center hover:bg-slate-50">
+            <button
+              disabled={safePage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="w-8 h-8 rounded-lg border border-slate-200 flex items-center justify-center hover:bg-slate-50 disabled:opacity-40"
+            >
               &lt;
             </button>
-            <button className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center">
-              1
-            </button>
-            <button className="w-8 h-8 rounded-lg border border-slate-200 flex items-center justify-center hover:bg-slate-50">
-              2
-            </button>
-            <button className="w-8 h-8 rounded-lg border border-slate-200 flex items-center justify-center hover:bg-slate-50">
-              3
-            </button>
-            <span className="px-1 text-slate-400">...</span>
-            <button className="w-8 h-8 rounded-lg border border-slate-200 flex items-center justify-center hover:bg-slate-50">
-              8
-            </button>
-            <button className="w-8 h-8 rounded-lg border border-slate-200 flex items-center justify-center hover:bg-slate-50">
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+              <button
+                key={page}
+                onClick={() => setCurrentPage(page)}
+                className={`w-8 h-8 rounded-lg flex items-center justify-center transition ${
+                  safePage === page
+                    ? 'bg-blue-600 text-white'
+                    : 'border border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {page}
+              </button>
+            ))}
+            <button
+              disabled={safePage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="w-8 h-8 rounded-lg border border-slate-200 flex items-center justify-center hover:bg-slate-50 disabled:opacity-40"
+            >
               &gt;
             </button>
           </div>
