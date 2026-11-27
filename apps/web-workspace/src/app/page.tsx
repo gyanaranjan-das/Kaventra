@@ -15,6 +15,10 @@ import { FilesVaultView } from '../components/files-vault-view';
 import { AutomationRulesView } from '../components/automation-rules-view';
 import { BillingPlanView } from '../components/billing-plan-view';
 import { SecurityPasskeysView } from '../components/security-passkeys-view';
+import { FilesVaultView } from '../components/files-vault-view';
+import { AutomationRulesView } from '../components/automation-rules-view';
+import { BillingPlanView } from '../components/billing-plan-view';
+import { SecurityPasskeysView } from '../components/security-passkeys-view';
 import { SettingsView } from '../components/settings-view';
 import { ProfileView } from '../components/profile-view';
 
@@ -1128,7 +1132,12 @@ export default function WorkspaceHomePage() {
         {/* VIEW 11: WORKSPACE SETTINGS */}
         {activeTab === 'settings' && (
           <div className="p-6">
-            <SettingsView />
+            <SettingsView
+              isAdmin={
+                userRoles.includes('ORGANIZATION_OWNER') ||
+                userRoles.includes('WORKSPACE_ADMIN')
+              }
+            />
           </div>
         )}
 
