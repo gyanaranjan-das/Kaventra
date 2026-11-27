@@ -148,7 +148,7 @@ export default function AcceptInvitePage() {
                   <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Client Organization</div>
                   <div className="text-base font-semibold text-white mt-0.5">{invite.clientName}</div>
                 </div>
-                <Badge variant={acceptedSuccess ? 'success' : 'primary'} className="uppercase text-[11px] px-2.5 py-0.5">
+                <Badge status={acceptedSuccess ? 'ACTIVE' : 'IN_REVIEW'} className="uppercase text-[11px] px-2.5 py-0.5">
                   {acceptedSuccess ? 'Active Reviewer' : invite.portalRole}
                 </Badge>
               </div>
