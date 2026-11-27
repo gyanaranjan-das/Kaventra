@@ -11,6 +11,7 @@ import { ProjectWorkspaceView } from '../components/project-workspace-view';
 import { MyTasksView } from '../components/my-tasks-view';
 import { TeamView } from '../components/team-view';
 import { TeamChatView } from '../components/team-chat-view';
+import { FilesVaultView } from '../components/files-vault-view';
 import { SettingsView } from '../components/settings-view';
 import { ProfileView } from '../components/profile-view';
 
@@ -180,7 +181,7 @@ export default function WorkspaceHomePage() {
       case 'chat':
         return [root, 'Collaboration', 'Channels', '#general'];
       case 'vault':
-        return [root, 'Resources', 'S3 Vault Files'];
+        return [root, 'Resources', 'Files & Vault'];
       case 'automations':
         return [root, 'Operations', 'Automation Rules'];
       case 'billing':
@@ -838,7 +839,7 @@ export default function WorkspaceHomePage() {
                 {activeTab === 'my-tasks' && 'My Tasks & Work Queue'}
                 {activeTab === 'team' && 'Team Members & Permissions'}
                 {activeTab === 'chat' && '#general — Team Chat'}
-                {activeTab === 'vault' && 'S3 Vault Storage'}
+                {activeTab === 'vault' && 'Files & Vault'}
                 {activeTab === 'automations' && 'Automation Rule Engine'}
                 {activeTab === 'billing' && 'Billing & Subscription'}
                 {activeTab === 'security' && 'Security & Passkeys'}
@@ -1039,70 +1040,33 @@ export default function WorkspaceHomePage() {
 
         {/* VIEW 07: FILES & VAULT */}
         {activeTab === 'vault' && (
-          <div className="p-6 max-w-5xl space-y-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-bold text-slate-900">S3 Storage Vault</h2>
-                <p className="text-xs text-slate-500">Multipart quarantined storage, automatic antivirus scanning, and secure document access</p>
-              </div>
-            </div>
-
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm space-y-4">
-              <h3 className="text-sm font-bold text-slate-900">Upload New File to Quarantine</h3>
-              <form onSubmit={handleUploadFile} className="flex gap-3">
-                <input
-                  type="text"
-                  placeholder="e.g. system-architecture-blueprint.pdf"
-                  value={uploadFileName}
-                  onChange={(e) => setUploadFileName(e.target.value)}
-                  className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-                <button
-                  type="submit"
-                  disabled={isUploading}
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs"
-                >
-                  {isUploading ? 'Initializing Session...' : 'Start Upload'}
-                </button>
-              </form>
-            </div>
-
-            <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden">
-              <table className="w-full text-left text-xs text-slate-600">
-                <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
-                  <tr>
-                    <th className="py-3 px-4">File Name</th>
-                    <th className="py-3 px-4">Size</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Scan Result</th>
-                    <th className="py-3 px-4">Uploaded</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 font-medium">
-                  {files.length === 0 ? (
-                    <tr>
-                      <td colSpan={5} className="py-8 text-center text-slate-400">
-                        No files uploaded in this workspace yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    files.map((f) => (
-                      <tr key={f.id} className="hover:bg-slate-50/60">
-                        <td className="py-3 px-4 font-bold text-slate-900">{f.fileName}</td>
-                        <td className="py-3 px-4">{Math.round(f.fileSizeBytes / 1024)} KB</td>
-                        <td className="py-3 px-4">
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
-                            {f.status}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 font-mono text-[10px] text-slate-500">{f.scanResult}</td>
-                        <td className="py-3 px-4 text-slate-400">{new Date(f.createdAt).toLocaleDateString()}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+          <div className="p-6">
+            <FilesVaultView
+              backendFiles={files}
+              onUploadFile={async (fileName: string) => {
+                try {
+                  const res = await fetch(`http://localhost:4000/api/v1/resources/files/upload-init`, {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'x-workspace-id': workspaceId,
+                      'x-user-id': '810dac41-488b-4168-9909-d5326672a839',
+                    },
+                    body: JSON.stringify({
+                      fileName,
+                      expectedSizeBytes: 1024 * 250,
+                      mimeType: 'application/pdf',
+                      sha256Hash: 'demo-hash-1234',
+                    }),
+                  });
+                  if (res.ok) {
+                    await loadFiles();
+                  }
+                } catch (e) {
+                  console.error('Upload error:', e);
+                }
+              }}
+            />
           </div>
         )}
 
