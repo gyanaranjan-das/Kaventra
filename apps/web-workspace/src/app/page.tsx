@@ -14,6 +14,7 @@ import { TeamChatView } from '../components/team-chat-view';
 import { FilesVaultView } from '../components/files-vault-view';
 import { AutomationRulesView } from '../components/automation-rules-view';
 import { BillingPlanView } from '../components/billing-plan-view';
+import { SecurityPasskeysView } from '../components/security-passkeys-view';
 import { SettingsView } from '../components/settings-view';
 import { ProfileView } from '../components/profile-view';
 
@@ -1115,42 +1116,12 @@ export default function WorkspaceHomePage() {
 
         {/* VIEW 10: SECURITY & PASSKEYS */}
         {activeTab === 'security' && (
-          <div className="p-6 max-w-5xl space-y-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-bold text-slate-900">Security & Authentication</h2>
-                <p className="text-xs text-slate-500">FIDO2 / WebAuthn Biometric Passkeys, session security, and multi-tenant isolation</p>
-              </div>
-              <button
-                disabled={isRegisteringKey}
-                onClick={handleRegisterPasskey}
-                className="px-5 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs shadow-xs"
-              >
-                {isRegisteringKey ? 'Waiting for Token...' : '+ Register Hardware Key'}
-              </button>
-            </div>
-
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm space-y-4">
-              <h3 className="text-sm font-bold text-slate-900">Enrolled Hardware Security Keys</h3>
-              <div className="space-y-3">
-                {passkeys.map((pk) => (
-                  <div key={pk.id} className="p-4 bg-slate-50 border border-slate-200/80 rounded-xl flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-sm">
-                        🔑
-                      </div>
-                      <div>
-                        <div className="font-bold text-xs text-slate-900">{pk.displayName}</div>
-                        <div className="text-[11px] text-slate-400 font-mono">ID: {pk.id}</div>
-                      </div>
-                    </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
-                      {pk.status}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
+          <div className="p-6">
+            <SecurityPasskeysView
+              passkeys={passkeys}
+              isRegisteringKey={isRegisteringKey}
+              onRegisterPasskey={handleRegisterPasskey}
+            />
           </div>
         )}
 
