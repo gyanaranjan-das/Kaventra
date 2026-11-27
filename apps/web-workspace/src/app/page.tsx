@@ -96,7 +96,37 @@ export default function WorkspaceHomePage() {
   const [projectId, setProjectId] = useState<string>('');
   const [activeTimer, setActiveTimer] = useState<boolean>(false);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [isNewProjectModalOpen, setIsNewProjectModalOpen] = useState<boolean>(false);
+  const [newProjectName, setNewProjectName] = useState('');
+  const [newProjectDesc, setNewProjectDesc] = useState('');
+  const [newProjectPriority, setNewProjectPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('HIGH');
   const [showUserMenu, setShowUserMenu] = useState<boolean>(false);
+  const [showWorkspaceSwitcher, setShowWorkspaceSwitcher] = useState<boolean>(false);
+  const [activeWorkspaceName, setActiveWorkspaceName] = useState<string>('Acme Core Studio');
+  const [showCommandPalette, setShowCommandPalette] = useState<boolean>(false);
+  const [commandQuery, setCommandQuery] = useState<string>('');
+  const [showNotificationsDrawer, setShowNotificationsDrawer] = useState<boolean>(false);
+  const [notifications, setNotifications] = useState([
+    { id: 'n-1', title: 'Esther Howard commented on Wireframe design', target: 'tasks' as WorkspaceTab, time: '10 mins ago', unread: true },
+    { id: 'n-2', title: 'Project Apollo milestone due in 3 days', target: 'dashboard' as WorkspaceTab, time: '1 hour ago', unread: true },
+    { id: 'n-3', title: 'New file uploaded: Q4_Deliverables_Spec.docx', target: 'vault' as WorkspaceTab, time: '3 hours ago', unread: false },
+  ]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowCommandPalette((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        setShowCommandPalette(false);
+        setShowNotificationsDrawer(false);
+        setShowWorkspaceSwitcher(false);
+        setShowUserMenu(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDesc, setNewTaskDesc] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState<'LOW' | 'NORMAL' | 'HIGH'>('NORMAL');
@@ -549,42 +579,75 @@ export default function WorkspaceHomePage() {
       {/* Sleek Modern Left Sidebar (Matching Image 1 & 2) */}
       <aside className="w-64 border-r border-slate-200/80 bg-white p-4 flex flex-col justify-between shrink-0 shadow-xs">
         <div className="space-y-5">
-          {/* Brand Header */}
-          <div className="flex items-center justify-between px-2 pt-1">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-blue-500 flex items-center justify-center font-bold text-white shadow-sm text-sm">
+          {/* Brand Header + Workspace Switcher Dropdown */}
+          <div className="relative flex items-center justify-between px-2 pt-1">
+            <button
+              onClick={() => setShowWorkspaceSwitcher(!showWorkspaceSwitcher)}
+              className="flex items-center gap-2.5 text-left hover:bg-slate-50 p-1 -ml-1 rounded-xl transition flex-1 min-w-0"
+              title="Switch workspace"
+            >
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-blue-500 flex items-center justify-center font-bold text-white shadow-sm text-sm shrink-0">
                 ✦
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="font-extrabold text-sm tracking-tight text-slate-900">TAVRYQO</div>
-                <div className="text-[10px] text-slate-400 font-medium">Acme Core Studio</div>
+                <div className="text-[10px] text-slate-400 font-medium truncate flex items-center gap-1">
+                  <span>{activeWorkspaceName}</span>
+                  <span>⌄</span>
+                </div>
               </div>
-            </div>
+            </button>
             <button
               onClick={toggleSidebar}
-              className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-50 transition"
+              className="text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-50 transition shrink-0"
               title="Toggle sidebar"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h7" />
               </svg>
             </button>
+
+            {showWorkspaceSwitcher && (
+              <div className="absolute top-full left-1 right-1 mt-1 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-40 text-xs space-y-0.5">
+                <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Switch Workspace
+                </div>
+                {['Acme Core Studio', 'Acme Design Lab', 'TAVRYQO Internal'].map((ws) => (
+                  <button
+                    key={ws}
+                    onClick={() => {
+                      setActiveWorkspaceName(ws);
+                      setShowWorkspaceSwitcher(false);
+                    }}
+                    className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between transition ${
+                      activeWorkspaceName === ws ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span>{ws}</span>
+                    {activeWorkspaceName === ws && <span>✓</span>}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Quick Search Input */}
+          {/* Global Search / Command Palette Trigger */}
           <div className="px-1">
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+            <button
+              type="button"
+              onClick={() => setShowCommandPalette(true)}
+              className="w-full flex items-center justify-between pl-3 pr-2.5 py-1.5 rounded-xl border border-slate-200/90 text-xs bg-slate-50/70 text-slate-400 hover:border-slate-300 hover:bg-slate-50 transition"
+            >
+              <span className="flex items-center gap-2">
                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
+                <span>Search...</span>
               </span>
-              <input
-                type="text"
-                placeholder="Search..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200/90 text-xs bg-slate-50/70 text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-            </div>
+              <kbd className="text-[10px] font-mono bg-white border border-slate-200 px-1.5 py-0.5 rounded text-slate-400">
+                Ctrl K
+              </kbd>
+            </button>
           </div>
 
           {/* Navigation Groups: 12 Main Pages */}
@@ -883,6 +946,20 @@ export default function WorkspaceHomePage() {
               </button>
             </div>
 
+            {/* Global Notifications Drawer Trigger */}
+            <button
+              onClick={() => setShowNotificationsDrawer(true)}
+              className="relative p-2 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition"
+              title="Notifications"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+              </svg>
+              {notifications.some((n) => n.unread) && (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white" />
+              )}
+            </button>
+
             {/* New Project / Task Action */}
             <button
               onClick={() => setIsModalOpen(true)}
@@ -955,13 +1032,180 @@ export default function WorkspaceHomePage() {
           </div>
         )}
 
+        {/* Dedicated New Project Modal */}
+        {isNewProjectModalOpen && (
+          <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+            <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+              <div className="flex justify-between items-center">
+                <h3 className="text-base font-bold text-slate-900">Create New Project</h3>
+                <button onClick={() => setIsNewProjectModalOpen(false)} className="text-slate-400 hover:text-slate-600">✕</button>
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!newProjectName.trim()) return;
+                  setProjectTitle(newProjectName.trim());
+                  setNewProjectName('');
+                  setNewProjectDesc('');
+                  setIsNewProjectModalOpen(false);
+                  updateRouteState('tasks');
+                }}
+                className="space-y-4 text-xs"
+              >
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Project Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={newProjectName}
+                    onChange={(e) => setNewProjectName(e.target.value)}
+                    placeholder="e.g. Project Apollo Phase 2"
+                    className="w-full border border-slate-200 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Description</label>
+                  <textarea
+                    value={newProjectDesc}
+                    onChange={(e) => setNewProjectDesc(e.target.value)}
+                    placeholder="Project scope and key milestones..."
+                    className="w-full border border-slate-200 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 h-20"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Priority</label>
+                  <select
+                    value={newProjectPriority}
+                    onChange={(e: any) => setNewProjectPriority(e.target.value)}
+                    className="w-full border border-slate-200 rounded-xl p-2 bg-white text-slate-900"
+                  >
+                    <option value="HIGH">High</option>
+                    <option value="MEDIUM">Medium</option>
+                    <option value="LOW">Low</option>
+                  </select>
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsNewProjectModalOpen(false)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs"
+                  >
+                    Create Project
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Global Search / Command Palette Overlay */}
+        {showCommandPalette && (
+          <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-start justify-center pt-20 p-4">
+            <div className="bg-white border border-slate-200 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+              <div className="p-3 border-b border-slate-100 flex items-center gap-2">
+                <svg className="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <input
+                  type="text"
+                  autoFocus
+                  value={commandQuery}
+                  onChange={(e) => setCommandQuery(e.target.value)}
+                  placeholder="Jump to page, project, task, or setting..."
+                  className="flex-1 text-xs text-slate-900 focus:outline-none py-1"
+                />
+                <button onClick={() => setShowCommandPalette(false)} className="text-[11px] text-slate-400 px-2 py-0.5 rounded border border-slate-200">
+                  Esc
+                </button>
+              </div>
+              <div className="p-2 max-h-72 overflow-y-auto divide-y divide-slate-50 text-xs">
+                {[
+                  { label: 'Dashboard Overview', category: 'Page', tab: 'dashboard' as WorkspaceTab },
+                  { label: 'Projects Directory', category: 'Page', tab: 'projects' as WorkspaceTab },
+                  { label: 'Project Apollo Workspace', category: 'Project', tab: 'tasks' as WorkspaceTab },
+                  { label: 'My Tasks Queue', category: 'Page', tab: 'my-tasks' as WorkspaceTab },
+                  { label: 'Team & Permissions', category: 'Page', tab: 'team' as WorkspaceTab },
+                  { label: 'Team Chat (#general)', category: 'Channel', tab: 'chat' as WorkspaceTab },
+                  { label: 'Files & Vault', category: 'Page', tab: 'vault' as WorkspaceTab },
+                  { label: 'Automation Rules', category: 'Page', tab: 'automations' as WorkspaceTab },
+                  { label: 'Billing & Plan', category: 'Page', tab: 'billing' as WorkspaceTab },
+                  { label: 'Security & Passkeys', category: 'Page', tab: 'security' as WorkspaceTab },
+                  { label: 'Organization & Workspace Settings', category: 'Page', tab: 'settings' as WorkspaceTab },
+                  { label: 'Profile & Preferences', category: 'Account', tab: 'profile' as WorkspaceTab },
+                ]
+                  .filter((item) => item.label.toLowerCase().includes(commandQuery.toLowerCase()))
+                  .map((item) => (
+                    <button
+                      key={item.label}
+                      onClick={() => {
+                        updateRouteState(item.tab);
+                        setShowCommandPalette(false);
+                        setCommandQuery('');
+                      }}
+                      className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-indigo-50 flex items-center justify-between transition"
+                    >
+                      <span className="font-semibold text-slate-800">{item.label}</span>
+                      <span className="text-[10px] font-bold text-slate-400 uppercase">{item.category}</span>
+                    </button>
+                  ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Global Notification Drawer */}
+        {showNotificationsDrawer && (
+          <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/30 backdrop-blur-xs">
+            <div className="w-full max-w-sm bg-white h-full shadow-2xl border-l border-slate-200 p-5 flex flex-col">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <h3 className="text-sm font-bold text-slate-900">Notifications</h3>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })))}
+                    className="text-[11px] font-semibold text-indigo-600 hover:underline"
+                  >
+                    Mark all read
+                  </button>
+                  <button onClick={() => setShowNotificationsDrawer(false)} className="text-slate-400 hover:text-slate-700 text-xs">
+                    ✕
+                  </button>
+                </div>
+              </div>
+              <div className="flex-1 overflow-y-auto py-3 space-y-2.5">
+                {notifications.map((n) => (
+                  <button
+                    key={n.id}
+                    onClick={() => {
+                      setNotifications((prev) => prev.map((item) => (item.id === n.id ? { ...item, unread: false } : item)));
+                      updateRouteState(n.target);
+                      setShowNotificationsDrawer(false);
+                    }}
+                    className={`w-full text-left p-3.5 rounded-xl border transition ${
+                      n.unread ? 'bg-indigo-50/50 border-indigo-200' : 'bg-white border-slate-200/80 hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold text-slate-900">{n.title}</div>
+                    <div className="text-[10px] text-slate-400 mt-1">{n.time}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* VIEW 01: DASHBOARD (Matching Image 1) */}
         {activeTab === 'dashboard' && (
           <div className="p-6">
             <DashboardView
               onOpenProjectWorkspace={() => updateRouteState('tasks')}
               onOpenMyTasks={() => updateRouteState('my-tasks')}
-              onOpenNewProjectModal={() => setIsModalOpen(true)}
+              onOpenNewProjectModal={() => setIsNewProjectModalOpen(true)}
             />
           </div>
         )}
@@ -971,7 +1215,7 @@ export default function WorkspaceHomePage() {
           <div className="p-6">
             <ProjectsView
               onOpenProjectWorkspace={() => updateRouteState('tasks')}
-              onOpenNewProjectModal={() => setIsModalOpen(true)}
+              onOpenNewProjectModal={() => setIsNewProjectModalOpen(true)}
             />
           </div>
         )}
