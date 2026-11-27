@@ -542,15 +542,15 @@ export default function WorkspaceHomePage() {
 
       {/* Collapsible & Responsive Left Sidebar (Section 5 Hierarchy) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 md:static border-r border-slate-200/80 bg-white p-3.5 flex flex-col justify-between shrink-0 shadow-xs transition-all duration-200 ${sidebarCollapsed ? 'w-20' : 'w-64'
+        className={`fixed inset-y-0 left-0 z-40 md:static h-full border-r border-slate-200/80 bg-white p-3.5 flex flex-col justify-between shrink-0 shadow-sm transition-all duration-200 ${sidebarCollapsed ? 'w-20' : 'w-64'
           } ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
       >
-        <div className="space-y-4 overflow-y-auto pr-0.5">
+        <div className="space-y-3 flex-1 overflow-y-auto min-h-0 pr-0.5">
           {/* Brand Header + Workspace Switcher Dropdown */}
-          <div className="relative flex items-center justify-between px-1.5 pt-1">
+          <div className={`relative flex items-center px-1.5 pt-1 ${sidebarCollapsed ? 'flex-col gap-2' : 'justify-between'}`}>
             <button
-              onClick={() => setShowWorkspaceSwitcher(!showWorkspaceSwitcher)}
-              className="flex items-center gap-2.5 text-left hover:bg-slate-50 p-1 -ml-1 rounded-xl transition flex-1 min-w-0"
+              onClick={() => !sidebarCollapsed && setShowWorkspaceSwitcher(!showWorkspaceSwitcher)}
+              className={`flex items-center gap-2.5 text-left hover:bg-slate-50 p-1 rounded-xl transition min-w-0 ${sidebarCollapsed ? 'justify-center' : '-ml-1 flex-1'}`}
               title="Switch workspace"
             >
               <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-purple-600 via-indigo-600 to-blue-500 flex items-center justify-center font-bold text-white shadow-sm text-sm shrink-0">
@@ -560,14 +560,17 @@ export default function WorkspaceHomePage() {
                 <div className="min-w-0">
                   <div className="font-extrabold text-sm tracking-tight text-slate-900">TAVRYQO</div>
                   <div className="text-[10px] text-slate-400 font-medium truncate flex items-center gap-1">
-                    <span>{activeWorkspaceName}</span>
+                    <span className="truncate">{activeWorkspaceName}</span>
                     <span>⌄</span>
                   </div>
                 </div>
               )}
             </button>
             <button
-              onClick={toggleSidebar}
+              onClick={() => {
+                setShowWorkspaceSwitcher(false);
+                toggleSidebar();
+              }}
               className="hidden md:inline-flex text-slate-400 hover:text-slate-600 p-1 rounded-lg hover:bg-slate-50 transition shrink-0"
               title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
@@ -869,18 +872,18 @@ export default function WorkspaceHomePage() {
       {/* Main Content Area */}
       <main id="main-content" className="flex-1 flex flex-col overflow-y-auto">
         {/* Top Header */}
-        <header className="h-16 border-b border-slate-200/80 bg-white/90 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between shrink-0 sticky top-0 z-30 shadow-2xs">
-          <div className="flex items-center gap-3">
+        <header className="h-16 border-b border-slate-200/80 bg-white/95 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0 sticky top-0 z-30 shadow-sm">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setMobileNavOpen(true)}
-              className="md:hidden p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+              className="md:hidden p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 shrink-0"
               aria-label="Open navigation"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
-            <div className="flex flex-col">
+            <div className="flex flex-col min-w-0">
               <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[11px] text-slate-400">
                 {getBreadcrumbs().map((crumb, idx, arr) => (
                   <React.Fragment key={crumb}>

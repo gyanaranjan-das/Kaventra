@@ -124,16 +124,16 @@ export function PortalShell({ organizationSlug, children }: PortalShellProps) {
 
       {/* Client Portal Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 md:static bg-white border-r border-[#E7EAE6] flex flex-col justify-between transition-all duration-200 shrink-0 ${
+        className={`fixed inset-y-0 left-0 z-40 md:sticky md:top-0 md:h-screen bg-white border-r border-[#E7EAE6] flex flex-col justify-between transition-all duration-200 shrink-0 ${
           sidebarCollapsed ? 'w-20' : 'w-64'
         } ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
       >
-        <div className="p-4 space-y-6">
+        <div className="p-4 space-y-5 flex-1 overflow-y-auto min-h-0">
           {/* Organization Brand Header */}
-          <div className="flex items-center justify-between">
+          <div className={`flex items-center ${sidebarCollapsed ? 'flex-col gap-2' : 'justify-between'}`}>
             <Link href={`${base}/dashboard`} className="flex items-center gap-2.5 min-w-0">
               <div
-                className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-white text-xs shadow-xs shrink-0"
+                className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-white text-xs shadow-sm shrink-0"
                 style={{ backgroundColor: accent }}
               >
                 {org.branding.logoInitials}
@@ -147,7 +147,7 @@ export function PortalShell({ organizationSlug, children }: PortalShellProps) {
             </Link>
             <button
               onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-              className="hidden md:inline-flex p-1.5 rounded-lg text-[#7C857E] hover:bg-[#F1F3F0]"
+              className="hidden md:inline-flex p-1.5 rounded-lg text-[#7C857E] hover:bg-[#F1F3F0] shrink-0"
               aria-label="Toggle sidebar"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -177,7 +177,7 @@ export function PortalShell({ organizationSlug, children }: PortalShellProps) {
                         onClick={() => setMobileMenuOpen(false)}
                         className={`flex items-center justify-between px-3 py-2 rounded-xl transition ${
                           isActive
-                            ? 'bg-[#202522] text-white font-semibold shadow-2xs'
+                            ? 'bg-[#202522] text-white font-semibold shadow-sm'
                             : 'text-[#59615C] hover:bg-[#F1F3F0] hover:text-[#202522] font-medium'
                         }`}
                       >
