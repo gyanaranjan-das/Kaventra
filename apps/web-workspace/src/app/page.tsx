@@ -12,6 +12,7 @@ import { MyTasksView } from '../components/my-tasks-view';
 import { TeamView } from '../components/team-view';
 import { TeamChatView } from '../components/team-chat-view';
 import { FilesVaultView } from '../components/files-vault-view';
+import { AutomationRulesView } from '../components/automation-rules-view';
 import { SettingsView } from '../components/settings-view';
 import { ProfileView } from '../components/profile-view';
 
@@ -1072,68 +1073,31 @@ export default function WorkspaceHomePage() {
 
         {/* VIEW 08: AUTOMATION RULES */}
         {activeTab === 'automations' && (
-          <div className="p-6 max-w-5xl space-y-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-bold text-slate-900">Automation Rule Engine</h2>
-                <p className="text-xs text-slate-500">Event-driven webhooks, HMAC-SHA256 delivery, and automatic workflow actions</p>
-              </div>
-            </div>
-
-            <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm space-y-4">
-              <h3 className="text-sm font-bold text-slate-900">Create Workflow Automation</h3>
-              <form onSubmit={handleCreateRule} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-600 block mb-1">Trigger Event</label>
-                  <select
-                    value={newRuleTrigger}
-                    onChange={(e) => setNewRuleTrigger(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none"
-                  >
-                    <option value="com.tavryqo.projects.task.created">Task Created</option>
-                    <option value="com.tavryqo.projects.task.completed">Task Completed</option>
-                    <option value="com.tavryqo.client.deliverable.published">Deliverable Published</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-600 block mb-1">Target Webhook URL</label>
-                  <input
-                    type="url"
-                    value={newRuleWebhook}
-                    onChange={(e) => setNewRuleWebhook(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none"
-                  />
-                </div>
-                <div className="flex items-end">
-                  <button
-                    type="submit"
-                    className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs"
-                  >
-                    + Add Rule
-                  </button>
-                </div>
-              </form>
-            </div>
-
-            <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm divide-y divide-slate-100 overflow-hidden">
-              {rules.length === 0 ? (
-                <div className="p-8 text-center text-xs text-slate-400">
-                  No automation rules configured.
-                </div>
-              ) : (
-                rules.map((r) => (
-                  <div key={r.id} className="p-4 flex items-center justify-between">
-                    <div>
-                      <div className="font-mono text-xs font-bold text-slate-900">{r.triggerEvent}</div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">Dispatches signed HMAC-SHA256 payload to subscriber</div>
-                    </div>
-                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
-                      ACTIVE
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
+          <div className="p-6">
+            <AutomationRulesView
+              backendRules={rules}
+              onCreateBackendRule={async (triggerEvent: string, webhookUrl: string) => {
+                try {
+                  const res = await fetch(`http://localhost:4000/api/v1/automation/rules`, {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'x-workspace-id': workspaceId,
+                    },
+                    body: JSON.stringify({
+                      triggerEvent,
+                      conditions: [],
+                      actions: [{ type: 'WEBHOOK', config: { url: webhookUrl } }],
+                    }),
+                  });
+                  if (res.ok) {
+                    await loadRules();
+                  }
+                } catch (e) {
+                  console.error('Rule create error:', e);
+                }
+              }}
+            />
           </div>
         )}
 
