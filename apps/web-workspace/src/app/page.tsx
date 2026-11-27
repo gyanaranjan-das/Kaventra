@@ -10,6 +10,7 @@ import { ProjectsView } from '../components/projects-view';
 import { ProjectWorkspaceView } from '../components/project-workspace-view';
 import { MyTasksView } from '../components/my-tasks-view';
 import { TeamView } from '../components/team-view';
+import { TeamChatView } from '../components/team-chat-view';
 import { SettingsView } from '../components/settings-view';
 import { ProfileView } from '../components/profile-view';
 
@@ -1009,59 +1010,30 @@ export default function WorkspaceHomePage() {
 
         {/* VIEW 06: TEAM CHAT */}
         {activeTab === 'chat' && (
-          <div className="p-6 max-w-4xl space-y-4">
-            <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden flex flex-col h-[600px]">
-              <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
-                <div>
-                  <h3 className="font-bold text-sm text-slate-900">#general</h3>
-                  <p className="text-[11px] text-slate-500">Realtime team coordination & engineering discussions</p>
-                </div>
-                <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full">
-                  WebSocket Live
-                </span>
-              </div>
-
-              <div className="flex-1 p-5 overflow-y-auto space-y-4">
-                {messages.length === 0 ? (
-                  <div className="text-center text-xs text-slate-400 py-12">
-                    No messages yet in #general. Start the discussion!
-                  </div>
-                ) : (
-                  messages.map((m) => (
-                    <div key={m.id} className="flex items-start gap-3">
-                      <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0">
-                        {m.senderUserId.substring(0, 2).toUpperCase()}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-slate-900">{m.senderUserId}</span>
-                          <span className="text-[10px] text-slate-400">{new Date(m.createdAt).toLocaleTimeString()}</span>
-                        </div>
-                        <p className="text-xs text-slate-700 mt-0.5 bg-slate-50 p-2.5 rounded-xl border border-slate-100 inline-block">
-                          {m.content}
-                        </p>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              <form onSubmit={handleSendMessage} className="p-3 border-t border-slate-100 bg-white flex gap-2">
-                <input
-                  type="text"
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Type a message to the team in #general..."
-                  className="flex-1 px-4 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-xs"
-                >
-                  Send
-                </button>
-              </form>
-            </div>
+          <div className="p-6">
+            <TeamChatView
+              backendMessages={messages}
+              onSendBackendMessage={async (content: string) => {
+                if (!defaultChannelId) return;
+                try {
+                  const res = await fetch(`http://localhost:4000/api/v1/collaboration/channels/${defaultChannelId}/messages`, {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'x-workspace-id': workspaceId,
+                      'x-user-id': '810dac41-488b-4168-9909-d5326672a839',
+                    },
+                    body: JSON.stringify({ content }),
+                  });
+                  if (res.ok) {
+                    const newMsg = await res.json();
+                    setMessages((prev) => [...prev, newMsg]);
+                  }
+                } catch (e) {
+                  console.error('Chat send error:', e);
+                }
+              }}
+            />
           </div>
         )}
 
