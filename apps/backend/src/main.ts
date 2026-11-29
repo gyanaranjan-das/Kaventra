@@ -29,6 +29,7 @@ async function bootstrap() {
       'http://localhost:3000', // Organization Workspace
       'http://localhost:3001', // Client Portal
       'http://localhost:3002', // Platform Super Admin
+      'http://localhost:3003', // Public Marketing Website
     ],
     credentials: true,
   });

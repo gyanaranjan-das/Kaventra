@@ -19,6 +19,7 @@ import { IntegrationsModule } from './integrations/integrations.module';
 import { PrivacyModule } from './privacy/privacy.module';
 import { HealthModule } from './health/health.module';
 import { ObservabilityModule } from './observability/observability.module';
+import { PublicModule } from './public/public.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { ObservabilityModule } from './observability/observability.module';
     AnalyticsModule,
     IntegrationsModule,
     PrivacyModule,
+    PublicModule,
   ],
   controllers: [],
   providers: [PrismaService],

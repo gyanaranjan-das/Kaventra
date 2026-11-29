@@ -1,0 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-primary: #6D3DF5;
+  --brand-dark: #15172A;
+  --surface-primary: #FFFFFF;
+  --surface-secondary: #F7F8FC;
+  --text-primary: #171A2B;
+  --text-secondary: #667085;
+  --border-default: #E7E9F0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--surface-primary);
+  color: var(--text-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
