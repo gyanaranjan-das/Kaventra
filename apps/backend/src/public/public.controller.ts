@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpException, HttpStatus, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpException, HttpStatus, Param, Post, Query, Req } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { z } from 'zod';
@@ -96,7 +96,7 @@ const PUBLIC_PRICING_PLANS = [
 ];
 
 @ApiTags('Public Marketing')
-@Controller('api/public')
+@Controller(['api/public', 'api/v1/public'])
 export class PublicController {
   private readonly rateWindow = new Map<string, { count: number; resetAt: number }>();
   private readonly leadBuffer: PublicLeadRecord[] = [];
@@ -173,6 +173,75 @@ export class PublicController {
       currency: 'USD',
       billingPeriods: ['monthly', 'annual'],
       plans: PUBLIC_PRICING_PLANS,
+    };
+  }
+
+  @Get('guides')
+  @ApiOperation({ summary: 'Retrieve published public guides' })
+  getPublicGuides(@Query('category') category?: string, @Query('q') q?: string) {
+    const guides = [
+      { slug: 'getting-started-with-kaventra', category: 'Getting Started', title: 'Getting Started with KAVENTRA Workspaces', status: 'PUBLISHED' },
+      { slug: 'multi-workspace-governance', category: 'Project Management', title: 'Structuring Multi-Workspace Delivery for Growing Organizations', status: 'PUBLISHED' },
+      { slug: 'client-portal-approvals', category: 'Client Collaboration', title: 'Sharing Approved Deliverables Through the Client Portal', status: 'PUBLISHED' },
+      { slug: 'workflow-automation-rules', category: 'Workflow Management', title: 'Automating Status Transitions and Milestone Alerts', status: 'PUBLISHED' },
+    ];
+    return {
+      items: guides.filter((g) => {
+        const catOk = !category || category === 'All' || g.category === category;
+        const qOk = !q || g.title.toLowerCase().includes(q.toLowerCase());
+        return catOk && qOk;
+      }),
+    };
+  }
+
+  @Get('guides/:slug')
+  @ApiOperation({ summary: 'Retrieve a published guide by slug' })
+  getPublicGuideBySlug(@Param('slug') slug: string) {
+    const res = this.getPublicGuides();
+    const item = res.items.find((g) => g.slug === slug);
+    if (!item) {
+      throw new HttpException('Guide not found', HttpStatus.NOT_FOUND);
+    }
+    return item;
+  }
+
+  @Get('templates')
+  @ApiOperation({ summary: 'Retrieve published project templates' })
+  getPublicTemplates(@Query('category') category?: string) {
+    const templates = [
+      { id: 'tpl-sprint', slug: 'software-sprint-delivery', category: 'Software Development', title: 'Software Sprint Delivery', version: 1, status: 'PUBLISHED' },
+      { id: 'tpl-web', slug: 'website-redesign-launch', category: 'Website Development', title: 'Website Redesign & Launch', version: 1, status: 'PUBLISHED' },
+      { id: 'tpl-onboard', slug: 'client-onboarding-playbook', category: 'Client Onboarding', title: 'Client Onboarding Playbook', version: 1, status: 'PUBLISHED' },
+      { id: 'tpl-gtm', slug: 'product-launch-gtm', category: 'Product Launch', title: 'Product Launch & GTM', version: 1, status: 'PUBLISHED' },
+    ];
+    return {
+      items: templates.filter((t) => !category || category === 'All' || t.category === category),
+    };
+  }
+
+  @Get('templates/:slug')
+  @ApiOperation({ summary: 'Retrieve a published project template by slug' })
+  getPublicTemplateBySlug(@Param('slug') slug: string) {
+    const res = this.getPublicTemplates();
+    const item = res.items.find((t) => t.slug === slug);
+    if (!item) {
+      throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+    }
+    return item;
+  }
+
+  @Get('solutions')
+  @ApiOperation({ summary: 'Retrieve published solution pages' })
+  getPublicSolutions() {
+    return {
+      items: [
+        { slug: 'agencies', title: 'Agencies', status: 'PUBLISHED' },
+        { slug: 'software-development', title: 'Software Development Teams', status: 'PUBLISHED' },
+        { slug: 'creative-studios', title: 'Creative Studios', status: 'PUBLISHED' },
+        { slug: 'startups', title: 'Startups', status: 'PUBLISHED' },
+        { slug: 'consulting-teams', title: 'Consulting Teams', status: 'PUBLISHED' },
+        { slug: 'business-operations', title: 'Business Operations Teams', status: 'PUBLISHED' },
+      ],
     };
   }
 

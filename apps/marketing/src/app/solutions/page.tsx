@@ -73,12 +73,18 @@ export default function SolutionsPage() {
                   <strong className="text-[#171A2B]">With KAVENTRA:</strong> {sol.workflow}
                 </p>
               </div>
-              <div className="mt-6">
+              <div className="mt-6 flex items-center gap-4">
                 <Link
-                  href="/signup"
+                  href={`/solutions/${sol.id === 'software' ? 'software-development' : sol.id === 'studios' ? 'creative-studios' : sol.id === 'business' ? 'business-operations' : sol.id}`}
                   className="text-xs font-semibold text-[#6D3DF5] hover:underline"
                 >
-                  Start with this workflow &rarr;
+                  Explore solution &rarr;
+                </Link>
+                <Link
+                  href="/signup"
+                  className="text-xs font-medium text-[#667085] hover:text-[#171A2B]"
+                >
+                  Get Started
                 </Link>
               </div>
             </section>

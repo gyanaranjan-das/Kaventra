@@ -55,10 +55,10 @@ export default function HomePage() {
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
-                href="/product"
+                href="/features"
                 className="inline-flex items-center gap-2 rounded-xl border border-[#E7E9F0] bg-white px-6 py-3 text-sm font-semibold text-[#171A2B] transition hover:bg-[#F7F8FC]"
               >
-                Explore the Platform
+                Explore Features
               </Link>
             </div>
           </div>
