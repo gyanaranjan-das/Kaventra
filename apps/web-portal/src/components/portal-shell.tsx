@@ -239,11 +239,6 @@ export function PortalShell({ organizationSlug, children }: PortalShellProps) {
               </svg>
             </button>
 
-            <img
-              src="/kaventra-logo.png"
-              alt="KAVENTRA"
-              className="hidden h-6 w-6 rounded-md bg-white object-contain p-0.5 sm:inline-block"
-            />
             <span className="text-xs font-bold tracking-tight text-[#7C857E] hidden sm:inline">
               KAVENTRA CLIENT PORTAL
             </span>

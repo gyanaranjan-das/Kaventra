@@ -39,7 +39,7 @@ export function ProductPreview() {
             <img
               src="/kaventra-logo.png"
               alt="KAVENTRA"
-              className="h-6 w-6 rounded-md bg-white object-contain p-0.5"
+              className="h-6 w-6 rounded-md object-contain"
             />
             <span className="text-xs font-bold text-[#15172A]">KAVENTRA</span>
           </div>

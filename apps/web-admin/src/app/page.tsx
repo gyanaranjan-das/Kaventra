@@ -200,7 +200,7 @@ export default function PlatformAdminHomePage() {
           <img
             src="/kaventra-logo.png"
             alt="KAVENTRA"
-            className="h-8 w-8 rounded-lg bg-white object-contain p-0.5 shadow-md"
+            className="w-8 h-8 rounded-lg object-contain bg-white p-0.5 shadow-md"
           />
           <div>
             <h1 className="font-bold text-sm text-white tracking-wide">KAVENTRA PLATFORM ADMIN</h1>

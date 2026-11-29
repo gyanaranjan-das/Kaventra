@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   },
   description: SITE_CONFIG.description,
   icons: {
-    icon: '/favicon.png',
+    icon: '/kaventra-logo.png',
   },
   openGraph: {
     title: `${SITE_CONFIG.name} — ${SITE_CONFIG.tagline}`,

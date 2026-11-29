@@ -565,7 +565,7 @@ export default function WorkspaceHomePage() {
               <img
                 src="/kaventra-logo.png"
                 alt="KAVENTRA"
-                className="h-8 w-8 rounded-xl bg-white object-contain p-0.5 shadow-sm shrink-0"
+                className="w-8 h-8 rounded-xl object-contain shrink-0"
               />
               {!sidebarCollapsed && (
                 <div className="min-w-0">

@@ -170,16 +170,19 @@ export function BrandIntroduction({ forceReplayToken = 0 }: BrandIntroductionPro
         </div>
 
         <div
-          className={`mt-8 text-center transition-all duration-500 ${
+          className={`mt-8 flex flex-col items-center text-center transition-all duration-500 ${
             scene >= 5 ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'
           }`}
         >
           <img
             src="/kaventra-logo.png"
-            alt="KAVENTRA — Connected Workspaces. Clear Delivery."
-            className="mx-auto h-20 w-auto object-contain"
+            alt="KAVENTRA"
+            className="mb-2.5 h-10 w-10 object-contain"
           />
-          <p className="mt-1 text-sm text-[#667085]">One connected workspace.</p>
+          <div className="text-2xl font-bold tracking-tight text-[#15172A]">KAVENTRA</div>
+          <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#667085]">
+            CONNECTED WORKSPACES. CLEAR DELIVERY.
+          </p>
         </div>
       </div>
     </div>

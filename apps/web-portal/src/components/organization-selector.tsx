@@ -26,9 +26,11 @@ export function OrganizationSelectorView() {
       {/* Top Bar */}
       <header className="h-16 bg-white border-b border-[#E7EAE6] px-6 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-[#345CF5] text-white font-bold text-xs flex items-center justify-center">
-            TQ
-          </div>
+          <img
+            src="/kaventra-logo.png"
+            alt="KAVENTRA"
+            className="w-8 h-8 rounded-xl object-contain"
+          />
           <span className="font-bold text-sm tracking-tight text-[#202522]">KAVENTRA Client Portal</span>
         </div>
 
