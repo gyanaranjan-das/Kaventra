@@ -1,7 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
 import {
-  ArrowRight,
   BarChart3,
   Check,
   FolderLock,
@@ -13,7 +12,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { CONNECTED_APPS, CORE_CAPABILITIES } from '@/content/site';
-import { ProductPreview } from '@/components/product-preview';
+import { DeliveryThreadHero } from '@/components/delivery-thread-hero';
 import { FaqAccordion } from '@/components/faq-accordion';
 
 const CAPABILITY_ICONS = [
@@ -30,39 +29,7 @@ const CAPABILITY_ICONS = [
 export default function HomePage() {
   return (
     <div className="bg-white">
-      {/* Editorial Hero */}
-      <section className="border-b border-[#E7E9F0] pt-16 pb-20 sm:pt-24 sm:pb-28">
-        <div className="mx-auto w-full max-w-[1680px] px-4 sm:px-8 lg:px-12 xl:px-16">
-          <div className="max-w-3xl">
-            <h1 className="text-4xl font-bold tracking-[-0.03em] text-[#15172A] sm:text-6xl">
-              Every project. Every team. One connected workspace.
-            </h1>
-            <p className="mt-6 max-w-2xl text-lg leading-relaxed text-[#667085]">
-              Plan projects, coordinate teams, manage workflows, and keep clients connected through
-              one unified project management platform.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link
-                href="/signup"
-                className="inline-flex items-center gap-2 rounded-lg bg-[#6D3DF5] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#5B2EE0]"
-              >
-                Get Started
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/features"
-                className="inline-flex items-center gap-2 rounded-lg border border-[#E7E9F0] bg-white px-5 py-2.5 text-sm font-semibold text-[#171A2B] transition hover:bg-[#F7F8FC]"
-              >
-                Explore Features
-              </Link>
-            </div>
-          </div>
-
-          <div className="mt-14">
-            <ProductPreview />
-          </div>
-        </div>
-      </section>
+      <DeliveryThreadHero />
 
       {/* Problem vs. Solution (Hairline 2-Column Editorial Comparison) */}
       <section className="border-b border-[#E7E9F0] py-20">
