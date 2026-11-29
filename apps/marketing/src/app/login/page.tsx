@@ -26,8 +26,14 @@ export default function LoginPage() {
       if (!res.ok) {
         setError(data?.message || data?.detail || 'Invalid credentials.');
       } else {
+        const params = new URLSearchParams(window.location.search);
+        const tpl = params.get('template');
         const target =
-          destination === 'portal' ? SITE_CONFIG.clientPortalUrl : SITE_CONFIG.workspaceAppUrl;
+          destination === 'portal'
+            ? SITE_CONFIG.clientPortalUrl
+            : tpl
+            ? `${SITE_CONFIG.workspaceAppUrl}/?tab=projects&template=${encodeURIComponent(tpl)}`
+            : SITE_CONFIG.workspaceAppUrl;
         window.location.href = target;
       }
     } catch {

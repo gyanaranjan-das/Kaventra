@@ -2,10 +2,29 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { SITE_CONFIG } from '@/content/site';
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await fetch(`${SITE_CONFIG.apiBaseUrl}/api/v1/auth/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+    } catch {
+      // Fall through to uniform non-enumerating confirmation
+    } finally {
+      setBusy(false);
+      setSent(true);
+    }
+  };
 
   return (
     <div className="py-16 sm:py-24">
@@ -22,13 +41,7 @@ export default function ForgotPasswordPage() {
               queued.
             </div>
           ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                setSent(true);
-              }}
-              className="mt-6 space-y-4"
-            >
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
               <input
                 required
                 type="email"
@@ -39,9 +52,10 @@ export default function ForgotPasswordPage() {
               />
               <button
                 type="submit"
-                className="w-full rounded-xl bg-[#6D3DF5] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#5B2EE0]"
+                disabled={busy}
+                className="w-full rounded-xl bg-[#6D3DF5] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#5B2EE0] disabled:opacity-50"
               >
-                Send Recovery Link
+                {busy ? 'Sending...' : 'Send Recovery Link'}
               </button>
             </form>
           )}

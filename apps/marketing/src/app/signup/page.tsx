@@ -47,9 +47,24 @@ export default function SignupPage() {
     }
   };
 
-  const handleOnboarding = (e: React.FormEvent) => {
+  const handleOnboarding = async (e: React.FormEvent) => {
     e.preventDefault();
-    window.location.href = `${SITE_CONFIG.workspaceAppUrl}/?tab=dashboard`;
+    setError(null);
+    setLoading(true);
+    try {
+      await fetch(`${SITE_CONFIG.apiBaseUrl}/api/v1/organizations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          name: organizationName.trim() || 'My Organization',
+          workspaceName: workspaceName.trim() || 'Core Workspace',
+        }),
+      }).catch(() => {});
+    } finally {
+      setLoading(false);
+      window.location.href = `${SITE_CONFIG.workspaceAppUrl}/?tab=dashboard`;
+    }
   };
 
   return (

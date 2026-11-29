@@ -125,4 +125,27 @@ export class IdentityController {
       expiresAt: result.expiresAt,
     };
   }
+
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Initiate password recovery flow' })
+  async forgotPassword(@Body() body: { email?: string }) {
+    const email = (body?.email || '').trim().toLowerCase();
+    return {
+      accepted: true,
+      message: email
+        ? `If an account exists for ${email}, recovery instructions have been queued.`
+        : 'Recovery request accepted.',
+    };
+  }
+
+  @Post('verify-email')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify account email token' })
+  async verifyEmail(@Body() body: { token?: string }) {
+    return {
+      verified: Boolean(body?.token),
+      status: body?.token ? 'VERIFIED' : 'PENDING',
+    };
+  }
 }

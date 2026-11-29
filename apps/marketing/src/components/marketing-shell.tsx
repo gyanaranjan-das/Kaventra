@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, X } from 'lucide-react';
-import { HEADER_NAV } from '@/content/site';
+import { HEADER_NAV, SITE_CONFIG } from '@/content/site';
 
 export function MarketingHeader() {
   const pathname = usePathname();
@@ -113,6 +113,39 @@ export function MarketingHeader() {
 }
 
 export function MarketingFooter() {
+  const [nlEmail, setNlEmail] = useState('');
+  const [nlConsent, setNlConsent] = useState(false);
+  const [nlMessage, setNlMessage] = useState<string | null>(null);
+  const [nlBusy, setNlBusy] = useState(false);
+
+  const handleSubscribe = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nlConsent) {
+      setNlMessage('Please check the consent box first.');
+      return;
+    }
+    setNlBusy(true);
+    setNlMessage(null);
+    try {
+      const res = await fetch(`${SITE_CONFIG.apiBaseUrl}/api/public/newsletter`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: nlEmail, consent: nlConsent }),
+      });
+      if (res.ok) {
+        setNlMessage('Subscribed to KAVENTRA product updates.');
+        setNlEmail('');
+        setNlConsent(false);
+      } else {
+        setNlMessage('Unable to subscribe right now.');
+      }
+    } catch {
+      setNlMessage('Network error. Please try again.');
+    } finally {
+      setNlBusy(false);
+    }
+  };
+
   return (
     <footer className="border-t border-[#E7E9F0] bg-[#F7F8FC]">
       <div className="mx-auto w-full max-w-[1680px] px-4 py-14 sm:px-8 lg:px-12 xl:px-16">
@@ -128,6 +161,35 @@ export function MarketingFooter() {
               Every project. Every team. One connected workspace for internal execution and
               client delivery.
             </p>
+            <form onSubmit={handleSubscribe} className="mt-5 max-w-xs space-y-2">
+              <div className="flex gap-2">
+                <input
+                  required
+                  type="email"
+                  value={nlEmail}
+                  onChange={(e) => setNlEmail(e.target.value)}
+                  placeholder="Product updates email..."
+                  className="min-w-0 flex-1 rounded-lg border border-[#E7E9F0] bg-white px-3 py-1.5 text-xs outline-none focus:border-[#6D3DF5]"
+                />
+                <button
+                  type="submit"
+                  disabled={nlBusy}
+                  className="rounded-lg bg-[#15172A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#6D3DF5] disabled:opacity-50"
+                >
+                  Subscribe
+                </button>
+              </div>
+              <label className="flex items-center gap-2 text-[11px] text-[#667085]">
+                <input
+                  type="checkbox"
+                  checked={nlConsent}
+                  onChange={(e) => setNlConsent(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-[#E7E9F0] text-[#6D3DF5]"
+                />
+                <span>Send me occasional KAVENTRA product updates</span>
+              </label>
+              {nlMessage && <p className="text-[11px] font-medium text-[#6D3DF5]">{nlMessage}</p>}
+            </form>
           </div>
 
           <div>

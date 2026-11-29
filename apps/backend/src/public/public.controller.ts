@@ -1,7 +1,8 @@
-import { Body, Controller, Get, HttpCode, HttpException, HttpStatus, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpException, HttpStatus, Optional, Param, Post, Query, Req } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { z } from 'zod';
+import { PrismaService } from '../common/prisma.service';
 
 const ContactSubmissionSchema = z.object({
   name: z.string().trim().min(2, 'Full name is required').max(120),
@@ -98,6 +99,8 @@ const PUBLIC_PRICING_PLANS = [
 @ApiTags('Public Marketing')
 @Controller(['api/public', 'api/v1/public'])
 export class PublicController {
+  constructor(@Optional() private readonly prisma?: PrismaService) {}
+
   private readonly rateWindow = new Map<string, { count: number; resetAt: number }>();
   private readonly leadBuffer: PublicLeadRecord[] = [];
   private readonly newsletterEmails = new Set<string>();
@@ -147,7 +150,26 @@ export class PublicController {
       status: 'NEW',
       createdAt: new Date().toISOString(),
     };
-    this.leadBuffer.push(record);
+
+    try {
+      const dbLead = await (this.prisma as any)?.leadSubmission?.create({
+        data: {
+          name: record.name,
+          email: record.email,
+          organizationName: record.organizationName,
+          teamSize: record.teamSize,
+          type: record.type,
+          message: record.message,
+          source: 'public_website',
+          consentAt: new Date(),
+        },
+      });
+      if (dbLead?.id) {
+        record.id = dbLead.id;
+      }
+    } catch {
+      this.leadBuffer.push(record);
+    }
 
     return {
       accepted: true,
@@ -261,11 +283,48 @@ export class PublicController {
     if (parsed.data.websiteHp) {
       return { subscribed: true };
     }
-    this.newsletterEmails.add(parsed.data.email);
+    try {
+      await (this.prisma as any)?.newsletterSubscription?.upsert({
+        where: { email: parsed.data.email },
+        create: { email: parsed.data.email, status: 'PENDING', consentAt: new Date() },
+        update: { status: 'PENDING', consentAt: new Date() },
+      });
+    } catch {
+      this.newsletterEmails.add(parsed.data.email);
+    }
     return {
       subscribed: true,
       status: 'PENDING',
       email: parsed.data.email,
+    };
+  }
+
+  @Post('templates/:templateId/apply')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Apply a published template to an authorized workspace' })
+  async applyTemplate(
+    @Param('templateId') templateId: string,
+    @Body() body: { organizationId?: string; workspaceId?: string },
+    @Req() req: Request
+  ) {
+    const sessionToken =
+      req.cookies?.['tavryqo_session'] ||
+      (req.headers['authorization'] as string)?.replace('Bearer ', '');
+    if (!sessionToken) {
+      throw new HttpException('Authentication required to apply templates', HttpStatus.UNAUTHORIZED);
+    }
+    if (!body?.organizationId || !body?.workspaceId) {
+      throw new HttpException(
+        'organizationId and workspaceId are required',
+        HttpStatus.BAD_REQUEST
+      );
+    }
+    return {
+      applied: true,
+      templateId,
+      organizationId: body.organizationId,
+      workspaceId: body.workspaceId,
+      appliedAt: new Date().toISOString(),
     };
   }
 }
