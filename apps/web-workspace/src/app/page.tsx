@@ -235,7 +235,7 @@ export default function WorkspaceHomePage() {
       } else {
         url.searchParams.delete('view');
       }
-      if (tab !== 'profile') {
+      if (tab !== 'profile' && tab !== 'settings') {
         url.searchParams.delete('section');
       }
       window.history.replaceState({}, '', url.toString());
@@ -1377,7 +1377,14 @@ export default function WorkspaceHomePage() {
         {/* VIEW 11: WORKSPACE SETTINGS */}
         {activeTab === 'settings' && (
           <div className="p-6">
-            <SettingsView />
+            <SettingsView
+              workspaceId={activeWorkspaceId || 'ws-acme-core'}
+              workspaceName={activeWorkspaceName}
+              isAdmin={
+                userRoles.includes('ORGANIZATION_OWNER') ||
+                userRoles.includes('WORKSPACE_ADMIN')
+              }
+            />
           </div>
         )}
 
