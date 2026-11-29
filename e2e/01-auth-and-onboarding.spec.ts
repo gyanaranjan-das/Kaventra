@@ -6,7 +6,7 @@ test.describe('TVQ-FE-004 Flow 01 & 02: Auth & Onboarding Flow', () => {
     await page.goto('http://localhost:3000');
 
     // Verify workspace branding and layout shells
-    await expect(page.locator('text=TAVRYQO')).toBeVisible();
+    await expect(page.locator('text=KAVENTRA')).toBeVisible();
     await expect(page.locator('text=Ediyrex Engineering')).toBeVisible();
     await expect(page.locator('text=Acme Delivery Operations')).toBeVisible();
 

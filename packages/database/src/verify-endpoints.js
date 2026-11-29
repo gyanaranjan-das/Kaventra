@@ -109,7 +109,7 @@ async function verify() {
   ];
 
   console.log('================================================================');
-  console.log('       TAVRYQO CLOUD OS - MASTER ENDPOINT VERIFICATION          ');
+  console.log('       KAVENTRA CLOUD OS - MASTER ENDPOINT VERIFICATION          ');
   console.log('================================================================\n');
 
   let allPassed = true;
@@ -141,7 +141,7 @@ async function verify() {
 
   if (allPassed) {
     console.log('\n================================================================');
-    console.log('>>> ALL 13 CORE TAVRYQO DOMAINS, PLATFORMS & PORTALS VERIFIED GREEN <<<');
+    console.log('>>> ALL 13 CORE KAVENTRA DOMAINS, PLATFORMS & PORTALS VERIFIED GREEN <<<');
     console.log('================================================================\n');
   } else {
     process.exit(1);

@@ -1,4 +1,4 @@
-# Security Policy - TAVRYQO
+# Security Policy - KAVENTRA
 
 ## Supported Versions
 
@@ -24,7 +24,7 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability within TAVRYQO, please do not disclose it publicly in an open GitHub issue. Instead, report it privately to:
+If you discover a security vulnerability within KAVENTRA, please do not disclose it publicly in an open GitHub issue. Instead, report it privately to:
 `security@ediyrex.com`
 
 Please include:

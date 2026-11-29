@@ -201,7 +201,7 @@ export default function PlatformAdminHomePage() {
             P
           </div>
           <div>
-            <h1 className="font-bold text-sm text-white tracking-wide">TAVRYQO PLATFORM ADMIN</h1>
+            <h1 className="font-bold text-sm text-white tracking-wide">KAVENTRA PLATFORM ADMIN</h1>
             <p className="text-xs text-rose-400 font-mono">PRIVILEGED OPERATOR CONSOLE</p>
           </div>
         </div>

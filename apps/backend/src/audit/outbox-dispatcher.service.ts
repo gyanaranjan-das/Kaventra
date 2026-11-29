@@ -110,7 +110,7 @@ export class OutboxDispatcherService implements OnModuleInit, OnModuleDestroy {
     return tx.outboxEvent.create({
       data: {
         eventKey,
-        producerModule: 'TAVRYQO_CORE',
+        producerModule: 'KAVENTRA_CORE',
         aggregateType,
         aggregateId,
         workspaceId,

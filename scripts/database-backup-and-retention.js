@@ -1,5 +1,5 @@
 /**
- * TAVRYQO Cloud OS - Automated Database Backup & Partition Retention Management
+ * KAVENTRA Cloud OS - Automated Database Backup & Partition Retention Management
  * Chapters 05.11 & 05.12: High-Volume Partitioning, Cold Storage Archiving & Outbox Pruning
  *
  * Usage:
@@ -37,7 +37,7 @@ const prisma = new PrismaClient();
 async function runBackupAndRetention() {
   const startTime = Date.now();
   console.log('================================================================');
-  console.log('  TAVRYQO Cloud OS - Database Backup & Partition Retention Engine');
+  console.log('  KAVENTRA Cloud OS - Database Backup & Partition Retention Engine');
   console.log('================================================================');
   console.log(`Execution Mode: ${isDryRun ? 'DRY-RUN (Simulated)' : 'PRODUCTION LIVE'}`);
   console.log(`Audit Record Cold Retention: ${RETENTION_DAYS} days`);

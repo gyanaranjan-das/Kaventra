@@ -1,7 +1,7 @@
 # TVQ-QA-001: Testing and Quality Strategy Specification
 
 - **Document ID:** TVQ-QA-001
-- **Platform:** TAVRYQO Cloud OS (Multi-Tenant PMS SaaS)
+- **Platform:** KAVENTRA Cloud OS (Multi-Tenant PMS SaaS)
 - **Status:** APPROVED & ACTIVE
 - **Target Release Quality:** Production-Grade / Zero-Defect Baseline
 
@@ -9,7 +9,7 @@
 
 ## 1. Overview & Strategy Principles
 
-The TAVRYQO Project Management System (PMS) follows a unified testing strategy across the entire ecosystem, encompassing three independent Next.js frontend applications (`apps/web-workspace`, `apps/web-portal`, `apps/web-admin`), the centralized backend modular monolith (`apps/backend`), PostgreSQL database (`@tavryqo/database`), MinIO S3 object storage, and Redis realtime pub/sub infrastructure.
+The KAVENTRA Project Management System (PMS) follows a unified testing strategy across the entire ecosystem, encompassing three independent Next.js frontend applications (`apps/web-workspace`, `apps/web-portal`, `apps/web-admin`), the centralized backend modular monolith (`apps/backend`), PostgreSQL database (`@tavryqo/database`), MinIO S3 object storage, and Redis realtime pub/sub infrastructure.
 
 ### Strategic Principles
 1. **Quality by Design:** Quality criteria and acceptance constraints are incorporated during architectural design, contract drafting, and implementation.

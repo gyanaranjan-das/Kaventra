@@ -210,7 +210,7 @@ export class IdentityService {
     return {
       challenge,
       rp: {
-        name: 'TAVRYQO Cloud OS',
+        name: 'KAVENTRA Cloud OS',
         id: 'localhost',
       },
       user: {

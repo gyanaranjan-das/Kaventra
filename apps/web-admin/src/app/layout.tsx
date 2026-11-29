@@ -3,7 +3,7 @@ import './globals.css';
 import { AppProviders } from '../providers/app-providers';
 
 export const metadata: Metadata = {
-  title: 'TAVRYQO Platform Administration | Super Admin Console',
+  title: 'KAVENTRA Platform Administration | Super Admin Console',
   description: 'Multi-tenant SaaS administrative controls, tenant metrics, and platform security management.',
 };
 

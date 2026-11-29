@@ -3,12 +3,12 @@ import { Logger } from '@nestjs/common';
 import { WorkerModule } from './worker.module';
 
 async function bootstrap() {
-  const logger = new Logger('TAVRYQO-Worker');
-  logger.log('Bootstrapping TAVRYQO Background Worker Runtime...');
+  const logger = new Logger('KAVENTRA-Worker');
+  logger.log('Bootstrapping KAVENTRA Background Worker Runtime...');
 
   const app = await NestFactory.createApplicationContext(WorkerModule);
 
-  logger.log('TAVRYQO Worker Runtime successfully started. Listening for background jobs and events...');
+  logger.log('KAVENTRA Worker Runtime successfully started. Listening for background jobs and events...');
 
   // Handle graceful shutdown
   const signals: NodeJS.Signals[] = ['SIGINT', 'SIGTERM'];

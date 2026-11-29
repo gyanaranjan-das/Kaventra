@@ -1,5 +1,5 @@
 # ==============================================================================
-# TAVRYQO Platform Super Admin (Next.js 14) Dockerfile
+# KAVENTRA Platform Super Admin (Next.js 14) Dockerfile
 # ==============================================================================
 FROM node:20-alpine AS base
 WORKDIR /app

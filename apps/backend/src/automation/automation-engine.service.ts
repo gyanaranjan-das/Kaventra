@@ -172,9 +172,9 @@ export class AutomationEngineService {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Tavryqo-Signature-256': `sha256=${signature}`,
-          'X-Tavryqo-Event-Id': payload.eventId,
-          'X-Tavryqo-Workspace-Id': workspaceId,
+          'X-Kaventra-Signature-256': `sha256=${signature}`,
+          'X-Kaventra-Event-Id': payload.eventId,
+          'X-Kaventra-Workspace-Id': workspaceId,
         },
         body: rawBody,
       });

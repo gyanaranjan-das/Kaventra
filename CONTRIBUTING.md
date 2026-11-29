@@ -1,10 +1,10 @@
-# Contributing to TAVRYQO
+# Contributing to KAVENTRA
 
-Thank you for your interest in contributing to **TAVRYQO: The Unified Project & Client Delivery Operating System**.
+Thank you for your interest in contributing to **KAVENTRA: The Unified Project & Client Delivery Operating System**.
 
 ## 1. Monorepo Architecture & Principles (TVQ-REP-001)
 
-TAVRYQO is maintained as a single monorepository with strictly bounded workspaces:
+KAVENTRA is maintained as a single monorepository with strictly bounded workspaces:
 - `apps/web-workspace`: Internal team delivery workspace (Next.js 14, port 3000)
 - `apps/web-portal`: External client review room and sign-offs (Next.js 14, port 3001)
 - `apps/web-admin`: Platform operator console and dual-custody mode (Next.js 14, port 3002)

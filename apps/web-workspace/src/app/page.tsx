@@ -567,7 +567,7 @@ export default function WorkspaceHomePage() {
               </div>
               {!sidebarCollapsed && (
                 <div className="min-w-0">
-                  <div className="font-extrabold text-sm tracking-tight text-slate-900">TAVRYQO</div>
+                  <div className="font-extrabold text-sm tracking-tight text-slate-900">KAVENTRA</div>
                   <div className="text-[10px] text-slate-400 font-medium truncate flex items-center gap-1">
                     <span className="truncate">{activeWorkspaceName}</span>
                     <span>⌄</span>

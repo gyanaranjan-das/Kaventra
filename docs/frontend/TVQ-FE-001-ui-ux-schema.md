@@ -1,4 +1,4 @@
-# TAVRYQO UI/UX Schema Description
+# KAVENTRA UI/UX Schema Description
 **Document ID:** TVQ-FE-001  
 **Version:** 1.0  
 **Status:** Working Engineering Baseline  
@@ -7,7 +7,7 @@
 ---
 
 ## 1. Purpose & Scope
-This document establishes the canonical user-interface architecture, interaction design model, navigation shells, component systems, and tenant-isolation experience boundaries for TAVRYQO.
+This document establishes the canonical user-interface architecture, interaction design model, navigation shells, component systems, and tenant-isolation experience boundaries for KAVENTRA.
 
 It provides the authoritative frontend architecture for:
 - **Application Boundaries:** The three distinct frontend web clients, their target audiences, and independent deployment surfaces.
@@ -22,7 +22,7 @@ It provides the authoritative frontend architecture for:
 
 ```
 ====================================================================================================
-                                TAVRYQO THREE-APPLICATION TOPOGRAPHY
+                                KAVENTRA THREE-APPLICATION TOPOGRAPHY
 ====================================================================================================
 Application                 Target Audience                     Primary Purpose            Host
 ----------------------------------------------------------------------------------------------------

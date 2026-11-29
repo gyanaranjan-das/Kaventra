@@ -1,16 +1,16 @@
-# TAVRYQO: Complete Architectural Specification Master Index
+# KAVENTRA: Complete Architectural Specification Master Index
 ### Canonical Document Register & System Baseline (Phases 1 through 5 + Frontend Suite)
 
 ---
 
 ## 1. Executive Master Summary
-The entire end-to-end engineering specification suite for **TAVRYQO** is complete, reconciled, cross-referenced, and formally frozen. 
+The entire end-to-end engineering specification suite for **KAVENTRA** is complete, reconciled, cross-referenced, and formally frozen. 
 
 There are zero missing architectural boundaries, unmapped database tables, or ambiguous API contracts. A software engineer can construct any layer of the platform directly from this master specification baseline.
 
 ```
 ====================================================================================================
-                               TAVRYQO MASTER SPECIFICATION HIERARCHY
+                               KAVENTRA MASTER SPECIFICATION HIERARCHY
 ====================================================================================================
 
   [Phase 1: Product Scope & Domains]
@@ -93,9 +93,9 @@ There are zero missing architectural boundaries, unmapped database tables, or am
 - **[milestone_4_development_readiness.md](file:///C:/Users/dasgy/.gemini/antigravity/brain/68dea0e2-ea4d-4f86-8421-c2d276a40947/milestone_4_development_readiness.md):** Formal "GO" authorization gate cleared.
 
 ### 2.6 Frontend Specification Suite (`docs/frontend/`)
-- **[TVQ-FE-001: UI/UX Schema Description](file:///d:/Ediyrex%20projects/TAVRYQO/docs/frontend/TVQ-FE-001-ui-ux-schema.md):** Information architecture, desktop/tablet/mobile layout shells, 12-state UI lifecycle.
-- **[TVQ-FE-004: Application Flow Specification](file:///d:/Ediyrex%20projects/TAVRYQO/docs/frontend/TVQ-FE-004-application-flow-spec.md):** User journeys, authentication resolution, deliverable approval state machine.
-- **[TVQ-FE-009: Application Implementation Specification](file:///d:/Ediyrex%20projects/TAVRYQO/docs/frontend/TVQ-FE-009-application-implementation-spec.md):** Frontend Next.js 14 architecture, component layering, TanStack Query caching, and Definition of Done.
+- **[TVQ-FE-001: UI/UX Schema Description](file:///d:/Ediyrex%20projects/KAVENTRA/docs/frontend/TVQ-FE-001-ui-ux-schema.md):** Information architecture, desktop/tablet/mobile layout shells, 12-state UI lifecycle.
+- **[TVQ-FE-004: Application Flow Specification](file:///d:/Ediyrex%20projects/KAVENTRA/docs/frontend/TVQ-FE-004-application-flow-spec.md):** User journeys, authentication resolution, deliverable approval state machine.
+- **[TVQ-FE-009: Application Implementation Specification](file:///d:/Ediyrex%20projects/KAVENTRA/docs/frontend/TVQ-FE-009-application-implementation-spec.md):** Frontend Next.js 14 architecture, component layering, TanStack Query caching, and Definition of Done.
 
 ---
 

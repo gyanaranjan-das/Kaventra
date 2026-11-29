@@ -1,5 +1,5 @@
 # ==============================================================================
-# TAVRYQO External Client Portal (Next.js 14) Dockerfile
+# KAVENTRA External Client Portal (Next.js 14) Dockerfile
 # ==============================================================================
 FROM node:20-alpine AS base
 WORKDIR /app

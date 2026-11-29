@@ -1,6 +1,6 @@
 <div align="center">
 
-# ⚡ TAVRYQO
+# ⚡ KAVENTRA
 
 ### **The Unified Project & Client Delivery Operating System**
 
@@ -33,11 +33,11 @@
 
 ---
 
-## 🌟 Why TAVRYQO?
+## 🌟 Why KAVENTRA?
 
 Most project management tools treat **internal team execution** and **external client communication** as disconnected systems. Providers juggle internal boards on one tool and email PDFs or external links on another, leading to scope creep, lost feedback, and unauthorized leaks.
 
-**TAVRYQO bridges this gap natively:**
+**KAVENTRA bridges this gap natively:**
 - 🛡️ **Zero-Leakage Client Projections:** External clients never see internal chatter, unassigned tasks, or profit margins. Deliverables are published via immutable snapshots.
 - 🏢 **Unified Tenancy:** Seamlessly switch between personal freelancer workspaces and multi-tier enterprise organizations without data duplication.
 - ⚡ **High-Velocity Realtime Core:** Event-driven architecture with Transactional Outbox, WebSocket fanouts, and BullMQ worker pools.
@@ -47,7 +47,7 @@ Most project management tools treat **internal team execution** and **external c
 
 ## 🚀 The Three-Application Suite
 
-TAVRYQO deploys as three purpose-built web applications sharing a unified design system and API contract:
+KAVENTRA deploys as three purpose-built web applications sharing a unified design system and API contract:
 
 <table>
   <tr>
@@ -86,7 +86,7 @@ TAVRYQO deploys as three purpose-built web applications sharing a unified design
       <code>admin.tavryqo.com</code>
       <br/><br/>
       <p align="left">
-        An isolated operations cockpit for internal TAVRYQO operators.
+        An isolated operations cockpit for internal KAVENTRA operators.
       </p>
       <ul align="left">
         <li>Tenant directory & suspension controls</li>
@@ -103,7 +103,7 @@ TAVRYQO deploys as three purpose-built web applications sharing a unified design
 
 ## 🏗️ System Architecture
 
-TAVRYQO is engineered as a **Modular Monolith**—delivering the velocity and transaction guarantees of a single backend with the domain boundaries of microservices:
+KAVENTRA is engineered as a **Modular Monolith**—delivering the velocity and transaction guarantees of a single backend with the domain boundaries of microservices:
 
 ```mermaid
 graph TD
@@ -193,8 +193,8 @@ tavryqo/
 ### 2. Environment Setup & Database Provisioning
 ```bash
 # Clone the repository
-git clone https://github.com/Ediyrex/TAVRYQO.git
-cd TAVRYQO
+git clone https://github.com/Ediyrex/KAVENTRA.git
+cd KAVENTRA
 
 # Install monorepo dependencies
 pnpm install

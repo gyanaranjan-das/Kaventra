@@ -1,4 +1,4 @@
-# TAVRYQO
+# KAVENTRA
 
 # Repository and Monorepo Specification
 
@@ -6,16 +6,16 @@
 **Version:** 1.0  
 **Format:** Markdown  
 **Document type:** Repository architecture and engineering specification  
-**Parent documents:** TAVRYQO Project-Level Description; TAVRYQO Technical Level Description  
+**Parent documents:** KAVENTRA Project-Level Description; KAVENTRA Technical Level Description  
 **Applies to:** All frontend applications, backend modules, shared packages, database assets, workers, infrastructure definitions, scripts and engineering documentation
 
-> **Document status and interpretation:** This document translates TAVRYQO's established one-repository architecture, npm workspaces and Turborepo baseline into a practical repository structure and set of dependency rules. It is a repository specification, not evidence that the repository has already been created. Directory and package names below form the proposed canonical implementation layout. Where an existing, more specific approved repository decision defines a name or path differently, preserve that decision and update this document to match it. Items marked **TBD** require a deliberate implementation choice; they must not be guessed in source code.
+> **Document status and interpretation:** This document translates KAVENTRA's established one-repository architecture, npm workspaces and Turborepo baseline into a practical repository structure and set of dependency rules. It is a repository specification, not evidence that the repository has already been created. Directory and package names below form the proposed canonical implementation layout. Where an existing, more specific approved repository decision defines a name or path differently, preserve that decision and update this document to match it. Items marked **TBD** require a deliberate implementation choice; they must not be guessed in source code.
 
 ---
 
 ## 1. Purpose
 
-This document defines how the TAVRYQO source code, applications, backend modules, shared packages, database assets, generated artifacts, documentation and infrastructure configuration are organized in one monorepository.
+This document defines how the KAVENTRA source code, applications, backend modules, shared packages, database assets, generated artifacts, documentation and infrastructure configuration are organized in one monorepository.
 
 It establishes:
 
@@ -57,7 +57,7 @@ The following decisions establish the repository baseline.
 
 | Area | Decision |
 |---|---|
-| Repository model | One monorepository for TAVRYQO. |
+| Repository model | One monorepository for KAVENTRA. |
 | Package manager | npm with npm workspaces. |
 | Monorepo task orchestration | Turborepo. |
 | Frontend applications | Three separately deployable Next.js applications using React and TypeScript. |
@@ -76,7 +76,7 @@ Exact Node.js, npm, Next.js, React, NestJS, Prisma and Turborepo versions must b
 
 ## 4. Repository boundary
 
-The monorepository contains the source required to develop, test, package and operate TAVRYQO. It does not mean every runtime component must be deployed together.
+The monorepository contains the source required to develop, test, package and operate KAVENTRA. It does not mean every runtime component must be deployed together.
 
 The repository includes:
 
@@ -98,12 +98,12 @@ The repository does **not** place production secrets, customer data, uploaded cu
 The following is the proposed canonical repository layout.
 
 ```text
-TAVRYQO/
+KAVENTRA/
 |
 +-- apps/
 |   +-- organization-workspace/       # Primary customer workspace application
 |   +-- client-portal/                # External client application
-|   +-- platform-admin/               # TAVRYQO platform administration application
+|   +-- platform-admin/               # KAVENTRA platform administration application
 |   +-- backend/                      # NestJS modular monolith and runtime entry points
 |
 +-- packages/
@@ -171,7 +171,7 @@ Each directory under `apps/` represents a deployable application or runtime entr
 
 ### 6.1 `apps/organization-workspace/`
 
-**Purpose:** Primary TAVRYQO application for personal users, organization owners and administrators, workspace members, teams and project participants.
+**Purpose:** Primary KAVENTRA application for personal users, organization owners and administrators, workspace members, teams and project participants.
 
 Responsibilities include:
 
@@ -270,7 +270,7 @@ A project identifier or file identifier does not authorize access. The backend m
 
 ### 6.3 `apps/platform-admin/`
 
-**Purpose:** Restricted application for authorized TAVRYQO platform operators.
+**Purpose:** Restricted application for authorized KAVENTRA platform operators.
 
 Responsibilities include:
 
@@ -444,7 +444,7 @@ The exact token values are governed by the Design System document. The package p
 
 ### 7.3 `packages/api-client/`
 
-**Purpose:** Generated TypeScript clients for the TAVRYQO API.
+**Purpose:** Generated TypeScript clients for the KAVENTRA API.
 
 Responsibilities:
 
@@ -765,7 +765,7 @@ Use the following conventions consistently:
 
 | Item | Convention | Example |
 |---|---|---|
-| Root directory | `TAVRYQO/` | Repository root |
+| Root directory | `KAVENTRA/` | Repository root |
 | App directories | Lowercase kebab-case | `organization-workspace/` |
 | Package directories | Lowercase kebab-case | `design-tokens/` |
 | Workspace package names | `@tavryqo/<name>` | `@tavryqo/api-client` |
@@ -1238,11 +1238,11 @@ The technical baseline selects Infisical for application secret distribution and
 
 The repository must distinguish:
 
-1. Platform environment secrets used by TAVRYQO services.
-2. Provider credentials used by TAVRYQO to access external services.
+1. Platform environment secrets used by KAVENTRA services.
+2. Provider credentials used by KAVENTRA to access external services.
 3. Customer integration credentials created when an individual or organization authorizes a provider connection.
 4. Automation secrets scoped to a workflow.
-5. TAVRYQO-issued API credentials used by external applications.
+5. KAVENTRA-issued API credentials used by external applications.
 6. User authentication/session secrets and cryptographic key material.
 
 Customer integration tokens and workflow secrets are not stored as ordinary static environment variables. They are managed through the approved encrypted credential/data model.
@@ -1721,7 +1721,7 @@ These points are repository implementation details. They must be resolved before
 
 ## 32. Summary
 
-TAVRYQO uses one npm-workspaces monorepository orchestrated by Turborepo. The repository contains three separately deployable Next.js applications, one NestJS modular backend, independently runnable background-processing entry points, shared packages, a central database package, documentation, infrastructure definitions and engineering automation.
+KAVENTRA uses one npm-workspaces monorepository orchestrated by Turborepo. The repository contains three separately deployable Next.js applications, one NestJS modular backend, independently runnable background-processing entry points, shared packages, a central database package, documentation, infrastructure definitions and engineering automation.
 
 The repository structure preserves the system's core boundaries:
 
@@ -1736,6 +1736,6 @@ The repository structure preserves the system's core boundaries:
 - Private object storage holds binaries while PostgreSQL controls ownership and access metadata.
 - CI, tests, migrations and deployment targets are reproducible and separately controlled.
 
-The purpose of the monorepository is not to make every part of TAVRYQO depend on every other part. It is to keep the platform in one maintainable codebase while making ownership, dependencies, deployment boundaries and security responsibilities explicit.
+The purpose of the monorepository is not to make every part of KAVENTRA depend on every other part. It is to keep the platform in one maintainable codebase while making ownership, dependencies, deployment boundaries and security responsibilities explicit.
 
-**This specification is the repository-level bridge between the TAVRYQO Technical Level Description and the actual source-code implementation.**
+**This specification is the repository-level bridge between the KAVENTRA Technical Level Description and the actual source-code implementation.**

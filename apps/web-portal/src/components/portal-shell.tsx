@@ -240,7 +240,7 @@ export function PortalShell({ organizationSlug, children }: PortalShellProps) {
             </button>
 
             <span className="text-xs font-bold tracking-tight text-[#7C857E] hidden sm:inline">
-              TAVRYQO CLIENT PORTAL
+              KAVENTRA CLIENT PORTAL
             </span>
             <span className="text-[#D7DDD7] hidden sm:inline">/</span>
 

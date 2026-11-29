@@ -1,5 +1,5 @@
 # ==============================================================================
-# TAVRYQO Organization Workspace (Next.js 14) Dockerfile
+# KAVENTRA Organization Workspace (Next.js 14) Dockerfile
 # ==============================================================================
 FROM node:20-alpine AS base
 WORKDIR /app

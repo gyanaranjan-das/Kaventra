@@ -28,7 +28,7 @@ export default function ClientPortalLoginPage() {
         <div className="space-y-2">
           <div className="inline-flex items-center gap-2 text-xs font-bold tracking-wider uppercase text-[#345CF5]">
             <span className="w-2 h-2 rounded-full bg-[#345CF5]" />
-            TAVRYQO Client Portal
+            KAVENTRA Client Portal
           </div>
           <h1 className="text-2xl font-bold text-[#202522] tracking-tight">Sign in to your portal</h1>
           <p className="text-xs text-[#59615C]">
@@ -71,7 +71,7 @@ export default function ClientPortalLoginPage() {
           <Link href="/accept-invite" className="text-[#345CF5] font-semibold hover:underline">
             Have an invitation link?
           </Link>
-          <span>Secured by TAVRYQO</span>
+          <span>Secured by KAVENTRA</span>
         </div>
       </div>
     </div>

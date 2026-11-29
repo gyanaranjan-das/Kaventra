@@ -1,11 +1,11 @@
-# TAVRYQO: Phase 5 Database Design & Architecture Canonical Blueprint
+# KAVENTRA: Phase 5 Database Design & Architecture Canonical Blueprint
 ### Document ID: TVQ-DB-001 | Status: Canonical Engineering Baseline
 ### Scope: 13 Schemas, 187 Reconciled Physical Tables, PostgreSQL 18 Engine, RLS, Prisma & Operations
 
 ---
 
 ## 1. Executive Summary & Technology Baseline
-This document establishes the definitive, production-ready database design and architectural baseline for **TAVRYQO** across all 13 chapters (05.01 through 05.13).
+This document establishes the definitive, production-ready database design and architectural baseline for **KAVENTRA** across all 13 chapters (05.01 through 05.13).
 
 ```
 +----------------------------------------------------------------------------------------------------+

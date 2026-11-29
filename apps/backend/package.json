@@ -2,7 +2,7 @@
   "name": "@tavryqo/backend",
   "version": "0.1.0",
   "private": true,
-  "description": "TAVRYQO Modular Monolith Backend API & Background Processing",
+  "description": "KAVENTRA Modular Monolith Backend API & Background Processing",
   "scripts": {
     "build": "nest build",
     "start": "nest start",

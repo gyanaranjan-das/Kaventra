@@ -6,7 +6,7 @@ import { CorrelationInterceptor } from './common/interceptors/correlation.interc
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
 
 async function bootstrap() {
-  const logger = new Logger('TAVRYQO-Bootstrap');
+  const logger = new Logger('KAVENTRA-Bootstrap');
   const app = await NestFactory.create(AppModule);
 
   // Global correlation interceptor and RFC 7807 problem details filter
@@ -35,7 +35,7 @@ async function bootstrap() {
 
   // OpenAPI 3.1 Swagger Documentation Setup
   const config = new DocumentBuilder()
-    .setTitle('TAVRYQO Modular Monolith API')
+    .setTitle('KAVENTRA Modular Monolith API')
     .setDescription('Enterprise multi-tenant project management, resource scheduling and collaboration SaaS API.')
     .setVersion('1.0.0')
     .addTag('Identity & Auth', 'Registration, login, sessions, and passkeys')
@@ -59,7 +59,7 @@ async function bootstrap() {
 
   const port = process.env.PORT || 4000;
   await app.listen(port);
-  logger.log(`TAVRYQO Modular Monolith API running on http://localhost:${port}/api/v1`);
+  logger.log(`KAVENTRA Modular Monolith API running on http://localhost:${port}/api/v1`);
   logger.log(`OpenAPI Swagger Documentation available at http://localhost:${port}/api/docs`);
 }
 

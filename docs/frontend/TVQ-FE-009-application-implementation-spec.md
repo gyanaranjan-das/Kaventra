@@ -1,4 +1,4 @@
-# TAVRYQO Application Implementation Specification
+# KAVENTRA Application Implementation Specification
 **Document ID:** TVQ-FE-009  
 **Version:** 1.0  
 **Status:** Frontend Implementation Blueprint  
@@ -7,7 +7,7 @@
 ---
 
 ## 1. Purpose & Scope
-This document translates TAVRYQO's product architecture, low-level designs (LLD), UI/UX Schema (TVQ-FE-001), and Application Flows (TVQ-FE-004) into an actionable, engineer-ready frontend implementation model.
+This document translates KAVENTRA's product architecture, low-level designs (LLD), UI/UX Schema (TVQ-FE-001), and Application Flows (TVQ-FE-004) into an actionable, engineer-ready frontend implementation model.
 
 It establishes:
 - Technology stack constraints, package dependencies, and monorepo boundaries.

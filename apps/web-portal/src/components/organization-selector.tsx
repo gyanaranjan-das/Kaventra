@@ -29,7 +29,7 @@ export function OrganizationSelectorView() {
           <div className="w-8 h-8 rounded-xl bg-[#345CF5] text-white font-bold text-xs flex items-center justify-center">
             TQ
           </div>
-          <span className="font-bold text-sm tracking-tight text-[#202522]">TAVRYQO Client Portal</span>
+          <span className="font-bold text-sm tracking-tight text-[#202522]">KAVENTRA Client Portal</span>
         </div>
 
         <div className="flex items-center gap-3 text-xs">

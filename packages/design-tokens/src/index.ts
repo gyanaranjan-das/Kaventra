@@ -1,5 +1,5 @@
 /**
- * TAVRYQO Canonical Design Tokens (TVQ-FE-001 Section 7 & TVQ-REP-001 Section 7.2)
+ * KAVENTRA Canonical Design Tokens (TVQ-FE-001 Section 7 & TVQ-REP-001 Section 7.2)
  * Light editorial SaaS with controlled brutalist structure (60/30/10 composition).
  */
 

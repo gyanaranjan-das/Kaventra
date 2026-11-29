@@ -21,11 +21,11 @@ export interface ProblemDetails {
     }>;
     errors?: Record<string, string[]>;
 }
-export declare class TavryqoApiError extends Error {
+export declare class KaventraApiError extends Error {
     readonly problem: ProblemDetails;
     constructor(problem: ProblemDetails);
 }
-export declare class TavryqoClient {
+export declare class KaventraClient {
     private baseUrl;
     private config;
     constructor(config: ApiClientConfig);
@@ -140,4 +140,4 @@ export declare class TavryqoClient {
         createReplayRequest: (dto: any) => Promise<any>;
     };
 }
-export declare const createApiClient: (config: ApiClientConfig) => TavryqoClient;
+export declare const createApiClient: (config: ApiClientConfig) => KaventraClient;

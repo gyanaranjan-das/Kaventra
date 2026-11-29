@@ -1,4 +1,4 @@
-# TAVRYQO Application Flow Specification
+# KAVENTRA Application Flow Specification
 **Document ID:** TVQ-FE-004  
 **Version:** 1.0  
 **Status:** Baseline User Journey & Business-Flow Specification  
@@ -7,7 +7,7 @@
 ---
 
 ## 1. Purpose & Scope
-This document specifies the end-to-end user journeys, state transitions, authentication resolution paths, and business execution workflows across the three TAVRYQO applications: **Organization Workspace**, **Client Portal**, and **Platform Super Admin**.
+This document specifies the end-to-end user journeys, state transitions, authentication resolution paths, and business execution workflows across the three KAVENTRA applications: **Organization Workspace**, **Client Portal**, and **Platform Super Admin**.
 
 It bridges high-level information architecture (TVQ-FE-001) and backend API/database contracts (TVQ-API-001 / Phase 5 DB) by formally capturing:
 - Entry point routing and principal resolution.
@@ -25,7 +25,7 @@ The server remains authoritative for authentication and scope. The client applic
 
 ```mermaid
 flowchart TD
-  A[Open TAVRYQO application] --> B{Authenticated session?}
+  A[Open KAVENTRA application] --> B{Authenticated session?}
   B -- No --> C[Sign in or register]
   C --> D{Authentication successful?}
   D -- No --> E[Show safe error or recovery path]

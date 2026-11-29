@@ -1,16 +1,16 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.createApiClient = exports.TavryqoClient = exports.TavryqoApiError = void 0;
-class TavryqoApiError extends Error {
+exports.createApiClient = exports.KaventraClient = exports.KaventraApiError = void 0;
+class KaventraApiError extends Error {
     problem;
     constructor(problem) {
         super(problem.detail || problem.title);
         this.problem = problem;
-        this.name = 'TavryqoApiError';
+        this.name = 'KaventraApiError';
     }
 }
-exports.TavryqoApiError = TavryqoApiError;
-class TavryqoClient {
+exports.KaventraApiError = KaventraApiError;
+class KaventraClient {
     baseUrl;
     config;
     constructor(config) {
@@ -66,7 +66,7 @@ class TavryqoClient {
                     detail: 'An unexpected API error occurred',
                 };
             }
-            throw new TavryqoApiError(problem);
+            throw new KaventraApiError(problem);
         }
         if (response.status === 204) {
             return {};
@@ -182,6 +182,6 @@ class TavryqoClient {
         createReplayRequest: (dto) => this.request('/api/v1/audit/event-replay-requests', { method: 'POST', body: JSON.stringify(dto) }),
     };
 }
-exports.TavryqoClient = TavryqoClient;
-const createApiClient = (config) => new TavryqoClient(config);
+exports.KaventraClient = KaventraClient;
+const createApiClient = (config) => new KaventraClient(config);
 exports.createApiClient = createApiClient;

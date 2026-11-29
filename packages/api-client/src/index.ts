@@ -20,14 +20,14 @@ export interface ProblemDetails {
   errors?: Record<string, string[]>;
 }
 
-export class TavryqoApiError extends Error {
+export class KaventraApiError extends Error {
   constructor(public readonly problem: ProblemDetails) {
     super(problem.detail || problem.title);
-    this.name = 'TavryqoApiError';
+    this.name = 'KaventraApiError';
   }
 }
 
-export class TavryqoClient {
+export class KaventraClient {
   private baseUrl: string;
   private config: ApiClientConfig;
 
@@ -93,7 +93,7 @@ export class TavryqoClient {
           detail: 'An unexpected API error occurred',
         };
       }
-      throw new TavryqoApiError(problem);
+      throw new KaventraApiError(problem);
     }
 
     if (response.status === 204) {
@@ -245,5 +245,5 @@ export class TavryqoClient {
   };
 }
 
-export const createApiClient = (config: ApiClientConfig) => new TavryqoClient(config);
+export const createApiClient = (config: ApiClientConfig) => new KaventraClient(config);
 

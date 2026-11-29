@@ -3,7 +3,7 @@ import './globals.css';
 import { AppProviders } from '../providers/app-providers';
 
 export const metadata: Metadata = {
-  title: 'TAVRYQO Workspace | Project & Delivery Operations',
+  title: 'KAVENTRA Workspace | Project & Delivery Operations',
   description: 'Enterprise multi-tenant workspace for internal project delivery and coordination.',
 };
 

@@ -622,7 +622,7 @@ export function PersonalSettingsCenter({
               <div className="space-y-8">
                 <SettingsSection
                   title="Theme"
-                  description="Choose how TAVRYQO looks. Changes preview immediately; click Save Changes to keep them."
+                  description="Choose how KAVENTRA looks. Changes preview immediately; click Save Changes to keep them."
                 >
                   <div className="grid gap-4 sm:grid-cols-3">
                     {(
@@ -809,7 +809,7 @@ export function PersonalSettingsCenter({
                       <option value="English (US)">English (US)</option>
                     </select>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Only English (US) is currently supported across the TAVRYQO workspace.
+                      Only English (US) is currently supported across the KAVENTRA workspace.
                     </p>
                   </div>
                 </SettingsSection>
@@ -942,7 +942,7 @@ export function PersonalSettingsCenter({
               <div className="space-y-8">
                 <SettingsSection
                   title="Delivery Channels"
-                  description="Control global notification channels across TAVRYQO."
+                  description="Control global notification channels across KAVENTRA."
                 >
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="flex cursor-pointer items-start justify-between rounded-xl border border-slate-200 p-4 dark:border-slate-700">
@@ -1147,7 +1147,7 @@ export function PersonalSettingsCenter({
               <div className="space-y-8">
                 <SettingsSection
                   title="Default Navigation"
-                  description="Choose where TAVRYQO opens when you sign in and your preferred project view."
+                  description="Choose where KAVENTRA opens when you sign in and your preferred project view."
                 >
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>

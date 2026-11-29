@@ -1,7 +1,7 @@
 # TVQ-RMP-001: Implementation Roadmap & Execution Specification
 
 - **Document ID:** TVQ-RMP-001
-- **Platform:** TAVRYQO Cloud OS (Multi-Tenant PMS SaaS)
+- **Platform:** KAVENTRA Cloud OS (Multi-Tenant PMS SaaS)
 - **Status:** APPROVED & ACTIVE
 - **Release Target:** Version 1.0.0 (General Availability)
 
@@ -9,7 +9,7 @@
 
 ## 1. Overview & Strategy Principles
 
-The TAVRYQO Project Management System (PMS) follows a phased, dependency-driven, and milestone-oriented implementation roadmap. The system encompasses three independently deployable Next.js frontend applications supported by a centralized modular monolith backend, PostgreSQL database, MinIO object storage, and Redis realtime infrastructure.
+The KAVENTRA Project Management System (PMS) follows a phased, dependency-driven, and milestone-oriented implementation roadmap. The system encompasses three independently deployable Next.js frontend applications supported by a centralized modular monolith backend, PostgreSQL database, MinIO object storage, and Redis realtime infrastructure.
 
 ### 1.1 Core Implementation Principles
 1. **Foundation First:** Infrastructure, repository configuration, database schema, and continuous integration pipelines are established prior to feature implementation.

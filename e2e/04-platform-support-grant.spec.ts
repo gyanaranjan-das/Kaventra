@@ -5,7 +5,7 @@ test.describe('TVQ-FE-004 Flow 14: Platform Super Admin Support Access Grant Flo
     await page.goto('http://localhost:3002');
 
     // 1. Verify Privileged Operator Console branding
-    await expect(page.locator('text=TAVRYQO PLATFORM ADMIN')).toBeVisible();
+    await expect(page.locator('text=KAVENTRA PLATFORM ADMIN')).toBeVisible();
     await expect(page.locator('text=PRIVILEGED OPERATOR CONSOLE')).toBeVisible();
 
     // 2. Click Authorize & Activate Time-Bound Grant

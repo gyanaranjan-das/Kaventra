@@ -1,5 +1,5 @@
 -- ============================================================================
--- TAVRYQO: CANONICAL DATABASE MIGRATION BASELINE
+-- KAVENTRA: CANONICAL DATABASE MIGRATION BASELINE
 -- Migration ID: 202611240001_initial_baseline
 -- ============================================================================
 

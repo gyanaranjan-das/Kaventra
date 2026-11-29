@@ -3,7 +3,7 @@ import './globals.css';
 import { AppProviders } from '../providers/app-providers';
 
 export const metadata: Metadata = {
-  title: 'TAVRYQO Client Portal | Deliverables & Milestone Approvals',
+  title: 'KAVENTRA Client Portal | Deliverables & Milestone Approvals',
   description: 'External client portal for project deliverables, review cycles, and approval tracking.',
 };
 

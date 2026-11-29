@@ -1,4 +1,4 @@
-# TAVRYQO Infrastructure Architecture (TVQ-REP-001)
+# KAVENTRA Infrastructure Architecture (TVQ-REP-001)
 
 This directory organizes infrastructure-as-code, deployment manifests, container definitions, and operational monitoring configurations according to the canonical monorepo specification.
 

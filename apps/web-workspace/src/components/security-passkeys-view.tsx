@@ -29,7 +29,7 @@ export function SecurityPasskeysView({
   isRegisteringKey,
   onRegisterPasskey,
 }: SecurityPasskeysViewProps) {
-  const [tavryqoAuthEnabled, setTavryqoAuthEnabled] = useState(false);
+  const [tavryqoAuthEnabled, setKaventraAuthEnabled] = useState(false);
   const [totpEnabled, setTotpEnabled] = useState(true);
   const [smsEnabled, setSmsEnabled] = useState(false);
 
@@ -53,7 +53,7 @@ export function SecurityPasskeysView({
     {
       id: 'sess-3',
       device: 'iPhone 15 Pro',
-      browser: 'TAVRYQO iOS App',
+      browser: 'KAVENTRA iOS App',
       location: 'Mumbai, IN',
       lastActive: 'Yesterday',
       isCurrent: false,
@@ -208,7 +208,7 @@ export function SecurityPasskeysView({
           <div className="border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="max-w-xl">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-slate-900">TAVRYQO Push Authenticator</span>
+                <span className="text-xs font-bold text-slate-900">KAVENTRA Push Authenticator</span>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">
                   RECOMMENDED
                 </span>
@@ -221,7 +221,7 @@ export function SecurityPasskeysView({
               </p>
             </div>
             <button
-              onClick={() => setTavryqoAuthEnabled(!tavryqoAuthEnabled)}
+              onClick={() => setKaventraAuthEnabled(!tavryqoAuthEnabled)}
               className="px-4 py-1.5 rounded-full bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold"
             >
               {tavryqoAuthEnabled ? 'Disable' : 'Set up'}

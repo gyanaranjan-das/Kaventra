@@ -40,7 +40,7 @@ export class PlatformService {
     });
     if (!operator || !operator.isPlatformAdmin) {
       this.logger.warn(`Unauthorized support grant attempt by user ${operatorUserId}`);
-      throw new ForbiddenException('Actor is not authorized as a TAVRYQO Platform Operator');
+      throw new ForbiddenException('Actor is not authorized as a KAVENTRA Platform Operator');
     }
 
     const expiresAt = new Date(Date.now() + dto.durationMinutes * 60 * 1000);
@@ -301,7 +301,7 @@ export class PlatformService {
       where: { id: operatorUserId },
     });
     if (!operator || !operator.isPlatformAdmin) {
-      throw new ForbiddenException('Actor is not authorized as a TAVRYQO Platform Operator');
+      throw new ForbiddenException('Actor is not authorized as a KAVENTRA Platform Operator');
     }
 
     const startTime = Date.now();
@@ -424,7 +424,7 @@ export class PlatformService {
    */
   async getQualityGates() {
     return {
-      releaseIdentifier: 'TAVRYQO-REL-2026.11-PROD-CANDIDATE',
+      releaseIdentifier: 'KAVENTRA-REL-2026.11-PROD-CANDIDATE',
       platformVersion: '1.0.0',
       status: 'READY_FOR_DEPLOYMENT',
       asOf: new Date().toISOString(),

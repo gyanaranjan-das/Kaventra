@@ -1,4 +1,4 @@
-name: TAVRYQO Enterprise Monorepo CI
+name: KAVENTRA Enterprise Monorepo CI
 
 on:
   push:

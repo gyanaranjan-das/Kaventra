@@ -4,7 +4,7 @@ import * as argon2 from 'argon2';
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('Seeding TAVRYQO canonical development environment...');
+  console.log('Seeding KAVENTRA canonical development environment...');
 
   // 1. Seed or resolve primary user
   const passwordHash = await argon2.hash('SuperSecretPassword123!');

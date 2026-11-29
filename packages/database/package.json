@@ -2,7 +2,7 @@
   "name": "@tavryqo/database",
   "version": "0.1.0",
   "private": true,
-  "description": "Canonical database client, Prisma schemas, and migrations for TAVRYQO",
+  "description": "Canonical database client, Prisma schemas, and migrations for KAVENTRA",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {

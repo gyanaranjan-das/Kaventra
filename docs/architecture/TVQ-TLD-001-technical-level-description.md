@@ -1,4 +1,4 @@
-# TAVRYQO
+# KAVENTRA
 
 # Technical Level Description
 
@@ -10,7 +10,7 @@
 
 | Field | Description |
 |---|---|
-| Project | TAVRYQO |
+| Project | KAVENTRA |
 | Document | Technical Level Description (TLD) |
 | Document ID | TVQ-TLD-001 |
 | Version | 1.0 |
@@ -19,15 +19,15 @@
 | Product category | Multi-tenant project management and collaboration SaaS |
 | Applications | Organization Workspace, Client Portal, Platform Super Admin |
 | Intended audience | Software architects, backend engineers, frontend engineers, database engineers, security engineers, QA, DevOps and operations |
-| Parent document | TAVRYQO Project-Level Description |
+| Parent document | KAVENTRA Project-Level Description |
 
-> **Status and interpretation:** This document describes the intended technical architecture and the recommended external-provider configuration for TAVRYQO. It is an engineering specification, not evidence that the software, cloud accounts, provider integrations or production infrastructure have already been deployed. Existing approved architecture decisions take precedence. Items explicitly marked **TBD** are not silently resolved by this document. API credentials listed below are names and types only. No real secret values belong in this file.
+> **Status and interpretation:** This document describes the intended technical architecture and the recommended external-provider configuration for KAVENTRA. It is an engineering specification, not evidence that the software, cloud accounts, provider integrations or production infrastructure have already been deployed. Existing approved architecture decisions take precedence. Items explicitly marked **TBD** are not silently resolved by this document. API credentials listed below are names and types only. No real secret values belong in this file.
 
 ---
 
 # 1. Purpose and scope
 
-This document translates the TAVRYQO Project-Level Description into a technical solution baseline. It explains how the platform is intended to be structured, how its applications communicate, how business domains own data, how authentication and tenant isolation are enforced, how external services are integrated, and how the system is built, tested, deployed and operated.
+This document translates the KAVENTRA Project-Level Description into a technical solution baseline. It explains how the platform is intended to be structured, how its applications communicate, how business domains own data, how authentication and tenant isolation are enforced, how external services are integrated, and how the system is built, tested, deployed and operated.
 
 The Technical Level Description covers:
 
@@ -85,7 +85,7 @@ The solution must meet the following technical objectives.
 | Realtime support | Use WebSockets for selected live collaboration and notification use cases. |
 | Reliable async processing | Use durable Outbox/Inbox patterns, retries, idempotency and recoverable worker leases. |
 | File security | Keep binaries private and make PostgreSQL metadata and authorization authoritative. |
-| Credential security | Separate platform secrets, provider credentials, workflow secrets and TAVRYQO-issued API credentials. |
+| Credential security | Separate platform secrets, provider credentials, workflow secrets and KAVENTRA-issued API credentials. |
 | Commercial enforcement | Keep entitlements and usage limits separate from authorization permissions. |
 | Operability | Provide logs, metrics, traces, health checks, alerts, backups and tested recovery procedures. |
 | Maintainability | Use strict TypeScript, repeatable migrations, module-owned repositories and automated tests. |
@@ -94,7 +94,7 @@ The solution must meet the following technical objectives.
 
 # 3. System context
 
-TAVRYQO consists of three user-facing applications, one shared backend platform, independently runnable worker processes, persistent data services and external service integrations.
+KAVENTRA consists of three user-facing applications, one shared backend platform, independently runnable worker processes, persistent data services and external service integrations.
 
 ## 3.1 User-facing applications
 
@@ -102,13 +102,13 @@ TAVRYQO consists of three user-facing applications, one shared backend platform,
 |---|---|---|---|
 | Organization Workspace | `app.tavryqo.com` | Personal users, organization owners/admins, workspace members, teams and project participants | Internal customer workspace application |
 | Client Portal | `portal.tavryqo.com` | Invited client contacts, client administrators, reviewers and viewers | External client-facing application with dedicated client DTOs and authorization |
-| Platform Super Admin | `admin.tavryqo.com` | Authorized TAVRYQO platform operators | Privileged platform-operations application |
+| Platform Super Admin | `admin.tavryqo.com` | Authorized KAVENTRA platform operators | Privileged platform-operations application |
 
 The hostnames are the intended address convention. DNS, certificates, deployment routing and environment-specific hostnames are defined in the infrastructure configuration.
 
 ## 3.2 External system context
 
-TAVRYQO is expected to communicate with the following external systems through backend-owned integration adapters:
+KAVENTRA is expected to communicate with the following external systems through backend-owned integration adapters:
 
 - Resend for transactional email delivery.
 - Cloudflare R2 for private object storage.
@@ -127,7 +127,7 @@ TAVRYQO is expected to communicate with the following external systems through b
 - MSG91 for optional transactional SMS.
 - Cloudflare for DNS, CDN and web security services.
 
-Only registered and implemented provider capabilities are exposed in the product. Provider registration does not imply that every endpoint or feature offered by that provider is supported by TAVRYQO.
+Only registered and implemented provider capabilities are exposed in the product. Provider registration does not imply that every endpoint or feature offered by that provider is supported by KAVENTRA.
 
 ## 3.3 Context diagram
 
@@ -137,7 +137,7 @@ flowchart TB
     C[Invited client contacts] --> CP[Client Portal]
     P[Platform operators] --> SA[Platform Super Admin]
 
-    OW --> API[TAVRYQO API and realtime layer]
+    OW --> API[KAVENTRA API and realtime layer]
     CP --> API
     SA --> API
 
@@ -201,7 +201,7 @@ Provider keys, OAuth refresh tokens, private keys, payment secrets, encryption m
 # 5. Logical architecture
 
 ```text
-TAVRYQO PLATFORM
+KAVENTRA PLATFORM
 |
 +-- Frontend applications
 |   +-- Organization Workspace (Next.js)
@@ -543,15 +543,15 @@ The primary application API uses REST over HTTPS with a versioned path conventio
 | Caller | Authentication mechanism |
 |---|---|
 | Browser applications | Approved opaque session mechanism and secure cookies |
-| External customer applications | TAVRYQO-issued scoped API credentials |
+| External customer applications | KAVENTRA-issued scoped API credentials |
 | OAuth integrations | Provider-issued OAuth tokens obtained after consent |
 | Incoming provider webhooks | Provider-specific signature verification and replay/deduplication checks |
-| Outbound TAVRYQO webhooks | Per-subscription TAVRYQO signing secret |
+| Outbound KAVENTRA webhooks | Per-subscription KAVENTRA signing secret |
 | Internal workers | Narrow service identity and trusted worker execution context |
 
-## 10.4 TAVRYQO-issued API credentials
+## 10.4 KAVENTRA-issued API credentials
 
-TAVRYQO API credentials authenticate external applications to TAVRYQO. They are not the same as credentials TAVRYQO uses to access Google, Slack or another provider.
+KAVENTRA API credentials authenticate external applications to KAVENTRA. They are not the same as credentials KAVENTRA uses to access Google, Slack or another provider.
 
 Requirements:
 
@@ -564,7 +564,7 @@ Requirements:
 - Invalidate applicable authentication/cache state after revocation.
 - Never issue tenant API credentials with platform privileges through ordinary user flows.
 
-No permanent global `TAVRYQO_API_KEY` environment variable is required. Credentials are created per owner and stored in the database using the approved API credential schema.
+No permanent global `KAVENTRA_API_KEY` environment variable is required. Credentials are created per owner and stored in the database using the approved API credential schema.
 
 ## 10.5 OpenAPI
 
@@ -661,23 +661,23 @@ R2 requires an account identifier, bucket, S3 endpoint, Access Key ID and Secret
 
 # 13. External providers and API credentials
 
-This section records the recommended provider lineup for TAVRYQO. It distinguishes global TAVRYQO application credentials from customer-specific credentials created when a customer connects an external service.
+This section records the recommended provider lineup for KAVENTRA. It distinguishes global KAVENTRA application credentials from customer-specific credentials created when a customer connects an external service.
 
 ## 13.1 Credential categories
 
 | Category | Meaning | Storage rule |
 |---|---|---|
-| Platform provider credential | TAVRYQO's own application key or OAuth client credential used to call a provider | Server-side secret manager; rotate and scope per environment |
+| Platform provider credential | KAVENTRA's own application key or OAuth client credential used to call a provider | Server-side secret manager; rotate and scope per environment |
 | Customer integration credential | OAuth access/refresh token or provider credential obtained for one customer connection | Encrypt and store against the specific integration connection; never share across tenants |
-| TAVRYQO API credential | A credential issued by TAVRYQO to an external application | Show once; store verifier hash and metadata in PostgreSQL |
-| Webhook signing secret | Secret used to sign outgoing TAVRYQO webhook payloads | Generate per webhook subscription and store encrypted for signing |
+| KAVENTRA API credential | A credential issued by KAVENTRA to an external application | Show once; store verifier hash and metadata in PostgreSQL |
+| Webhook signing secret | Secret used to sign outgoing KAVENTRA webhook payloads | Generate per webhook subscription and store encrypted for signing |
 | Automation secret | Secret supplied for a specific automation workflow | Store in the separate automation secret model with workflow scope |
 | Infrastructure credential | Database, cache, storage, cloud, deployment or secret-manager authentication | Inject at runtime from the secret manager or workload identity |
 | Public configuration | Non-secret identifiers, public keys, DSNs or host values intended for browser use | May be exposed only where provider documentation explicitly defines them as public |
 
 ## 13.2 Selected provider register
 
-| Capability | Selected provider | Credential model | Use in TAVRYQO |
+| Capability | Selected provider | Credential model | Use in KAVENTRA |
 |---|---|---|---|
 | Transactional email | Resend | Restricted API key and verified sending domain | Verification, invitations, password resets and transactional notifications |
 | Object storage | Cloudflare R2 | S3-compatible Access Key ID and Secret Access Key | Private documents, attachments, deliverables and file versions |
@@ -712,7 +712,7 @@ EMAIL_REPLY_TO=
 
 - Create separate development, staging and production API keys.
 - Use a sending-only key rather than full-access permissions for the runtime mail dispatcher.
-- Restrict the key to the verified TAVRYQO sending domain where supported.
+- Restrict the key to the verified KAVENTRA sending domain where supported.
 - Verify the sending domain and configure the DNS authentication records required by Resend, including SPF and DKIM. Configure DMARC as part of the domain email policy.
 - Keep the API key on the backend and in the notification worker only.
 - Do not send email from a browser application directly using the provider key.
@@ -815,7 +815,7 @@ OPENAI_MODEL=
 
 Use a project-scoped service account for deployed backend workloads rather than an individual developer's personal key. Limit permissions and usage to the required project. Separate development and production projects or service accounts where practical. The model identifier is configuration and can be changed without modifying domain modules.
 
-AI requests must pass through a TAVRYQO-owned AI provider adapter. AI output is untrusted input and must not bypass authorization, validation, approval or business rules. Do not send unnecessary customer personal data or confidential records to the provider. Apply data minimization and appropriate provider account settings before production use.
+AI requests must pass through a KAVENTRA-owned AI provider adapter. AI output is untrusted input and must not bypass authorization, validation, approval or business rules. Do not send unnecessary customer personal data or confidential records to the provider. Apply data minimization and appropriate provider account settings before production use.
 
 See [OpenAI API keys and service accounts](https://developers.openai.com/api/docs/guides/api-keys) and [project API key management](https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform).
 
@@ -831,7 +831,7 @@ GOOGLE_OAUTH_REDIRECT_URI=
 
 The OAuth Client ID is an application identifier. The Client Secret is backend-only. The redirect URI must exactly match a registered URI in the Google Cloud project.
 
-Enable only the Google APIs TAVRYQO implements. Request minimum scopes and use incremental authorization where appropriate. A customer authorizes the TAVRYQO app; Google then issues customer-specific tokens. Store the access token and refresh token encrypted against that customer's integration connection. Do not place customer tokens in global environment variables.
+Enable only the Google APIs KAVENTRA implements. Request minimum scopes and use incremental authorization where appropriate. A customer authorizes the KAVENTRA app; Google then issues customer-specific tokens. Store the access token and refresh token encrypted against that customer's integration connection. Do not place customer tokens in global environment variables.
 
 See [Google OAuth 2.0 for Web Server Applications](https://developers.google.com/identity/protocols/oauth2/web-server).
 
@@ -898,7 +898,7 @@ HUBSPOT_CLIENT_SECRET=
 HUBSPOT_REDIRECT_URI=
 ```
 
-Use a public OAuth app for customer-authorized multi-account CRM integration. Do not use one private-app token as a shared credential for every TAVRYQO customer. Each connected HubSpot account has its own granted scopes and token lifecycle. Store its refresh/access credentials encrypted against the integration connection.
+Use a public OAuth app for customer-authorized multi-account CRM integration. Do not use one private-app token as a shared credential for every KAVENTRA customer. Each connected HubSpot account has its own granted scopes and token lifecycle. Store its refresh/access credentials encrypted against the integration connection.
 
 **Version requirement:** New HubSpot integrations should use the current date-versioned OAuth API rather than building against the legacy v1 token endpoints. HubSpot announced deprecation of the legacy v1 OAuth endpoints effective February 16, 2027. At the time of this document, its changelog identifies the newer date-versioned endpoint family, including `POST /oauth/2026-03/token`, introspection and revoke operations. Recheck the latest HubSpot API documentation immediately before implementation because OAuth endpoint versions may evolve.
 
@@ -943,7 +943,7 @@ NEXT_PUBLIC_POSTHOG_HOST=
 POSTHOG_PERSONAL_API_KEY=
 ```
 
-The PostHog project API key used by browser SDKs to send events is designed to be public. A personal API key is a privileged credential for private PostHog API operations and must remain server-side. Do not include a personal API key in frontend bundles. Only configure it if TAVRYQO actually needs to query or administer PostHog through its private API.
+The PostHog project API key used by browser SDKs to send events is designed to be public. A personal API key is a privileged credential for private PostHog API operations and must remain server-side. Do not include a personal API key in frontend bundles. Only configure it if KAVENTRA actually needs to query or administer PostHog through its private API.
 
 Configure PII masking and event-property minimization before enabling session replay or capturing sensitive application screens. See [PostHog feature flag installation and project key explanation](https://posthog.com/docs/feature-flags/installation) and [PostHog API authentication](https://posthog.com/docs/api).
 
@@ -974,7 +974,7 @@ CLOUDFLARE_ZONE_ID=
 CLOUDFLARE_ACCOUNT_ID=
 ```
 
-Use a scoped API token, ideally account-owned for automation, with only the required zone and DNS permissions. Do not use the Global API Key for application automation. Zone and Account IDs are identifiers; the API Token is secret. If DNS is configured manually in the Cloudflare dashboard, TAVRYQO does not need a runtime Cloudflare API token.
+Use a scoped API token, ideally account-owned for automation, with only the required zone and DNS permissions. Do not use the Global API Key for application automation. Zone and Account IDs are identifiers; the API Token is secret. If DNS is configured manually in the Cloudflare dashboard, KAVENTRA does not need a runtime Cloudflare API token.
 
 See [Cloudflare API token creation](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/) and [Cloudflare API overview](https://developers.cloudflare.com/api/overview/).
 
@@ -1167,15 +1167,15 @@ CLOUDFLARE_ACCOUNT_ID=
 
 # 15. Customer-specific integration credential lifecycle
 
-Global OAuth application credentials identify TAVRYQO to the provider. They do not grant TAVRYQO access to every customer's account.
+Global OAuth application credentials identify KAVENTRA to the provider. They do not grant KAVENTRA access to every customer's account.
 
 For each customer integration:
 
-1. An authorized TAVRYQO user selects a registered provider.
+1. An authorized KAVENTRA user selects a registered provider.
 2. The backend checks whether the actor can create a connection for the selected owner type.
 3. The backend creates a short-lived OAuth state record and redirects the user to the provider.
 4. The provider asks the customer to consent to the requested scopes.
-5. The provider redirects to TAVRYQO's registered callback.
+5. The provider redirects to KAVENTRA's registered callback.
 6. The backend validates state and exchanges the authorization code using the server-side client credential.
 7. The backend validates the granted scopes and provider identity.
 8. Access and refresh tokens are encrypted and stored against the integration connection.
@@ -1227,9 +1227,9 @@ For credentials with one-time display, the secret must be captured securely at c
 
 ## 16.5 Internal generated secrets
 
-TAVRYQO generates several internal credentials at runtime or during setup:
+KAVENTRA generates several internal credentials at runtime or during setup:
 
-- TAVRYQO API credentials for external API clients.
+- KAVENTRA API credentials for external API clients.
 - Outbound webhook signing secrets per subscription.
 - Automation workflow secrets.
 - Opaque session tokens and session verifiers.
@@ -1677,7 +1677,7 @@ The following links are primary provider references for the selected external cr
 
 ---
 
-# 28. Relationship to the remaining TAVRYQO documentation
+# 28. Relationship to the remaining KAVENTRA documentation
 
 This Technical Level Description is the technical bridge between the Project-Level Description and the implementation-specific documents.
 
@@ -1704,9 +1704,9 @@ This Technical Level Description is the technical bridge between the Project-Lev
 
 # 29. Technical summary
 
-TAVRYQO is technically designed as a multi-tenant SaaS with three separately deployable Next.js applications, a NestJS modular-monolith backend, REST and WebSocket interfaces, PostgreSQL as the authoritative relational store, Prisma for primary data access, Redis for cache/coordination/ephemeral state, private S3-compatible object storage, and durable asynchronous processing built around a transactional Outbox and idempotent consumers.
+KAVENTRA is technically designed as a multi-tenant SaaS with three separately deployable Next.js applications, a NestJS modular-monolith backend, REST and WebSocket interfaces, PostgreSQL as the authoritative relational store, Prisma for primary data access, Redis for cache/coordination/ephemeral state, private S3-compatible object storage, and durable asynchronous processing built around a transactional Outbox and idempotent consumers.
 
-The backend is divided into business domains with explicit ownership. Authentication, authorization, tenant isolation and commercial entitlements are separate concerns. Client-facing information is intentionally projected and shared. Platform personnel do not receive automatic access to customer data. Provider credentials, customer integration tokens, automation secrets, TAVRYQO-issued API credentials and infrastructure secrets have distinct lifecycles and storage controls.
+The backend is divided into business domains with explicit ownership. Authentication, authorization, tenant isolation and commercial entitlements are separate concerns. Client-facing information is intentionally projected and shared. Platform personnel do not receive automatic access to customer data. Provider credentials, customer integration tokens, automation secrets, KAVENTRA-issued API credentials and infrastructure secrets have distinct lifecycles and storage controls.
 
 The selected external-service baseline is Resend, Cloudflare R2, Razorpay, Infisical, AWS KMS, OpenAI, Google Cloud OAuth, Microsoft Entra, Slack, GitHub Apps, HubSpot OAuth, Cloudflare Turnstile, Sentry, PostHog, MSG91 and Cloudflare DNS/CDN. These services are integrated through backend adapters and secret-management boundaries. Only public identifiers explicitly designed for browser use may be exposed to frontend applications.
 

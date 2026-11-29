@@ -1,5 +1,5 @@
 # ==============================================================================
-# TAVRYQO Modular Monolith Backend Dockerfile
+# KAVENTRA Modular Monolith Backend Dockerfile
 # ==============================================================================
 FROM node:20-alpine AS base
 WORKDIR /app
