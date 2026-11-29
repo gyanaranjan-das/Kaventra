@@ -1378,7 +1378,7 @@ export default function WorkspaceHomePage() {
         {activeTab === 'settings' && (
           <div className="p-6">
             <SettingsView
-              workspaceId={activeWorkspaceId || 'ws-acme-core'}
+              workspaceId="ws-acme-core"
               workspaceName={activeWorkspaceName}
               isAdmin={
                 userRoles.includes('ORGANIZATION_OWNER') ||

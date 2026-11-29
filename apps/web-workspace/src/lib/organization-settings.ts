@@ -31,6 +31,44 @@ export type IntegrationItem = {
   endpointHint?: string;
 };
 
+export type WorkspaceConfigState = {
+  details: {
+    id: string;
+    name: string;
+    description: string;
+    icon: string;
+    primaryAdmin: string;
+    status: 'Active' | 'Archived';
+    createdAt: string;
+  };
+  workingPreferences: {
+    workingDays: string[];
+    workingHoursStart: string;
+    workingHoursEnd: string;
+    timezone: string;
+    weekendDefinition: 'Saturday and Sunday' | 'Friday and Saturday' | 'Sunday only';
+    defaultCalendar: 'Organization Calendar' | 'Regional Standard Calendar';
+    holidays: Array<{ id: string; date: string; name: string }>;
+  };
+  projectDefaults: {
+    defaultProjectStatus: 'Planned' | 'Active' | 'On Hold';
+    defaultProjectTemplate: 'Standard Delivery' | 'Software Sprint' | 'Client Retainer' | 'Marketing Campaign';
+    defaultTaskPriority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+    defaultTaskView: 'overview' | 'kanban' | 'gantt' | 'capacity';
+    defaultProjectVisibility: 'Workspace Team' | 'Organization Wide' | 'Private';
+    autoCreateMilestones: boolean;
+    autoAssignCreator: boolean;
+  };
+  workflowConfiguration: {
+    workflowTemplate: 'Default Task Workflow' | 'Engineering Kanban' | 'Client Review Pipeline';
+    taskStatuses: WorkflowStageStatus[];
+    projectStatuses: string[];
+    priorityLevels: string[];
+    requireReviewBeforeDone: boolean;
+    allowReopenFromDone: boolean;
+  };
+};
+
 export interface OrganizationSettingsState {
   general: {
     name: string;
@@ -59,46 +97,7 @@ export interface OrganizationSettingsState {
     tagline: string;
     showLogoInClientPortal: boolean;
   };
-  workspaces: Record<
-    string,
-    {
-      details: {
-        id: string;
-        name: string;
-        description: string;
-        icon: string;
-        primaryAdmin: string;
-        status: 'Active' | 'Archived';
-        createdAt: string;
-      };
-      workingPreferences: {
-        workingDays: string[];
-        workingHoursStart: string;
-        workingHoursEnd: string;
-        timezone: string;
-        weekendDefinition: 'Saturday and Sunday' | 'Friday and Saturday' | 'Sunday only';
-        defaultCalendar: 'Organization Calendar' | 'Regional Standard Calendar';
-        holidays: Array<{ id: string; date: string; name: string }>;
-      };
-      projectDefaults: {
-        defaultProjectStatus: 'Planned' | 'Active' | 'On Hold';
-        defaultProjectTemplate: 'Standard Delivery' | 'Software Sprint' | 'Client Retainer' | 'Marketing Campaign';
-        defaultTaskPriority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
-        defaultTaskView: 'overview' | 'kanban' | 'gantt' | 'capacity';
-        defaultProjectVisibility: 'Workspace Team' | 'Organization Wide' | 'Private';
-        autoCreateMilestones: boolean;
-        autoAssignCreator: boolean;
-      };
-      workflowConfiguration: {
-        workflowTemplate: 'Default Task Workflow' | 'Engineering Kanban' | 'Client Review Pipeline';
-        taskStatuses: WorkflowStageStatus[];
-        projectStatuses: string[];
-        priorityLevels: string[];
-        requireReviewBeforeDone: boolean;
-        allowReopenFromDone: boolean;
-      };
-    }
-  >;
+  workspaces: Record<string, WorkspaceConfigState>;
   integrations: IntegrationItem[];
   dataGovernance: {
     retentionPeriod: '90 days' | '180 days' | '365 days' | '7 years';
@@ -112,7 +111,10 @@ export interface OrganizationSettingsState {
 
 export const ORG_TIMEZONES = IANA_TIMEZONES;
 
-export function createDefaultWorkspaceConfig(workspaceId: string, workspaceName: string) {
+export function createDefaultWorkspaceConfig(
+  workspaceId: string,
+  workspaceName: string
+): WorkspaceConfigState {
   return {
     details: {
       id: workspaceId,
