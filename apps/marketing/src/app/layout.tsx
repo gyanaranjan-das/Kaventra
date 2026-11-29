@@ -32,8 +32,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${plusJakarta.variable}`}>
-      <body className="flex min-h-screen flex-col bg-white font-sans text-[#171A2B]">
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${plusJakarta.variable}`}>
+      <body suppressHydrationWarning className="flex min-h-screen flex-col bg-white font-sans text-[#171A2B]">
         <MarketingHeader />
         <main className="flex-1">{children}</main>
         <MarketingFooter />
