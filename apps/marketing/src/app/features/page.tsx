@@ -57,7 +57,7 @@ const FEATURE_SECTIONS = [
 export default function FeaturesPage() {
   return (
     <div className="py-16 sm:py-20">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-[1680px] px-4 sm:px-8 lg:px-12 xl:px-16">
         <div className="max-w-3xl">
           <p className="text-xs font-semibold uppercase tracking-wider text-[#6D3DF5]">Features</p>
           <h1 className="mt-2 text-4xl font-bold tracking-tight text-[#15172A]">

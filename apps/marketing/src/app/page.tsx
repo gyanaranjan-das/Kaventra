@@ -34,7 +34,7 @@ export default function HomePage() {
     <div>
       {/* Hero */}
       <section className="border-b border-[#E7E9F0] bg-gradient-to-b from-[#F7F8FC] to-white py-20 sm:py-24">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-[1680px] px-4 sm:px-8 lg:px-12 xl:px-16">
           <div className="mx-auto max-w-3xl text-center">
             <span className="inline-flex items-center gap-2 rounded-full border border-[#E7E9F0] bg-white px-3.5 py-1 text-xs font-semibold text-[#6D3DF5]">
               Multi-Tenant Project &amp; Client Delivery Platform
@@ -71,7 +71,7 @@ export default function HomePage() {
 
       {/* Problem & Solution */}
       <section className="py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-[1680px] px-4 sm:px-8 lg:px-12 xl:px-16">
           <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-[#6D3DF5]">
@@ -110,7 +110,7 @@ export default function HomePage() {
 
       {/* Core Capabilities */}
       <section className="border-y border-[#E7E9F0] bg-[#F7F8FC]/60 py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-[1680px] px-4 sm:px-8 lg:px-12 xl:px-16">
           <div className="max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#6D3DF5]">
               Core Capabilities
@@ -142,7 +142,7 @@ export default function HomePage() {
 
       {/* Three Connected Applications */}
       <section className="py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-[1680px] px-4 sm:px-8 lg:px-12 xl:px-16">
           <div className="mx-auto max-w-2xl text-center">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#6D3DF5]">
               Three Connected Applications
@@ -185,7 +185,7 @@ export default function HomePage() {
 
       {/* How KAVENTRA Works */}
       <section className="border-y border-[#E7E9F0] bg-[#15172A] py-20 text-white">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-[1680px] px-4 sm:px-8 lg:px-12 xl:px-16">
           <div className="max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-wider text-[#A78BFA]">
               How KAVENTRA Works
@@ -225,7 +225,7 @@ export default function HomePage() {
 
       {/* Integrations & Security */}
       <section className="py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-[1680px] px-4 sm:px-8 lg:px-12 xl:px-16">
           <div className="grid gap-10 lg:grid-cols-2">
             <div className="rounded-2xl border border-[#E7E9F0] bg-white p-8">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6D3DF5]/10 text-[#6D3DF5]">
@@ -283,7 +283,7 @@ export default function HomePage() {
 
       {/* Pricing Preview */}
       <section className="border-y border-[#E7E9F0] bg-[#F7F8FC]/60 py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-[1680px] px-4 sm:px-8 lg:px-12 xl:px-16">
           <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-[#6D3DF5]">

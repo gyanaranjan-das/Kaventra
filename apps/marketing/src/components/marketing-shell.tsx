@@ -12,7 +12,7 @@ export function MarketingHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E7E9F0] bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 w-full max-w-[1680px] items-center justify-between px-4 sm:px-8 lg:px-12 xl:px-16">
         <Link href="/" className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#6D3DF5] text-sm font-bold text-white">
             K
@@ -115,7 +115,7 @@ export function MarketingHeader() {
 export function MarketingFooter() {
   return (
     <footer className="border-t border-[#E7E9F0] bg-[#F7F8FC]">
-      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-[1680px] px-4 py-14 sm:px-8 lg:px-12 xl:px-16">
         <div className="grid gap-10 md:grid-cols-6">
           <div className="md:col-span-2">
             <Link href="/" className="flex items-center gap-2.5">
