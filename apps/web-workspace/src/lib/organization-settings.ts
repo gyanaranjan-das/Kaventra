@@ -93,6 +93,7 @@ export interface OrganizationSettingsState {
     avatarUrl: string | null;
     accentColor: string;
     secondaryColor: string;
+    supportingColor: string;
     typographyPreset: 'Inter Editorial' | 'Plus Jakarta Sans' | 'System Geometric';
     tagline: string;
     showLogoInClientPortal: boolean;
@@ -187,6 +188,7 @@ export const DEFAULT_ORGANIZATION_SETTINGS: OrganizationSettingsState = {
     avatarUrl: null,
     accentColor: '#345CF5',
     secondaryColor: '#0F172A',
+    supportingColor: '#F4F5FA',
     typographyPreset: 'Inter Editorial',
     tagline: 'Modern project delivery and client collaboration',
     showLogoInClientPortal: true,

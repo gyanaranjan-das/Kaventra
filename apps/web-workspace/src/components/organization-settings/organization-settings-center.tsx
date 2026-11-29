@@ -47,6 +47,7 @@ interface OrganizationSettingsCenterProps {
   isAdmin?: boolean;
   workspaceId?: string;
   workspaceName?: string;
+  onNavigateTab?: (tab: 'team' | 'security') => void;
 }
 
 type CategoryMeta = {
@@ -140,10 +141,51 @@ function isValidCategory(value: string | null): value is OrgSettingsCategoryId {
   return CATEGORIES.some((c) => c.id === value);
 }
 
+function getRelativeLuminance(hex: string): number {
+  const clean = hex.replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return 0.2;
+  const rgb = [0, 2, 4].map((i) => {
+    const v = parseInt(clean.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+}
+
+function getWhiteContrastRatio(hex: string): number {
+  const lum = getRelativeLuminance(hex);
+  return Number(((1.0 + 0.05) / (lum + 0.05)).toFixed(2));
+}
+
+function computeWorkingHoursLabel(start: string, end: string, daysCount: number): {
+  valid: boolean;
+  daily: string;
+  weekly: string;
+} {
+  const [sh, sm] = start.split(':').map(Number);
+  const [eh, em] = end.split(':').map(Number);
+  if ([sh, sm, eh, em].some(Number.isNaN)) {
+    return { valid: true, daily: '9h 00m', weekly: `${9 * daysCount}h` };
+  }
+  const diffMins = eh * 60 + em - (sh * 60 + sm);
+  if (diffMins <= 0) {
+    return { valid: false, daily: 'Invalid range', weekly: '—' };
+  }
+  const hrs = Math.floor(diffMins / 60);
+  const mins = diffMins % 60;
+  const totalMins = diffMins * daysCount;
+  const wkHrs = Math.floor(totalMins / 60);
+  return {
+    valid: true,
+    daily: `${hrs}h ${String(mins).padStart(2, '0')}m`,
+    weekly: `${wkHrs}h`,
+  };
+}
+
 export function OrganizationSettingsCenter({
   isAdmin = true,
   workspaceId = 'ws-acme-core',
   workspaceName = 'Acme Core Studio',
+  onNavigateTab,
 }: OrganizationSettingsCenterProps) {
   const [savedState, setSavedState] = useState<OrganizationSettingsState>(
     DEFAULT_ORGANIZATION_SETTINGS
@@ -160,6 +202,17 @@ export function OrganizationSettingsCenter({
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [exportHistory, setExportHistory] = useState([
+    {
+      id: 'exp-01',
+      type: 'JSON + CSV Archive',
+      requestedAt: '2026-11-18',
+      status: 'Completed',
+      requestedBy: 'Gyanaranjan Das',
+      expiresAt: '2026-12-18',
+    },
+  ]);
 
   const orgLogoInputRef = useRef<HTMLInputElement | null>(null);
   const lightLogoInputRef = useRef<HTMLInputElement | null>(null);
@@ -242,14 +295,64 @@ export function OrganizationSettingsCenter({
     setPendingCategory(null);
   };
 
+  const workingHoursSummary = useMemo(
+    () =>
+      computeWorkingHoursLabel(
+        activeWorkspace.workingPreferences.workingHoursStart,
+        activeWorkspace.workingPreferences.workingHoursEnd,
+        activeWorkspace.workingPreferences.workingDays.length
+      ),
+    [
+      activeWorkspace.workingPreferences.workingHoursStart,
+      activeWorkspace.workingPreferences.workingHoursEnd,
+      activeWorkspace.workingPreferences.workingDays.length,
+    ]
+  );
+
+  const accentContrast = useMemo(
+    () => getWhiteContrastRatio(draft.branding.accentColor),
+    [draft.branding.accentColor]
+  );
+
   const handleDiscard = () => {
     setDraft(savedState);
     setSaveStatus('idle');
+    setValidationError(null);
     setArchiveConfirmOpen(false);
     setDeleteConfirmOpen(false);
   };
 
   const handleSave = () => {
+    setValidationError(null);
+    if (activeCategory === 'general') {
+      if (!draft.general.name.trim()) {
+        setValidationError('Organization name is required.');
+        setSaveStatus('error');
+        return;
+      }
+      if (
+        draft.general.website.trim() &&
+        !/^https?:\/\/.+\..+/.test(draft.general.website.trim())
+      ) {
+        setValidationError('Website must be a valid URL starting with http:// or https://.');
+        setSaveStatus('error');
+        return;
+      }
+      if (
+        draft.general.contactEmail.trim() &&
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.general.contactEmail.trim())
+      ) {
+        setValidationError('Please enter a valid official contact email address.');
+        setSaveStatus('error');
+        return;
+      }
+    }
+    if (activeCategory === 'working-preferences' && !workingHoursSummary.valid) {
+      setValidationError('Working day end time must be after the start time.');
+      setSaveStatus('error');
+      return;
+    }
+
     setSaveStatus('saving');
     try {
       saveOrganizationSettings(draft);
@@ -301,7 +404,18 @@ export function OrganizationSettingsCenter({
   );
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 pb-10">
+    <div className="mx-auto max-w-[1280px] space-y-6 pb-10">
+      {/* Module Header */}
+      <div className="border-b border-slate-200 pb-5 dark:border-slate-800">
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+          Organization Settings
+        </h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Manage your organization&apos;s identity, branding, integrations, and workspace
+          configurations.
+        </p>
+      </div>
+
       {/* Mobile Horizontal Category Selector */}
       <div className="flex gap-2 overflow-x-auto pb-1 md:hidden">
         {CATEGORIES.map((cat) => {
@@ -328,16 +442,7 @@ export function OrganizationSettingsCenter({
       {/* Two-Column Settings Layout */}
       <div className="flex flex-col gap-8 md:flex-row md:items-start">
         {/* Internal Grouped Settings Sidebar */}
-        <aside className="hidden w-56 shrink-0 space-y-6 md:block lg:w-60">
-          <div>
-            <h1 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-              Organization Settings
-            </h1>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Manage your organization and its workspaces.
-            </p>
-          </div>
-
+        <aside className="hidden w-60 shrink-0 space-y-6 md:block lg:w-64">
           <nav aria-label="Organization settings navigation" className="space-y-6">
             <div>
               <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -352,18 +457,27 @@ export function OrganizationSettingsCenter({
                       key={cat.id}
                       type="button"
                       onClick={() => handleSelectCategory(cat.id)}
-                      className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors ${
+                      className={`flex w-full items-start gap-2.5 rounded-lg px-3 py-2 text-left transition-colors ${
                         isActive
-                          ? 'bg-slate-100 text-slate-900 dark:bg-slate-800/80 dark:text-slate-100'
+                          ? 'bg-slate-900 text-white shadow-xs dark:bg-indigo-600'
                           : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-slate-200'
                       }`}
                     >
                       <Icon
-                        className={`h-4 w-4 shrink-0 ${
-                          isActive ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'
+                        className={`mt-0.5 h-4 w-4 shrink-0 ${
+                          isActive ? 'text-white' : 'text-slate-400'
                         }`}
                       />
-                      <span className="truncate">{cat.label}</span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">{cat.label}</span>
+                        <span
+                          className={`block truncate text-[11px] ${
+                            isActive ? 'text-slate-300 dark:text-indigo-100' : 'text-slate-400'
+                          }`}
+                        >
+                          {cat.description}
+                        </span>
+                      </span>
                     </button>
                   );
                 })}
@@ -383,18 +497,27 @@ export function OrganizationSettingsCenter({
                       key={cat.id}
                       type="button"
                       onClick={() => handleSelectCategory(cat.id)}
-                      className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors ${
+                      className={`flex w-full items-start gap-2.5 rounded-lg px-3 py-2 text-left transition-colors ${
                         isActive
-                          ? 'bg-slate-100 text-slate-900 dark:bg-slate-800/80 dark:text-slate-100'
+                          ? 'bg-slate-900 text-white shadow-xs dark:bg-indigo-600'
                           : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-slate-200'
                       }`}
                     >
                       <Icon
-                        className={`h-4 w-4 shrink-0 ${
-                          isActive ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'
+                        className={`mt-0.5 h-4 w-4 shrink-0 ${
+                          isActive ? 'text-white' : 'text-slate-400'
                         }`}
                       />
-                      <span className="truncate">{cat.label}</span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">{cat.label}</span>
+                        <span
+                          className={`block truncate text-[11px] ${
+                            isActive ? 'text-slate-300 dark:text-indigo-100' : 'text-slate-400'
+                          }`}
+                        >
+                          {cat.description}
+                        </span>
+                      </span>
                     </button>
                   );
                 })}
@@ -404,7 +527,7 @@ export function OrganizationSettingsCenter({
         </aside>
 
         {/* Active Settings Content */}
-        <div className="min-w-0 flex-1 space-y-6">
+        <div className="min-w-0 max-w-[1000px] flex-1 space-y-6">
           <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900/70 sm:p-8">
             {/* Active Category Header */}
             <div className="mb-6 space-y-4 border-b border-slate-100 pb-5 dark:border-slate-800">
@@ -828,6 +951,17 @@ export function OrganizationSettingsCenter({
                       </div>
                     </div>
                   </div>
+                  {onNavigateTab && (
+                    <div>
+                      <button
+                        type="button"
+                        onClick={() => onNavigateTab('team')}
+                        className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                      >
+                        Manage workspace members and roles in Team &rarr;
+                      </button>
+                    </div>
+                  )}
                 </SettingsSection>
 
                 <SettingsSection
@@ -1030,6 +1164,36 @@ export function OrganizationSettingsCenter({
 
                     <div>
                       <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        Supporting Color
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={draft.branding.supportingColor}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              branding: { ...prev.branding, supportingColor: e.target.value },
+                            }))
+                          }
+                          className="h-9 w-10 cursor-pointer rounded border border-slate-200 bg-white p-0.5 dark:border-slate-700"
+                        />
+                        <input
+                          type="text"
+                          value={draft.branding.supportingColor}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              branding: { ...prev.branding, supportingColor: e.target.value },
+                            }))
+                          }
+                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">
                         Typography Preset
                       </label>
                       <select
@@ -1050,6 +1214,22 @@ export function OrganizationSettingsCenter({
                         <option value="System Geometric">System Geometric</option>
                       </select>
                     </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-800/40">
+                    <span className="text-slate-600 dark:text-slate-300">
+                      Button contrast ratio (white text on primary accent):{' '}
+                      <strong className="font-mono">{accentContrast}:1</strong>
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        accentContrast >= 4.5
+                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                      }`}
+                    >
+                      {accentContrast >= 4.5 ? 'WCAG AA Pass' : 'Low Contrast (< 4.5:1)'}
+                    </span>
                   </div>
 
                   <div>
@@ -1191,6 +1371,15 @@ export function OrganizationSettingsCenter({
                         <option value="Sunday only">Sunday only</option>
                       </select>
                     </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-800/40">
+                    <span className="text-slate-600 dark:text-slate-300">
+                      Calculated capacity: <strong>{workingHoursSummary.daily}</strong> / day &middot;{' '}
+                      <strong>{workingHoursSummary.weekly}</strong> / week
+                    </span>
+                    <span className="text-slate-400">
+                      Affects future schedule &amp; timeline calculations.
+                    </span>
                   </div>
                 </SettingsSection>
 
@@ -1519,6 +1708,40 @@ export function OrganizationSettingsCenter({
                       />
                     </label>
                   </div>
+
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+                    <div className="space-y-1 text-xs text-slate-600 dark:text-slate-300">
+                      <p className="font-semibold uppercase tracking-wider text-slate-400">
+                        New Project Defaults Preview
+                      </p>
+                      <p>
+                        Status: <strong>{activeWorkspace.projectDefaults.defaultProjectStatus}</strong>{' '}
+                        &middot; View:{' '}
+                        <strong className="capitalize">
+                          {activeWorkspace.projectDefaults.defaultTaskView}
+                        </strong>{' '}
+                        &middot; Priority:{' '}
+                        <strong>{activeWorkspace.projectDefaults.defaultTaskPriority}</strong>{' '}
+                        &middot; Visibility:{' '}
+                        <strong>{activeWorkspace.projectDefaults.defaultProjectVisibility}</strong>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateActiveWorkspace((ws) => ({
+                          ...ws,
+                          projectDefaults: createDefaultWorkspaceConfig(
+                            workspaceId,
+                            workspaceName
+                          ).projectDefaults,
+                        }))
+                      }
+                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      Reset to Defaults
+                    </button>
+                  </div>
                 </SettingsSection>
               </div>
             )}
@@ -1554,6 +1777,29 @@ export function OrganizationSettingsCenter({
                       <option value="Engineering Kanban">Engineering Kanban</option>
                       <option value="Client Review Pipeline">Client Review Pipeline</option>
                     </select>
+                  </div>
+
+                  {/* Visual Kanban Pipeline Preview */}
+                  <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+                    <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      Workflow Pipeline Preview
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {activeWorkspace.workflowConfiguration.taskStatuses.map((stage, i) => (
+                        <React.Fragment key={stage.id}>
+                          <div className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 shadow-xs dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                            <span
+                              className="h-2 w-2 rounded-full"
+                              style={{ backgroundColor: stage.color }}
+                            />
+                            {stage.name}
+                          </div>
+                          {i < activeWorkspace.workflowConfiguration.taskStatuses.length - 1 && (
+                            <span className="text-xs text-slate-400">&rarr;</span>
+                          )}
+                        </React.Fragment>
+                      ))}
+                    </div>
                   </div>
 
                   <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700">
@@ -1860,6 +2106,26 @@ export function OrganizationSettingsCenter({
             {/* 8. DATA & GOVERNANCE */}
             {activeCategory === 'data-governance' && (
               <div className="space-y-8">
+                <div className="grid gap-3 sm:grid-cols-4">
+                  {[
+                    { label: 'Active Workspaces', value: String(Object.keys(draft.workspaces).length) },
+                    { label: 'Connected Services', value: String(draft.integrations.filter((i) => i.connected).length) },
+                    { label: 'Retention Window', value: draft.dataGovernance.retentionPeriod },
+                    { label: 'Export Status', value: 'Ready' },
+                  ].map((stat) => (
+                    <div
+                      key={stat.label}
+                      className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/40"
+                    >
+                      <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        {stat.label}
+                      </p>
+                      <p className="mt-1 text-base font-semibold text-slate-900 dark:text-slate-100">
+                        {stat.value}
+                      </p>
+                    </div>
+                  ))}
+                </div>
                 <SettingsSection
                   title="Retention Policy & Compliance"
                   description="Organization-wide retention windows, archival thresholds, and compliance posture."
@@ -1959,11 +2225,22 @@ export function OrganizationSettingsCenter({
                     </select>
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
                         setExportNotice(
                           `Prepared ${draft.dataGovernance.exportFormat} export bundle for ${draft.general.name}.`
-                        )
-                      }
+                        );
+                        setExportHistory((prev) => [
+                          {
+                            id: `exp-${Date.now()}`,
+                            type: draft.dataGovernance.exportFormat,
+                            requestedAt: new Date().toISOString().slice(0, 10),
+                            status: 'Completed',
+                            requestedBy: 'Gyanaranjan Das',
+                            expiresAt: '30 days',
+                          },
+                          ...prev,
+                        ]);
+                      }}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                     >
                       <Download className="h-3.5 w-3.5" />
@@ -1976,6 +2253,23 @@ export function OrganizationSettingsCenter({
                       {exportNotice}
                     </p>
                   )}
+                  <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 text-xs dark:divide-slate-800 dark:border-slate-700">
+                    {exportHistory.map((item) => (
+                      <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+                        <div>
+                          <span className="font-medium text-slate-800 dark:text-slate-200">
+                            {item.type}
+                          </span>
+                          <span className="ml-2 text-slate-400">
+                            Requested {item.requestedAt} by {item.requestedBy}
+                          </span>
+                        </div>
+                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                          {item.status} &middot; Expires {item.expiresAt}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </SettingsSection>
 
                 <SettingsSection
@@ -2042,7 +2336,12 @@ export function OrganizationSettingsCenter({
               </div>
             )}
 
-            {/* Save & Discard Bar */}
+                {/* Save & Discard Bar */}
+            {validationError && (
+              <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-300">
+                {validationError}
+              </div>
+            )}
             <SettingsSaveBar
               status={saveStatus}
               hasUnsavedChanges={hasUnsavedChanges}

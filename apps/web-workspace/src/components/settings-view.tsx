@@ -7,18 +7,21 @@ interface SettingsViewProps {
   isAdmin?: boolean;
   workspaceId?: string;
   workspaceName?: string;
+  onNavigateTab?: (tab: 'team' | 'security') => void;
 }
 
 export function SettingsView({
   isAdmin = true,
   workspaceId,
   workspaceName,
+  onNavigateTab,
 }: SettingsViewProps) {
   return (
     <OrganizationSettingsCenter
       isAdmin={isAdmin}
       workspaceId={workspaceId}
       workspaceName={workspaceName}
+      onNavigateTab={onNavigateTab}
     />
   );
 }

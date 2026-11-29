@@ -271,7 +271,7 @@ export default function WorkspaceHomePage() {
       case 'security':
         return [root, 'Personal', 'Security & Passkeys'];
       case 'settings':
-        return [root, 'Workspace', 'Settings'];
+        return ['EDYREX', activeWorkspaceName, 'Organization Settings'];
       case 'profile':
         return [root, 'Personal', 'Profile & Preferences'];
       default:
@@ -1378,12 +1378,13 @@ export default function WorkspaceHomePage() {
         {activeTab === 'settings' && (
           <div className="p-6">
             <SettingsView
-              workspaceId="ws-acme-core"
+              workspaceId={`ws-${activeWorkspaceName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
               workspaceName={activeWorkspaceName}
               isAdmin={
                 userRoles.includes('ORGANIZATION_OWNER') ||
                 userRoles.includes('WORKSPACE_ADMIN')
               }
+              onNavigateTab={(tab) => updateRouteState(tab)}
             />
           </div>
         )}

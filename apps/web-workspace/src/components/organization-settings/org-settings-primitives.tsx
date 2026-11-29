@@ -30,8 +30,8 @@ export function ScopeContextBanner({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center rounded-md bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300">
-                Organization-wide
+              <span className="inline-flex items-center rounded-md bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300">
+                ORGANIZATION-WIDE
               </span>
               <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {organizationName}
@@ -59,8 +59,8 @@ export function ScopeContextBanner({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/60 dark:text-amber-300">
-                Workspace-level
+              <span className="inline-flex items-center rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-amber-800 dark:bg-amber-900/60 dark:text-amber-300">
+                WORKSPACE-SPECIFIC
               </span>
               <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {workspaceName}
