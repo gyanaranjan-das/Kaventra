@@ -2,443 +2,584 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Check, FileCheck2, Lock, Play, ShieldCheck, Users } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import {
+  ArrowRight,
+  Check,
+  ClipboardList,
+  Code2,
+  Eye,
+  FileCheck2,
+  GitBranch,
+  Lock,
+  PackageCheck,
+  Play,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
 import { BrandIntroduction } from './brand-introduction';
+import {
+  CLIENT_PORTAL_PREVIEW,
+  DELIVERY_HANDOFF_PREVIEW,
+  HERO_JOURNEY_STAGES,
+  HERO_PROJECT_BRIEF,
+  JourneyStageId,
+  PerspectiveMode,
+  TEAM_KANBAN_PREVIEW,
+} from '@/data/hero-preview';
+import { SITE_CONFIG } from '@/content/site';
 
-type LifecycleStageId = 'plan' | 'execute' | 'review' | 'deliver';
-type PerspectiveMode = 'team' | 'client';
-
-const STAGES: Array<{
-  id: LifecycleStageId;
-  num: string;
-  label: string;
-  summary: string;
-}> = [
-  {
-    id: 'plan',
-    num: '01',
-    label: 'Plan',
-    summary: 'Project brief, scope, milestones, and target delivery date.',
-  },
-  {
-    id: 'execute',
-    num: '02',
-    label: 'Execute',
-    summary: 'Internal Kanban tasks, stage transitions, and team ownership.',
-  },
-  {
-    id: 'review',
-    num: '03',
-    label: 'Review',
-    summary: 'Switch between internal Team View and approved Client View.',
-  },
-  {
-    id: 'deliver',
-    num: '04',
-    label: 'Deliver',
-    summary: 'Published final deliverables, handoff status, and sign-off record.',
-  },
-];
+const STAGE_ICONS: Record<JourneyStageId, React.ComponentType<{ className?: string }>> = {
+  plan: ClipboardList,
+  execute: GitBranch,
+  review: Eye,
+  deliver: PackageCheck,
+};
 
 export function DeliveryThreadHero() {
-  const [activeStage, setActiveStage] = useState<LifecycleStageId>('review');
+  const [activeStage, setActiveStage] = useState<JourneyStageId>('plan');
   const [perspective, setPerspective] = useState<PerspectiveMode>('team');
   const [replayToken, setReplayToken] = useState(0);
+  const shouldReduceMotion = useReducedMotion();
 
-  const stageIndex = STAGES.findIndex((s) => s.id === activeStage);
-  const activeMeta = STAGES[stageIndex] || STAGES[0];
-  // SVG thread progress across 4 nodes (0%, 33%, 66%, 100%)
-  const progressRatio = stageIndex / (STAGES.length - 1);
-  const pathLength = 600;
-  const dashOffset = Math.round(pathLength * (1 - progressRatio));
+  const stageIndex = HERO_JOURNEY_STAGES.findIndex((s) => s.id === activeStage);
+  const activeMeta = HERO_JOURNEY_STAGES[stageIndex] || HERO_JOURNEY_STAGES[0];
+  const progressRatio = stageIndex / (HERO_JOURNEY_STAGES.length - 1);
+
+  const transitionFast = shouldReduceMotion ? { duration: 0 } : { duration: 0.35, ease: [0.22, 1, 0.36, 1] as const };
 
   return (
     <>
       <BrandIntroduction forceReplayToken={replayToken} />
 
-      <section className="border-b border-[#E7E9F0] bg-[#FAF9F6] pt-14 pb-20 sm:pt-20 sm:pb-24">
-        <div className="mx-auto w-full max-w-[1680px] px-4 sm:px-8 lg:px-12 xl:px-16">
-          <div className="grid items-start gap-12 lg:grid-cols-12 lg:gap-14">
-            {/* Left Editorial Copy */}
-            <div className="lg:col-span-5 lg:pt-4">
-              <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6D3DF5]">
+      <section className="relative overflow-hidden border-b border-[#E6E8EF] bg-[#FCFBFA] pt-12 pb-20 sm:pt-16 sm:pb-24">
+        {/* Background Layer 2: Subtle Radial Violet Glow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-[5%] top-[8%] h-[560px] w-[720px] rounded-full opacity-55 blur-3xl"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 50%, rgba(112, 66, 245, 0.14), rgba(237, 231, 255, 0.08) 55%, transparent 75%)',
+          }}
+        />
+        {/* Background Layer 3: Subtle Dotted Pattern bottom-right */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 right-0 h-64 w-96 opacity-40"
+          style={{
+            backgroundImage: 'radial-gradient(#C4B5FD 1px, transparent 1px)',
+            backgroundSize: '18px 18px',
+            maskImage: 'radial-gradient(circle at 80% 80%, black, transparent 72%)',
+            WebkitMaskImage: 'radial-gradient(circle at 80% 80%, black, transparent 72%)',
+          }}
+        />
+
+        <div className="relative mx-auto w-full max-w-[1640px] px-4 sm:px-8 lg:px-[4.2vw]">
+          <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-14">
+            {/* Left Hero Copy (~40%) */}
+            <div className="lg:col-span-5">
+              <motion.div
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.35, delay: 0.1 }}
+                className="text-[12px] font-semibold uppercase tracking-[0.18em] text-[#7042F5]"
+              >
                 PROJECT DELIVERY, CONNECTED
-              </div>
+              </motion.div>
 
-              <h1 className="mt-4 text-4xl font-bold tracking-[-0.03em] text-[#15172A] sm:text-5xl xl:text-[56px] xl:leading-[1.06]">
-                From the first task to the final handoff.
-              </h1>
+              <motion.h1
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.45, delay: 0.2 }}
+                className="mt-5 max-w-[660px] text-[40px] font-bold leading-[1.05] tracking-[-0.03em] text-[#17192B] sm:text-[52px] xl:text-[64px]"
+              >
+                From the first task to
+                <br className="hidden sm:inline" /> the final handoff.
+              </motion.h1>
 
-              <p className="mt-6 max-w-xl text-base leading-relaxed text-[#667085] sm:text-lg">
+              <motion.p
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.4, delay: 0.35 }}
+                className="mt-6 max-w-[620px] text-base leading-[1.58] text-[#667085] sm:text-[19px]"
+              >
                 Connect the people doing the work with the people waiting on the result. Plan
                 projects, coordinate teams, and deliver with clarity through one connected
                 platform.
-              </p>
+              </motion.p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3">
+              <motion.div
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.4, delay: 0.48 }}
+                className="mt-8 flex flex-wrap items-center gap-3.5"
+              >
                 <Link
                   href="/signup"
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#6D3DF5] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#5B2EE0]"
+                  className="group inline-flex h-12 items-center gap-2 rounded-[10px] bg-[#7042F5] px-6 text-[15px] font-semibold text-white transition-colors duration-150 hover:bg-[#5425DC] focus:outline-none focus:ring-2 focus:ring-[#7042F5] focus:ring-offset-2"
                 >
                   Get Started
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-[3px]" />
                 </Link>
-                <Link
-                  href="/product"
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#E7E9F0] bg-white px-5 py-2.5 text-sm font-semibold text-[#171A2B] transition hover:bg-[#F7F8FC]"
+                <a
+                  href="#platform-overview"
+                  className="inline-flex h-12 items-center justify-center rounded-[10px] border border-[#E6E8EF] bg-white px-6 text-[15px] font-semibold text-[#17192B] transition-colors duration-150 hover:border-[#7042F5]/40 hover:bg-[#EDE7FF]/40 focus:outline-none focus:ring-2 focus:ring-[#7042F5] focus:ring-offset-2"
                 >
                   Explore the Platform
-                </Link>
-              </div>
+                </a>
+              </motion.div>
 
-              <div className="mt-8 flex items-center gap-4 border-t border-[#E7E9F0] pt-5">
+              <motion.div
+                initial={shouldReduceMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.4, delay: 0.6 }}
+                className="mt-9 flex flex-wrap items-center gap-4 border-t border-[#E6E8EF] pt-5 text-xs text-[#667085]"
+              >
                 <button
                   type="button"
                   onClick={() => setReplayToken((t) => t + 1)}
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#667085] transition hover:text-[#6D3DF5]"
+                  className="inline-flex items-center gap-1.5 font-medium transition hover:text-[#7042F5]"
                 >
-                  <Play className="h-3 w-3" />
-                  Replay brand introduction
+                  <Play className="h-3.5 w-3.5" />
+                  Replay Introduction
                 </button>
-                <span className="text-xs text-[#D5D9E5]">|</span>
-                <span className="text-xs text-[#667085]">
-                  Organization Workspace &middot; Client Portal
-                </span>
-              </div>
+                <span className="text-[#D5D9E5]">|</span>
+                <a
+                  href={SITE_CONFIG.workspaceAppUrl}
+                  className="font-medium transition hover:text-[#17192B]"
+                >
+                  Organization Workspace
+                </a>
+                <span>&middot;</span>
+                <a
+                  href={SITE_CONFIG.clientPortalUrl}
+                  className="font-medium transition hover:text-[#17192B]"
+                >
+                  Client Portal
+                </a>
+              </motion.div>
             </div>
 
-            {/* Right Interactive Delivery Thread */}
-            <div className="lg:col-span-7">
-              <div className="rounded-2xl border border-[#E7E9F0] bg-white p-5 sm:p-7">
-                {/* Thread Header + Perspective Shift Control */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E7E9F0] pb-4">
-                  <div>
-                    <div className="font-mono text-[10px] font-semibold uppercase tracking-widest text-[#667085]">
-                      PROJECT JOURNEY &middot; PROJECT APOLLO
-                    </div>
-                    <div className="mt-0.5 text-sm font-semibold text-[#15172A]">
-                      {activeMeta.num} {activeMeta.label} — {activeMeta.summary}
+            {/* Right Interactive Visualization (~60%) */}
+            <div className="relative lg:col-span-7 lg:py-6">
+              {/* Outer Asymmetrical SVG Delivery Thread connecting Team, Client, Delivery */}
+              <svg
+                viewBox="0 0 920 560"
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-4 hidden h-[calc(100%+32px)] w-[calc(100%+32px)] lg:block"
+              >
+                <motion.path
+                  d="M 105 335 C 35 450, 260 535, 675 495 C 865 475, 905 245, 815 95 C 760 10, 495 30, 355 95"
+                  fill="none"
+                  stroke="#E6E8EF"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+                <motion.path
+                  d="M 105 335 C 35 450, 260 535, 675 495 C 865 475, 905 245, 815 95 C 760 10, 495 30, 355 95"
+                  fill="none"
+                  stroke="#7042F5"
+                  strokeWidth="2.25"
+                  strokeLinecap="round"
+                  initial={shouldReduceMotion ? { pathLength: 1 } : { pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={shouldReduceMotion ? { duration: 0 } : { duration: 1.2, delay: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                />
+                {/* Connector Nodes */}
+                {[
+                  { cx: 105, cy: 335 },
+                  { cx: 392, cy: 507 },
+                  { cx: 675, cy: 495 },
+                  { cx: 815, cy: 95 },
+                ].map((pt, i) => (
+                  <motion.g
+                    key={i}
+                    initial={shouldReduceMotion ? { scale: 1, opacity: 1 } : { scale: 0, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.25, delay: 0.9 + i * 0.15 }}
+                  >
+                    <circle cx={pt.cx} cy={pt.cy} r="7" fill="#EDE7FF" />
+                    <circle cx={pt.cx} cy={pt.cy} r="3.5" fill="#7042F5" />
+                  </motion.g>
+                ))}
+              </svg>
+
+              {/* Floating Card 1: Team (left-middle edge) */}
+              <motion.div
+                initial={shouldReduceMotion ? false : { opacity: 0, x: -16 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.45, delay: 0.95 }}
+                className="relative z-20 mb-3 inline-flex items-center gap-2.5 rounded-full border border-[#E6E8EF] bg-white px-3.5 py-2 shadow-[0_10px_28px_-8px_rgba(23,25,43,0.12)] lg:absolute lg:-left-10 lg:top-[56%] lg:mb-0"
+              >
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#17192B] text-[10px] font-bold text-white">
+                  GD
+                </span>
+                <div className="leading-tight">
+                  <div className="text-xs font-semibold text-[#17192B]">Team</div>
+                  <div className="text-[10px] text-[#667085]">Build &amp; Deliver</div>
+                </div>
+                <Code2 className="ml-1 h-3.5 w-3.5 text-[#7042F5]" />
+              </motion.div>
+
+              {/* Floating Card 2: Client (upper-right) */}
+              <motion.div
+                initial={shouldReduceMotion ? false : { opacity: 0, y: -12, x: 12 }}
+                animate={{ opacity: 1, y: 0, x: 0 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.45, delay: 1.1 }}
+                className="relative z-20 mb-3 ml-2 inline-flex items-center gap-2.5 rounded-full border border-[#E6E8EF] bg-white px-3.5 py-2 shadow-[0_10px_28px_-8px_rgba(23,25,43,0.12)] lg:absolute lg:-top-3 lg:right-4 lg:mb-0 lg:ml-0"
+              >
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#EDE7FF] text-[10px] font-bold text-[#5425DC]">
+                  SC
+                </span>
+                <div className="leading-tight">
+                  <div className="text-xs font-semibold text-[#17192B]">Client</div>
+                  <div className="text-[10px] text-[#667085]">Review &amp; Approve</div>
+                </div>
+                <Check className="ml-1 h-3.5 w-3.5 text-[#7042F5]" />
+              </motion.div>
+
+              {/* Central Layered Project Interface */}
+              <div className="relative z-10 lg:mx-6">
+                {/* Subtle stacked layer edge behind main panel */}
+                <div
+                  aria-hidden="true"
+                  className="absolute -bottom-2.5 left-3 right-3 h-full rounded-[20px] border border-[#E6E8EF] bg-white/75"
+                />
+
+                <motion.div
+                  initial={shouldReduceMotion ? false : { opacity: 0, y: 14, scale: 0.985 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.55, delay: 0.35 }}
+                  className="relative rounded-[20px] border border-[#E6E8EF] bg-white p-5 shadow-[0_24px_60px_-15px_rgba(23,25,43,0.08)] sm:p-7"
+                >
+                  {/* Project Context Header */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#7042F5]">
+                      {HERO_PROJECT_BRIEF.contextLabel}
+                    </span>
+                    <span className="text-[11px] font-medium text-[#667085]">
+                      {activeMeta.num} {activeMeta.label} &middot; {activeMeta.description}
+                    </span>
+                  </div>
+
+                  {/* Desktop/Tablet 4-Stage Journey with Inner SVG Thread */}
+                  <div className="relative mt-5 hidden sm:block">
+                    <svg
+                      viewBox="0 0 760 28"
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-0 right-0 top-7 h-7 w-full"
+                    >
+                      <path
+                        d="M 70 14 Q 190 4, 290 14 T 490 14 T 690 14"
+                        fill="none"
+                        stroke="#E6E8EF"
+                        strokeWidth="2"
+                      />
+                      <motion.path
+                        d="M 70 14 Q 190 4, 290 14 T 490 14 T 690 14"
+                        fill="none"
+                        stroke="#7042F5"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        initial={{ pathLength: 0.1 }}
+                        animate={{ pathLength: Math.max(0.08, progressRatio) }}
+                        transition={transitionFast}
+                      />
+                    </svg>
+
+                    <div className="relative grid grid-cols-4 gap-3">
+                      {HERO_JOURNEY_STAGES.map((stage, idx) => {
+                        const Icon = STAGE_ICONS[stage.id];
+                        const isActive = activeStage === stage.id;
+                        const isPast = idx < stageIndex;
+                        return (
+                          <button
+                            key={stage.id}
+                            type="button"
+                            onClick={() => setActiveStage(stage.id)}
+                            aria-pressed={isActive}
+                            className={`flex h-[88px] flex-col items-center justify-center rounded-[14px] border px-2 text-center transition-all focus:outline-none focus:ring-2 focus:ring-[#7042F5] ${
+                              isActive
+                                ? 'border-[#7042F5] bg-[#EDE7FF]/35 shadow-sm'
+                                : 'border-[#E6E8EF] bg-white hover:border-[#7042F5]/40'
+                            }`}
+                          >
+                            <div
+                              className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
+                                isActive
+                                  ? 'bg-[#7042F5] text-white'
+                                  : isPast
+                                  ? 'bg-[#EDE7FF] text-[#7042F5]'
+                                  : 'bg-[#F7F8FC] text-[#667085]'
+                              }`}
+                            >
+                              <Icon className="h-4 w-4" />
+                            </div>
+                            <span className="mt-1.5 font-mono text-[10px] font-semibold text-[#667085]">
+                              {stage.num}
+                            </span>
+                            <span className="text-xs font-bold text-[#17192B]">{stage.label}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
-                  {activeStage === 'review' && (
-                    <div
-                      role="group"
-                      aria-label="Project perspective"
-                      className="inline-flex items-center rounded-lg border border-[#E7E9F0] bg-[#FAF9F6] p-1"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setPerspective('team')}
-                        aria-pressed={perspective === 'team'}
-                        className={`rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
-                          perspective === 'team'
-                            ? 'bg-[#15172A] text-white'
-                            : 'text-[#667085] hover:text-[#171A2B]'
-                        }`}
-                      >
-                        TEAM VIEW
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPerspective('client')}
-                        aria-pressed={perspective === 'client'}
-                        className={`rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold transition ${
-                          perspective === 'client'
-                            ? 'bg-[#6D3DF5] text-white'
-                            : 'text-[#667085] hover:text-[#171A2B]'
-                        }`}
-                      >
-                        CLIENT VIEW
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Desktop/Tablet Horizontal SVG Delivery Thread */}
-                <div className="relative mt-6 hidden sm:block">
-                  <svg
-                    viewBox="0 0 600 44"
-                    className="h-11 w-full overflow-visible"
-                    aria-hidden="true"
-                  >
-                    {/* Base neutral track */}
-                    <path
-                      d="M 40 22 C 140 8, 180 36, 226 22 C 290 4, 330 38, 386 22 C 450 6, 490 36, 560 22"
-                      fill="none"
-                      stroke="#E7E9F0"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                    />
-                    {/* Active violet Delivery Thread */}
-                    <path
-                      d="M 40 22 C 140 8, 180 36, 226 22 C 290 4, 330 38, 386 22 C 450 6, 490 36, 560 22"
-                      fill="none"
-                      stroke="#6D3DF5"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      style={{
-                        strokeDasharray: pathLength,
-                        strokeDashoffset: dashOffset,
-                        transition: 'stroke-dashoffset 500ms cubic-bezier(0.22, 1, 0.36, 1)',
-                      }}
-                    />
-                  </svg>
-
-                  <div className="mt-1 grid grid-cols-4 gap-2">
-                    {STAGES.map((stage, idx) => {
+                  {/* Mobile Vertical Journey */}
+                  <div className="mt-4 grid grid-cols-2 gap-2 sm:hidden">
+                    {HERO_JOURNEY_STAGES.map((stage) => {
                       const isActive = activeStage === stage.id;
-                      const isCompleted = idx <= stageIndex;
                       return (
                         <button
                           key={stage.id}
                           type="button"
                           onClick={() => setActiveStage(stage.id)}
-                          className={`group flex flex-col items-start rounded-xl border p-3 text-left transition-all ${
+                          className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-semibold ${
                             isActive
-                              ? 'border-[#6D3DF5] bg-[#F7F8FC]'
-                              : 'border-[#E7E9F0] bg-white hover:border-[#D5D9E5]'
+                              ? 'border-[#7042F5] bg-[#EDE7FF]/40 text-[#17192B]'
+                              : 'border-[#E6E8EF] bg-white text-[#667085]'
                           }`}
                         >
-                          <div className="flex w-full items-center justify-between">
-                            <span
-                              className={`font-mono text-[11px] font-semibold ${
-                                isActive ? 'text-[#6D3DF5]' : 'text-[#667085]'
-                              }`}
-                            >
-                              {stage.num}
-                            </span>
-                            <span
-                              className={`h-2.5 w-2.5 rounded-full transition-colors ${
-                                isActive
-                                  ? 'bg-[#6D3DF5] ring-4 ring-[#6D3DF5]/15'
-                                  : isCompleted
-                                  ? 'bg-[#6D3DF5]'
-                                  : 'bg-[#E7E9F0]'
-                              }`}
-                            />
-                          </div>
-                          <span className="mt-1.5 text-xs font-bold text-[#15172A]">
-                            {stage.label}
-                          </span>
+                          <span className="font-mono text-[11px] text-[#7042F5]">{stage.num}</span>
+                          <span>{stage.label}</span>
                         </button>
                       );
                     })}
                   </div>
-                </div>
 
-                {/* Mobile Vertical Delivery Thread */}
-                <div className="mt-4 flex flex-col gap-2 sm:hidden">
-                  {STAGES.map((stage) => {
-                    const isActive = activeStage === stage.id;
-                    return (
-                      <button
-                        key={stage.id}
-                        type="button"
-                        onClick={() => setActiveStage(stage.id)}
-                        className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition ${
-                          isActive
-                            ? 'border-[#6D3DF5] bg-[#F7F8FC]'
-                            : 'border-[#E7E9F0] bg-white'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5">
-                          <span className="font-mono text-xs font-semibold text-[#6D3DF5]">
-                            {stage.num}
-                          </span>
-                          <span className="text-xs font-bold text-[#15172A]">{stage.label}</span>
-                        </div>
-                        <span
-                          className={`h-2 w-2 rounded-full ${
-                            isActive ? 'bg-[#6D3DF5]' : 'bg-[#E7E9F0]'
-                          }`}
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Authentic Stage Interface Fragment */}
-                <div
-                  key={`${activeStage}-${perspective}`}
-                  className="animate-fade-in-up mt-6 rounded-xl border border-[#E7E9F0] bg-[#FAF9F6] p-4 sm:p-5"
-                >
-                  {/* STAGE 01: PLAN */}
-                  {activeStage === 'plan' && (
-                    <div className="space-y-4">
-                      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#E7E9F0] pb-3">
-                        <div>
-                          <div className="text-[11px] font-medium text-[#667085]">
-                            PROJECT BRIEF
-                          </div>
-                          <div className="text-sm font-bold text-[#15172A]">
-                            Project Apollo — Q4 Brand &amp; Portal Launch
-                          </div>
-                        </div>
-                        <span className="rounded-md border border-[#E7E9F0] bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-[#171A2B]">
-                          Due Dec 18
+                  {/* Lower Two-Column Split: Project Brief + Perspective Switcher / Preview */}
+                  <div className="mt-6 grid gap-5 md:grid-cols-12">
+                    {/* Lower-Left: Project Brief */}
+                    <div className="rounded-[14px] border border-[#E6E8EF] bg-[#FCFBFA] p-4 md:col-span-5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#17192B]">
+                          Project Brief
+                        </span>
+                        <span className="rounded-md bg-[#EDE7FF] px-2 py-0.5 text-[10px] font-semibold text-[#5425DC]">
+                          {activeMeta.label}
                         </span>
                       </div>
-                      <p className="text-xs leading-relaxed text-[#667085]">
-                        Scope: Align internal engineering sprints with client-ready milestone
-                        deliverables and branded Client Portal sign-off.
+                      <div className="mt-2.5 text-[13px] font-bold leading-snug text-[#17192B]">
+                        {HERO_PROJECT_BRIEF.title}
+                      </div>
+                      <p className="mt-1 text-[11px] leading-relaxed text-[#667085]">
+                        {HERO_PROJECT_BRIEF.scope}
                       </p>
-                      <div className="grid gap-2.5 sm:grid-cols-3">
-                        {[
-                          { m: 'M1 · Architecture Spec', date: 'Nov 28', status: 'Completed' },
-                          { m: 'M2 · Workspace Build', date: 'Dec 08', status: 'Scheduled' },
-                          { m: 'M3 · Client Handoff', date: 'Dec 18', status: 'Planned' },
-                        ].map((ms) => (
-                          <div
-                            key={ms.m}
-                            className="rounded-lg border border-[#E7E9F0] bg-white p-3"
+
+                      <div className="mt-3.5 space-y-2">
+                        {HERO_PROJECT_BRIEF.milestones.map((ms) => (
+                          <button
+                            key={ms.id}
+                            type="button"
+                            onClick={() => setActiveStage(ms.stage)}
+                            className="flex w-full items-center justify-between rounded-[10px] border border-[#E6E8EF] bg-white px-3 py-2 text-left transition hover:border-[#7042F5]/50 focus:outline-none focus:ring-2 focus:ring-[#7042F5]"
                           >
-                            <div className="text-xs font-semibold text-[#15172A]">{ms.m}</div>
-                            <div className="mt-1 flex items-center justify-between text-[11px] text-[#667085]">
-                              <span>{ms.date}</span>
-                              <span className="text-[#6D3DF5]">{ms.status}</span>
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`flex h-4 w-4 items-center justify-center rounded ${
+                                  ms.status === 'Completed'
+                                    ? 'bg-[#7042F5] text-white'
+                                    : 'border border-[#E6E8EF] bg-[#FCFBFA]'
+                                }`}
+                              >
+                                {ms.status === 'Completed' && <Check className="h-2.5 w-2.5" />}
+                              </span>
+                              <span className="text-[11px] font-semibold text-[#17192B]">
+                                {ms.title}
+                              </span>
                             </div>
-                          </div>
+                            <span className="text-[10px] text-[#667085]">{ms.date}</span>
+                          </button>
                         ))}
                       </div>
                     </div>
-                  )}
 
-                  {/* STAGE 02: EXECUTE */}
-                  {activeStage === 'execute' && (
-                    <div className="grid gap-2.5 sm:grid-cols-4">
-                      {[
-                        { col: 'To Do', tasks: [{ t: 'Define API schema', who: 'GD' }] },
-                        { col: 'In Progress', tasks: [{ t: 'Build portal header', who: 'EH' }] },
-                        { col: 'In Review', tasks: [{ t: 'QA milestone flow', who: 'KM' }] },
-                        { col: 'Done', tasks: [{ t: 'Setup workspace', who: 'GD' }] },
-                      ].map((col) => (
-                        <div
-                          key={col.col}
-                          className="rounded-lg border border-[#E7E9F0] bg-white p-2.5"
-                        >
-                          <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-[#171A2B]">
-                            <span>{col.col}</span>
-                            <span className="text-[#667085]">{col.tasks.length}</span>
-                          </div>
-                          {col.tasks.map((task) => (
+                    {/* Lower-Right: Perspective Switcher + Dynamic Preview */}
+                    <div className="flex flex-col justify-between rounded-[14px] border border-[#E6E8EF] bg-[#FCFBFA] p-4 md:col-span-7">
+                      {activeStage !== 'deliver' ? (
+                        <>
+                          {/* Perspective Switcher */}
+                          <div className="flex items-center justify-center">
                             <div
-                              key={task.t}
-                              className="rounded-md border border-[#E7E9F0] bg-[#FAF9F6] p-2"
+                              role="group"
+                              aria-label="Project perspective"
+                              className="inline-flex rounded-[10px] border border-[#E6E8EF] bg-white p-1"
                             >
-                              <div className="text-xs font-medium text-[#15172A]">{task.t}</div>
-                              <div className="mt-2 flex items-center justify-between">
-                                <span className="h-1.5 w-6 rounded-full bg-[#6D3DF5]/30" />
-                                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#15172A] text-[9px] font-bold text-white">
-                                  {task.who}
-                                </span>
+                              <button
+                                type="button"
+                                onClick={() => setPerspective('team')}
+                                aria-pressed={perspective === 'team'}
+                                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 ${
+                                  perspective === 'team'
+                                    ? 'bg-[#7042F5] text-white shadow-sm'
+                                    : 'text-[#667085] hover:text-[#17192B]'
+                                }`}
+                              >
+                                <Users className="h-3.5 w-3.5" />
+                                Team View
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPerspective('client')}
+                                aria-pressed={perspective === 'client'}
+                                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 ${
+                                  perspective === 'client'
+                                    ? 'bg-[#7042F5] text-white shadow-sm'
+                                    : 'text-[#667085] hover:text-[#17192B]'
+                                }`}
+                              >
+                                <ShieldCheck className="h-3.5 w-3.5" />
+                                Client View
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Perspective Panel Swap */}
+                          <div className="mt-4 overflow-hidden">
+                            <AnimatePresence mode="wait">
+                              {perspective === 'team' ? (
+                                <motion.div
+                                  key="team-panel"
+                                  initial={shouldReduceMotion ? false : { opacity: 0, x: -10 }}
+                                  animate={{ opacity: 1, x: 0 }}
+                                  exit={shouldReduceMotion ? undefined : { opacity: 0, x: 10 }}
+                                  transition={transitionFast}
+                                  className="grid grid-cols-3 gap-2.5"
+                                >
+                                  {TEAM_KANBAN_PREVIEW.columns.map((col) => (
+                                    <div
+                                      key={col.title}
+                                      className="rounded-xl border border-[#E6E8EF] bg-white p-3 transition hover:border-[#7042F5]/30"
+                                    >
+                                      <div className="flex items-center justify-between text-[11px] font-semibold text-[#17192B]">
+                                        <span className="truncate">{col.title}</span>
+                                        <span className="rounded bg-[#F7F8FC] px-1.5 py-0.5 text-[10px] text-[#667085]">
+                                          {col.count}
+                                        </span>
+                                      </div>
+                                      <div className="mt-3 space-y-2">
+                                        {col.bars.map((bar, idx) => (
+                                          <div
+                                            key={idx}
+                                            className="flex items-center gap-1.5 rounded-md border border-[#E6E8EF]/80 bg-[#FCFBFA] p-2"
+                                          >
+                                            {'dot' in bar && bar.dot && (
+                                              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${bar.dot}`} />
+                                            )}
+                                            <span className={`h-1.5 rounded-full ${bar.width} ${bar.tone}`} />
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  ))}
+                                </motion.div>
+                              ) : (
+                                <motion.div
+                                  key="client-panel"
+                                  initial={shouldReduceMotion ? false : { opacity: 0, x: 10 }}
+                                  animate={{ opacity: 1, x: 0 }}
+                                  exit={shouldReduceMotion ? undefined : { opacity: 0, x: -10 }}
+                                  transition={transitionFast}
+                                  className="space-y-2.5"
+                                >
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-[11px] font-semibold text-[#17192B]">
+                                      {CLIENT_PORTAL_PREVIEW.headerLabel}
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-[#EDE7FF] px-2 py-0.5 text-[10px] font-semibold text-[#5425DC]">
+                                      <Lock className="h-2.5 w-2.5" />
+                                      Approved Only
+                                    </span>
+                                  </div>
+                                  <div className="grid gap-2 sm:grid-cols-2">
+                                    {CLIENT_PORTAL_PREVIEW.milestones.map((item) => (
+                                      <div
+                                        key={item.title}
+                                        className="rounded-xl border border-[#E6E8EF] bg-white p-3"
+                                      >
+                                        <div className="text-xs font-semibold text-[#17192B]">
+                                          {item.title}
+                                        </div>
+                                        <div
+                                          className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                            item.state === 'approved'
+                                              ? 'bg-emerald-50 text-[#16A36A]'
+                                              : 'bg-amber-50 text-[#B45309]'
+                                          }`}
+                                        >
+                                          <Check className="h-2.5 w-2.5" />
+                                          {item.status}
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                  <div className="flex items-center justify-between rounded-lg border border-[#E6E8EF] bg-white px-3 py-2 text-[11px]">
+                                    <span className="font-medium text-[#17192B]">
+                                      {CLIENT_PORTAL_PREVIEW.deliverable}
+                                    </span>
+                                    <span className="text-[#7042F5]">Published</span>
+                                  </div>
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
+                          </div>
+                        </>
+                      ) : (
+                        /* STAGE 04: DELIVER */
+                        <motion.div
+                          key="deliver-panel"
+                          initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={transitionFast}
+                          className="flex h-full flex-col justify-between gap-4 rounded-xl border border-[#E6E8EF] bg-white p-4"
+                        >
+                          <div className="flex items-start gap-3">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-[#16A36A]">
+                              <FileCheck2 className="h-5 w-5" />
+                            </div>
+                            <div>
+                              <div className="text-xs font-bold text-[#17192B]">
+                                {DELIVERY_HANDOFF_PREVIEW.fileName}
+                              </div>
+                              <div className="mt-0.5 text-[11px] text-[#667085]">
+                                {DELIVERY_HANDOFF_PREVIEW.publishedAt}
                               </div>
                             </div>
-                          ))}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* STAGE 03: REVIEW (PERSPECTIVE SHIFT) */}
-                  {activeStage === 'review' && (
-                    <div>
-                      {perspective === 'team' ? (
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15172A]">
-                              <Users className="h-3.5 w-3.5 text-[#15172A]" />
-                              Internal Team View — Execution &amp; WIP
+                          </div>
+                          <div className="flex items-center justify-between border-t border-[#E6E8EF] pt-3">
+                            <span className="text-[11px] text-[#667085]">
+                              Client Portal Sign-Off Verified
                             </span>
-                            <span className="rounded bg-slate-200/70 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#15172A]">
-                              INTERNAL ONLY
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#16A36A]">
+                              <Check className="h-3 w-3" />
+                              {DELIVERY_HANDOFF_PREVIEW.status}
                             </span>
                           </div>
-                          <div className="grid gap-2.5 sm:grid-cols-3">
-                            {[
-                              { task: 'Refactor auth middleware', stage: 'In Progress', note: '2 subtasks remaining' },
-                              { task: 'Verify deliverable checksum', stage: 'In Review', note: 'Assigned to @esther' },
-                              { task: 'Internal QA checklist', stage: 'In Review', note: 'Private team thread' },
-                            ].map((row) => (
-                              <div
-                                key={row.task}
-                                className="rounded-lg border border-[#E7E9F0] bg-white p-3"
-                              >
-                                <div className="text-xs font-semibold text-[#15172A]">{row.task}</div>
-                                <div className="mt-1 text-[11px] text-[#6D3DF5]">{row.stage}</div>
-                                <div className="mt-1 text-[11px] text-[#667085]">{row.note}</div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15172A]">
-                              <ShieldCheck className="h-3.5 w-3.5 text-[#6D3DF5]" />
-                              External Client View — Approved Deliverables Only
-                            </span>
-                            <span className="inline-flex items-center gap-1 rounded bg-[#6D3DF5]/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#6D3DF5]">
-                              <Lock className="h-2.5 w-2.5" />
-                              CLIENT PORTAL
-                            </span>
-                          </div>
-                          <div className="grid gap-2.5 sm:grid-cols-2">
-                            {[
-                              {
-                                title: 'Q4 Brand System & UI Kit',
-                                milestone: 'Milestone 2 · Published',
-                                status: 'Ready for Approval',
-                              },
-                              {
-                                title: 'Portal Architecture Specification',
-                                milestone: 'Milestone 1 · Published',
-                                status: 'Approved by Client',
-                              },
-                            ].map((del) => (
-                              <div
-                                key={del.title}
-                                className="rounded-lg border border-[#E7E9F0] bg-white p-3.5"
-                              >
-                                <div className="text-xs font-semibold text-[#15172A]">{del.title}</div>
-                                <div className="mt-1 text-[11px] text-[#667085]">{del.milestone}</div>
-                                <div className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                                  <Check className="h-3 w-3" />
-                                  {del.status}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
+                        </motion.div>
                       )}
                     </div>
-                  )}
-
-                  {/* STAGE 04: DELIVER */}
-                  {activeStage === 'deliver' && (
-                    <div className="flex flex-col justify-between gap-4 rounded-lg border border-[#E7E9F0] bg-white p-4 sm:flex-row sm:items-center">
-                      <div className="flex items-start gap-3">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
-                          <FileCheck2 className="h-5 w-5" />
-                        </div>
-                        <div>
-                          <div className="text-xs font-bold text-[#15172A]">
-                            Q4_Final_Handoff_Package.pdf
-                          </div>
-                          <div className="mt-0.5 text-[11px] text-[#667085]">
-                            Approved deliverable published to Client Portal &middot; Dec 18, 2026 at
-                            16:30 UTC
-                          </div>
-                        </div>
-                      </div>
-                      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-                        <Check className="h-3.5 w-3.5" />
-                        Handoff Complete
-                      </span>
-                    </div>
-                  )}
-                </div>
+                  </div>
+                </motion.div>
               </div>
+
+              {/* Floating Card 3: Delivery (lower-right) */}
+              <motion.div
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 12, x: 12 }}
+                animate={{ opacity: 1, y: 0, x: 0 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.45, delay: 1.25 }}
+                className={`relative z-20 mt-3 inline-flex items-center gap-2.5 rounded-full border bg-white px-3.5 py-2 shadow-[0_10px_28px_-8px_rgba(23,25,43,0.12)] transition-colors lg:absolute lg:-bottom-3 lg:right-8 lg:mt-0 ${
+                  activeStage === 'deliver' ? 'border-[#16A36A]' : 'border-[#E6E8EF]'
+                }`}
+              >
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-50 text-[10px] font-bold text-[#16A36A]">
+                  AK
+                </span>
+                <div className="leading-tight">
+                  <div className="text-xs font-semibold text-[#17192B]">Delivery</div>
+                  <div className="text-[10px] text-[#667085]">Final Handoff</div>
+                </div>
+                <Check className="ml-1 h-3.5 w-3.5 text-[#16A36A]" />
+              </motion.div>
             </div>
           </div>
         </div>

@@ -32,7 +32,7 @@ export default function HomePage() {
       <DeliveryThreadHero />
 
       {/* Problem vs. Solution (Hairline 2-Column Editorial Comparison) */}
-      <section className="border-b border-[#E7E9F0] py-20">
+      <section id="platform-overview" className="border-b border-[#E7E9F0] py-20">
         <div className="mx-auto w-full max-w-[1680px] px-4 sm:px-8 lg:px-12 xl:px-16">
           <div className="grid gap-12 lg:grid-cols-12">
             <div className="lg:col-span-5">

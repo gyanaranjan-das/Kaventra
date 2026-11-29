@@ -11,33 +11,30 @@ export function MarketingHeader() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E7E9F0] bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex h-20 w-full max-w-[1680px] items-center justify-between px-4 sm:px-8 lg:px-12 xl:px-16">
-        <Link href="/" className="flex flex-col items-center text-center">
+    <header className="sticky top-0 z-40 border-b border-[#E9EAF0] bg-white">
+      <div className="mx-auto flex h-[68px] w-full max-w-[1640px] items-center justify-between px-4 sm:px-8 lg:px-[4.2vw]">
+        <Link href="/" className="flex items-center gap-2.5">
           <img
             src="/kaventra-icon.png"
             alt="KAVENTRA"
-            className="h-8 w-8 object-contain"
+            className="h-9 w-9 object-contain"
           />
-          <span className="mt-0.5 text-[11px] font-bold leading-none tracking-[0.16em] text-[#15172A]">
+          <span className="text-base font-bold tracking-tight text-[#17192B]">
             KAVENTRA
-          </span>
-          <span className="mt-0.5 hidden text-[7.5px] font-semibold uppercase leading-none tracking-[0.18em] text-[#667085] sm:block">
-            CONNECTED WORKSPACES. CLEAR DELIVERY.
           </span>
         </Link>
 
-        <nav aria-label="Primary marketing navigation" className="hidden items-center gap-1 md:flex">
+        <nav aria-label="Primary marketing navigation" className="hidden items-center gap-7 md:flex">
           {HEADER_NAV.primary.map((item) => {
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                className={`text-sm font-medium transition-colors duration-150 ${
                   active
-                    ? 'bg-[#F7F8FC] text-[#6D3DF5]'
-                    : 'text-[#171A2B] hover:bg-[#F7F8FC]'
+                    ? 'text-[#7042F5]'
+                    : 'text-[#17192B] hover:text-[#7042F5]'
                 }`}
               >
                 {item.label}
@@ -46,24 +43,24 @@ export function MarketingHeader() {
           })}
         </nav>
 
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden items-center gap-5 md:flex">
           <Link
             href="/about"
-            className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-              pathname === '/about' ? 'text-[#6D3DF5]' : 'text-[#667085] hover:text-[#171A2B]'
+            className={`text-sm font-medium transition-colors duration-150 ${
+              pathname === '/about' ? 'text-[#7042F5]' : 'text-[#667085] hover:text-[#7042F5]'
             }`}
           >
             About
           </Link>
           <Link
             href="/login"
-            className="rounded-lg px-3.5 py-2 text-sm font-medium text-[#171A2B] hover:bg-[#F7F8FC]"
+            className="text-sm font-medium text-[#17192B] transition-colors duration-150 hover:text-[#7042F5]"
           >
             Log In
           </Link>
           <Link
             href="/signup"
-            className="rounded-lg bg-[#6D3DF5] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#5B2EE0]"
+            className="rounded-[10px] bg-[#7042F5] px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#5425DC]"
           >
             Get Started
           </Link>
