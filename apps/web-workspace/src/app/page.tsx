@@ -17,6 +17,7 @@ import { BillingPlanView } from '../components/billing-plan-view';
 import { SecurityPasskeysView } from '../components/security-passkeys-view';
 import { SettingsView } from '../components/settings-view';
 import { ProfileView } from '../components/profile-view';
+import { applyAppearancePreferences, loadPersonalSettings } from '@/lib/personal-preferences';
 
 interface TaskItem {
   id: string;
@@ -234,9 +235,17 @@ export default function WorkspaceHomePage() {
       } else {
         url.searchParams.delete('view');
       }
+      if (tab !== 'profile') {
+        url.searchParams.delete('section');
+      }
       window.history.replaceState({}, '', url.toString());
     }
   };
+
+  useEffect(() => {
+    const saved = loadPersonalSettings();
+    applyAppearancePreferences(saved.appearance.theme, saved.appearance.density);
+  }, []);
 
   const getBreadcrumbs = () => {
     const root = 'Acme Core';
@@ -1375,7 +1384,7 @@ export default function WorkspaceHomePage() {
         {/* VIEW 12: PROFILE & PREFERENCES */}
         {activeTab === 'profile' && (
           <div className="p-6">
-            <ProfileView />
+            <ProfileView workspaceName={activeWorkspaceName} userRoles={userRoles} />
           </div>
         )}
       </main>
