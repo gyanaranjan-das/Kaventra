@@ -2,7 +2,13 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import {
+  AnimatePresence,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+} from 'motion/react';
 import {
   ArrowRight,
   Check,
@@ -39,20 +45,46 @@ const STAGE_ICONS: Record<JourneyStageId, React.ComponentType<{ className?: stri
 export function DeliveryThreadHero() {
   const [activeStage, setActiveStage] = useState<JourneyStageId>('plan');
   const [perspective, setPerspective] = useState<PerspectiveMode>('team');
+  const [clientApproved, setClientApproved] = useState(false);
   const [replayToken, setReplayToken] = useState(0);
   const shouldReduceMotion = useReducedMotion();
+
+  const rawX = useMotionValue(0);
+  const rawY = useMotionValue(0);
+  const parallaxX = useSpring(rawX, { stiffness: 120, damping: 20 });
+  const parallaxY = useSpring(rawY, { stiffness: 120, damping: 20 });
+
+  const handlePointerMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (shouldReduceMotion) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    rawX.set(nx * 10);
+    rawY.set(ny * 8);
+  };
+
+  const handlePointerLeave = () => {
+    rawX.set(0);
+    rawY.set(0);
+  };
 
   const stageIndex = HERO_JOURNEY_STAGES.findIndex((s) => s.id === activeStage);
   const activeMeta = HERO_JOURNEY_STAGES[stageIndex] || HERO_JOURNEY_STAGES[0];
   const progressRatio = stageIndex / (HERO_JOURNEY_STAGES.length - 1);
 
-  const transitionFast = shouldReduceMotion ? { duration: 0 } : { duration: 0.35, ease: [0.22, 1, 0.36, 1] as const };
+  const transitionFast = shouldReduceMotion
+    ? { duration: 0 }
+    : { duration: 0.35, ease: [0.22, 1, 0.36, 1] as const };
 
   return (
     <>
       <BrandIntroduction forceReplayToken={replayToken} />
 
-      <section className="relative overflow-hidden border-b border-[#E6E8EF] bg-[#FCFBFA] pt-12 pb-20 sm:pt-16 sm:pb-24">
+      <section
+        onMouseMove={handlePointerMove}
+        onMouseLeave={handlePointerLeave}
+        className="relative overflow-hidden border-b border-[#E6E8EF] bg-[#FCFBFA] pt-12 pb-20 sm:pt-16 sm:pb-24"
+      >
         {/* Background Layer 2: Subtle Radial Violet Glow */}
         <div
           aria-hidden="true"
@@ -168,7 +200,7 @@ export function DeliveryThreadHero() {
                 aria-hidden="true"
                 className="pointer-events-none absolute -inset-4 hidden h-[calc(100%+32px)] w-[calc(100%+32px)] lg:block"
               >
-                <motion.path
+                <path
                   d="M 105 335 C 35 450, 260 535, 675 495 C 865 475, 905 245, 815 95 C 760 10, 495 30, 355 95"
                   fill="none"
                   stroke="#E6E8EF"
@@ -183,9 +215,12 @@ export function DeliveryThreadHero() {
                   strokeLinecap="round"
                   initial={shouldReduceMotion ? { pathLength: 1 } : { pathLength: 0 }}
                   animate={{ pathLength: 1 }}
-                  transition={shouldReduceMotion ? { duration: 0 } : { duration: 1.2, delay: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                  transition={
+                    shouldReduceMotion
+                      ? { duration: 0 }
+                      : { duration: 1.2, delay: 0.65, ease: [0.22, 1, 0.36, 1] }
+                  }
                 />
-                {/* Connector Nodes */}
                 {[
                   { cx: 105, cy: 335 },
                   { cx: 392, cy: 507 },
@@ -196,7 +231,9 @@ export function DeliveryThreadHero() {
                     key={i}
                     initial={shouldReduceMotion ? { scale: 1, opacity: 1 } : { scale: 0, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
-                    transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.25, delay: 0.9 + i * 0.15 }}
+                    transition={
+                      shouldReduceMotion ? { duration: 0 } : { duration: 0.25, delay: 0.9 + i * 0.15 }
+                    }
                   >
                     <circle cx={pt.cx} cy={pt.cy} r="7" fill="#EDE7FF" />
                     <circle cx={pt.cx} cy={pt.cy} r="3.5" fill="#7042F5" />
@@ -206,10 +243,13 @@ export function DeliveryThreadHero() {
 
               {/* Floating Card 1: Team (left-middle edge) */}
               <motion.div
+                style={shouldReduceMotion ? undefined : { x: parallaxX, y: parallaxY }}
                 initial={shouldReduceMotion ? false : { opacity: 0, x: -16 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.45, delay: 0.95 }}
-                className="relative z-20 mb-3 inline-flex items-center gap-2.5 rounded-full border border-[#E6E8EF] bg-white px-3.5 py-2 shadow-[0_10px_28px_-8px_rgba(23,25,43,0.12)] lg:absolute lg:-left-10 lg:top-[56%] lg:mb-0"
+                className={`relative z-20 mb-3 inline-flex items-center gap-2.5 rounded-full border bg-white px-3.5 py-2 shadow-[0_10px_28px_-8px_rgba(23,25,43,0.12)] transition-colors lg:absolute lg:-left-10 lg:top-[56%] lg:mb-0 ${
+                  activeStage === 'execute' ? 'border-[#7042F5]' : 'border-[#E6E8EF]'
+                }`}
               >
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#17192B] text-[10px] font-bold text-white">
                   GD
@@ -223,10 +263,15 @@ export function DeliveryThreadHero() {
 
               {/* Floating Card 2: Client (upper-right) */}
               <motion.div
+                style={shouldReduceMotion ? undefined : { x: parallaxX, y: parallaxY }}
                 initial={shouldReduceMotion ? false : { opacity: 0, y: -12, x: 12 }}
                 animate={{ opacity: 1, y: 0, x: 0 }}
                 transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.45, delay: 1.1 }}
-                className="relative z-20 mb-3 ml-2 inline-flex items-center gap-2.5 rounded-full border border-[#E6E8EF] bg-white px-3.5 py-2 shadow-[0_10px_28px_-8px_rgba(23,25,43,0.12)] lg:absolute lg:-top-3 lg:right-4 lg:mb-0 lg:ml-0"
+                className={`relative z-20 mb-3 ml-2 inline-flex items-center gap-2.5 rounded-full border bg-white px-3.5 py-2 shadow-[0_10px_28px_-8px_rgba(23,25,43,0.12)] transition-colors lg:absolute lg:-top-3 lg:right-4 lg:mb-0 lg:ml-0 ${
+                  activeStage === 'review' || perspective === 'client'
+                    ? 'border-[#7042F5]'
+                    : 'border-[#E6E8EF]'
+                }`}
               >
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#EDE7FF] text-[10px] font-bold text-[#5425DC]">
                   SC
@@ -240,7 +285,6 @@ export function DeliveryThreadHero() {
 
               {/* Central Layered Project Interface */}
               <div className="relative z-10 lg:mx-6">
-                {/* Subtle stacked layer edge behind main panel */}
                 <div
                   aria-hidden="true"
                   className="absolute -bottom-2.5 left-3 right-3 h-full rounded-[20px] border border-[#E6E8EF] bg-white/75"
@@ -298,12 +342,19 @@ export function DeliveryThreadHero() {
                             type="button"
                             onClick={() => setActiveStage(stage.id)}
                             aria-pressed={isActive}
-                            className={`flex h-[88px] flex-col items-center justify-center rounded-[14px] border px-2 text-center transition-all focus:outline-none focus:ring-2 focus:ring-[#7042F5] ${
+                            className={`relative flex h-[88px] flex-col items-center justify-center rounded-[14px] border px-2 text-center transition-colors focus:outline-none focus:ring-2 focus:ring-[#7042F5] ${
                               isActive
                                 ? 'border-[#7042F5] bg-[#EDE7FF]/35 shadow-sm'
                                 : 'border-[#E6E8EF] bg-white hover:border-[#7042F5]/40'
                             }`}
                           >
+                            {isActive && (
+                              <motion.span
+                                layoutId="stage-active-ring"
+                                transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+                                className="pointer-events-none absolute inset-0 rounded-[14px] ring-2 ring-[#7042F5]/25"
+                              />
+                            )}
                             <div
                               className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
                                 isActive
@@ -347,7 +398,7 @@ export function DeliveryThreadHero() {
                     })}
                   </div>
 
-                  {/* Lower Two-Column Split: Project Brief + Perspective Switcher / Preview */}
+                  {/* Lower Two-Column Split */}
                   <div className="mt-6 grid gap-5 md:grid-cols-12">
                     {/* Lower-Left: Project Brief */}
                     <div className="rounded-[14px] border border-[#E6E8EF] bg-[#FCFBFA] p-4 md:col-span-5">
@@ -398,39 +449,41 @@ export function DeliveryThreadHero() {
                     <div className="flex flex-col justify-between rounded-[14px] border border-[#E6E8EF] bg-[#FCFBFA] p-4 md:col-span-7">
                       {activeStage !== 'deliver' ? (
                         <>
-                          {/* Perspective Switcher */}
+                          {/* Spring-Animated Perspective Switcher */}
                           <div className="flex items-center justify-center">
                             <div
                               role="group"
                               aria-label="Project perspective"
-                              className="inline-flex rounded-[10px] border border-[#E6E8EF] bg-white p-1"
+                              className="relative inline-flex rounded-[10px] border border-[#E6E8EF] bg-white p-1"
                             >
-                              <button
-                                type="button"
-                                onClick={() => setPerspective('team')}
-                                aria-pressed={perspective === 'team'}
-                                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 ${
-                                  perspective === 'team'
-                                    ? 'bg-[#7042F5] text-white shadow-sm'
-                                    : 'text-[#667085] hover:text-[#17192B]'
-                                }`}
-                              >
-                                <Users className="h-3.5 w-3.5" />
-                                Team View
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setPerspective('client')}
-                                aria-pressed={perspective === 'client'}
-                                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 ${
-                                  perspective === 'client'
-                                    ? 'bg-[#7042F5] text-white shadow-sm'
-                                    : 'text-[#667085] hover:text-[#17192B]'
-                                }`}
-                              >
-                                <ShieldCheck className="h-3.5 w-3.5" />
-                                Client View
-                              </button>
+                              {(['team', 'client'] as const).map((mode) => {
+                                const selected = perspective === mode;
+                                return (
+                                  <button
+                                    key={mode}
+                                    type="button"
+                                    onClick={() => setPerspective(mode)}
+                                    aria-pressed={selected}
+                                    className={`relative z-10 inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                                      selected ? 'text-white' : 'text-[#667085] hover:text-[#17192B]'
+                                    }`}
+                                  >
+                                    {selected && (
+                                      <motion.span
+                                        layoutId="perspective-pill"
+                                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                                        className="absolute inset-0 -z-10 rounded-lg bg-[#7042F5] shadow-sm"
+                                      />
+                                    )}
+                                    {mode === 'team' ? (
+                                      <Users className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <ShieldCheck className="h-3.5 w-3.5" />
+                                    )}
+                                    {mode === 'team' ? 'Team View' : 'Client View'}
+                                  </button>
+                                );
+                              })}
                             </div>
                           </div>
 
@@ -440,16 +493,16 @@ export function DeliveryThreadHero() {
                               {perspective === 'team' ? (
                                 <motion.div
                                   key="team-panel"
-                                  initial={shouldReduceMotion ? false : { opacity: 0, x: -10 }}
+                                  initial={shouldReduceMotion ? false : { opacity: 0, x: -12 }}
                                   animate={{ opacity: 1, x: 0 }}
-                                  exit={shouldReduceMotion ? undefined : { opacity: 0, x: 10 }}
+                                  exit={shouldReduceMotion ? undefined : { opacity: 0, x: 12 }}
                                   transition={transitionFast}
-                                  className="grid grid-cols-3 gap-2.5"
+                                  className="grid gap-2.5 sm:grid-cols-3"
                                 >
                                   {TEAM_KANBAN_PREVIEW.columns.map((col) => (
                                     <div
                                       key={col.title}
-                                      className="rounded-xl border border-[#E6E8EF] bg-white p-3 transition hover:border-[#7042F5]/30"
+                                      className="rounded-xl border border-[#E6E8EF] bg-white p-2.5"
                                     >
                                       <div className="flex items-center justify-between text-[11px] font-semibold text-[#17192B]">
                                         <span className="truncate">{col.title}</span>
@@ -457,17 +510,33 @@ export function DeliveryThreadHero() {
                                           {col.count}
                                         </span>
                                       </div>
-                                      <div className="mt-3 space-y-2">
-                                        {col.bars.map((bar, idx) => (
-                                          <div
-                                            key={idx}
-                                            className="flex items-center gap-1.5 rounded-md border border-[#E6E8EF]/80 bg-[#FCFBFA] p-2"
+                                      <div className="mt-2.5 space-y-2">
+                                        {col.tasks.map((task) => (
+                                          <motion.div
+                                            key={task.title}
+                                            whileHover={shouldReduceMotion ? undefined : { y: -2 }}
+                                            className="rounded-lg border border-[#E6E8EF]/90 bg-[#FCFBFA] p-2 transition hover:border-[#7042F5]/40"
                                           >
-                                            {'dot' in bar && bar.dot && (
-                                              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${bar.dot}`} />
-                                            )}
-                                            <span className={`h-1.5 rounded-full ${bar.width} ${bar.tone}`} />
-                                          </div>
+                                            <div className="text-[11px] font-medium leading-snug text-[#17192B]">
+                                              {task.title}
+                                            </div>
+                                            <div className="mt-2 flex items-center justify-between">
+                                              <span
+                                                className={`rounded px-1.5 py-0.5 text-[9px] font-semibold ${
+                                                  col.accent === 'violet'
+                                                    ? 'bg-[#EDE7FF] text-[#5425DC]'
+                                                    : col.accent === 'amber'
+                                                    ? 'bg-amber-50 text-[#B45309]'
+                                                    : 'bg-slate-100 text-[#667085]'
+                                                }`}
+                                              >
+                                                {task.priority}
+                                              </span>
+                                              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#17192B] text-[8px] font-bold text-white">
+                                                {task.owner}
+                                              </span>
+                                            </div>
+                                          </motion.div>
                                         ))}
                                       </div>
                                     </div>
@@ -476,9 +545,9 @@ export function DeliveryThreadHero() {
                               ) : (
                                 <motion.div
                                   key="client-panel"
-                                  initial={shouldReduceMotion ? false : { opacity: 0, x: 10 }}
+                                  initial={shouldReduceMotion ? false : { opacity: 0, x: 12 }}
                                   animate={{ opacity: 1, x: 0 }}
-                                  exit={shouldReduceMotion ? undefined : { opacity: 0, x: -10 }}
+                                  exit={shouldReduceMotion ? undefined : { opacity: 0, x: -12 }}
                                   transition={transitionFast}
                                   className="space-y-2.5"
                                 >
@@ -492,26 +561,43 @@ export function DeliveryThreadHero() {
                                     </span>
                                   </div>
                                   <div className="grid gap-2 sm:grid-cols-2">
-                                    {CLIENT_PORTAL_PREVIEW.milestones.map((item) => (
-                                      <div
-                                        key={item.title}
-                                        className="rounded-xl border border-[#E6E8EF] bg-white p-3"
-                                      >
-                                        <div className="text-xs font-semibold text-[#17192B]">
-                                          {item.title}
-                                        </div>
+                                    {CLIENT_PORTAL_PREVIEW.milestones.map((item) => {
+                                      const isFirst = item.id === 'del-1';
+                                      const isApproved =
+                                        item.initialStatus === 'Approved by Client' ||
+                                        (isFirst && clientApproved);
+                                      return (
                                         <div
-                                          className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                            item.state === 'approved'
-                                              ? 'bg-emerald-50 text-[#16A36A]'
-                                              : 'bg-amber-50 text-[#B45309]'
-                                          }`}
+                                          key={item.id}
+                                          className="flex flex-col justify-between rounded-xl border border-[#E6E8EF] bg-white p-3"
                                         >
-                                          <Check className="h-2.5 w-2.5" />
-                                          {item.status}
+                                          <div className="text-xs font-semibold text-[#17192B]">
+                                            {item.title}
+                                          </div>
+                                          <div className="mt-2 flex items-center justify-between gap-2">
+                                            <span
+                                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                                isApproved
+                                                  ? 'bg-emerald-50 text-[#16A36A]'
+                                                  : 'bg-amber-50 text-[#B45309]'
+                                              }`}
+                                            >
+                                              <Check className="h-2.5 w-2.5" />
+                                              {isApproved ? 'Approved by Client' : item.initialStatus}
+                                            </span>
+                                            {isFirst && (
+                                              <button
+                                                type="button"
+                                                onClick={() => setClientApproved((prev) => !prev)}
+                                                className="rounded-md border border-[#E6E8EF] px-2 py-0.5 text-[10px] font-semibold text-[#7042F5] transition hover:bg-[#EDE7FF]/50"
+                                              >
+                                                {clientApproved ? 'Reset' : 'Approve'}
+                                              </button>
+                                            )}
+                                          </div>
                                         </div>
-                                      </div>
-                                    ))}
+                                      );
+                                    })}
                                   </div>
                                   <div className="flex items-center justify-between rounded-lg border border-[#E6E8EF] bg-white px-3 py-2 text-[11px]">
                                     <span className="font-medium text-[#17192B]">
@@ -525,7 +611,6 @@ export function DeliveryThreadHero() {
                           </div>
                         </>
                       ) : (
-                        /* STAGE 04: DELIVER */
                         <motion.div
                           key="deliver-panel"
                           initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
@@ -564,6 +649,7 @@ export function DeliveryThreadHero() {
 
               {/* Floating Card 3: Delivery (lower-right) */}
               <motion.div
+                style={shouldReduceMotion ? undefined : { x: parallaxX, y: parallaxY }}
                 initial={shouldReduceMotion ? false : { opacity: 0, y: 12, x: 12 }}
                 animate={{ opacity: 1, y: 0, x: 0 }}
                 transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.45, delay: 1.25 }}

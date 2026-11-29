@@ -54,25 +54,25 @@ export const TEAM_KANBAN_PREVIEW = {
       title: 'To Do',
       count: 3,
       accent: 'neutral' as const,
-      bars: [
-        { width: 'w-4/5', tone: 'bg-[#E6E8EF]' },
-        { width: 'w-3/5', tone: 'bg-[#E6E8EF]' },
+      tasks: [
+        { title: 'Finalize API contracts', owner: 'GD', priority: 'High' },
+        { title: 'Audit vault permissions', owner: 'KM', priority: 'Med' },
       ],
     },
     {
       title: 'In Progress',
       count: 2,
       accent: 'violet' as const,
-      bars: [
-        { width: 'w-11/12', tone: 'bg-[#7042F5]/30', dot: 'bg-[#7042F5]' },
-        { width: 'w-4/6', tone: 'bg-[#7042F5]/20', dot: 'bg-[#7042F5]' },
+      tasks: [
+        { title: 'Build portal review UI', owner: 'EH', priority: 'High' },
+        { title: 'Wire webhook retries', owner: 'GD', priority: 'Med' },
       ],
     },
     {
       title: 'In Review',
       count: 1,
       accent: 'amber' as const,
-      bars: [{ width: 'w-5/6', tone: 'bg-[#E9A23B]/35', dot: 'bg-[#E9A23B]' }],
+      tasks: [{ title: 'QA milestone sign-off', owner: 'KM', priority: 'Urgent' }],
     },
   ],
 };
@@ -80,8 +80,8 @@ export const TEAM_KANBAN_PREVIEW = {
 export const CLIENT_PORTAL_PREVIEW = {
   headerLabel: 'Client Portal · Approved View',
   milestones: [
-    { title: 'Q4 Brand System & UI Kit', status: 'Ready for Approval', state: 'review' as const },
-    { title: 'Portal Architecture Spec', status: 'Approved by Client', state: 'approved' as const },
+    { id: 'del-1', title: 'Q4 Brand System & UI Kit', initialStatus: 'Ready for Approval' },
+    { id: 'del-2', title: 'Portal Architecture Spec', initialStatus: 'Approved by Client' },
   ],
   deliverable: 'Q4_Deliverables_Review_v2.pdf',
 };
