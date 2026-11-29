@@ -563,7 +563,7 @@ export default function WorkspaceHomePage() {
               title="Switch workspace"
             >
               <img
-                src="/kaventra-logo.png"
+                src="/kaventra-icon.png"
                 alt="KAVENTRA"
                 className="w-8 h-8 rounded-xl object-contain shrink-0"
               />

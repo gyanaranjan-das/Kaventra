@@ -37,7 +37,7 @@ export function ProductPreview() {
         <div className="hidden border-r border-[#E7E9F0] bg-[#F7F8FC]/60 p-4 md:block">
           <div className="flex items-center gap-2">
             <img
-              src="/kaventra-logo.png"
+              src="/kaventra-icon.png"
               alt="KAVENTRA"
               className="h-6 w-6 rounded-md object-contain"
             />

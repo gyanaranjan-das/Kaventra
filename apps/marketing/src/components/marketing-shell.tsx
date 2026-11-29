@@ -12,21 +12,19 @@ export function MarketingHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E7E9F0] bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex h-16 w-full max-w-[1680px] items-center justify-between px-4 sm:px-8 lg:px-12 xl:px-16">
-        <Link href="/" className="flex items-center gap-2.5">
+      <div className="mx-auto flex h-20 w-full max-w-[1680px] items-center justify-between px-4 sm:px-8 lg:px-12 xl:px-16">
+        <Link href="/" className="flex flex-col items-center text-center">
           <img
-            src="/kaventra-logo.png"
+            src="/kaventra-icon.png"
             alt="KAVENTRA"
-            className="h-8 w-8 rounded-lg object-contain"
+            className="h-8 w-8 object-contain"
           />
-          <div className="leading-none">
-            <span className="block text-base font-bold tracking-tight text-[#15172A]">
-              KAVENTRA
-            </span>
-            <span className="mt-0.5 hidden text-[8px] font-semibold uppercase tracking-[0.2em] text-[#667085] sm:block">
-              CONNECTED WORKSPACES. CLEAR DELIVERY.
-            </span>
-          </div>
+          <span className="mt-0.5 text-[11px] font-bold leading-none tracking-[0.16em] text-[#15172A]">
+            KAVENTRA
+          </span>
+          <span className="mt-0.5 hidden text-[7.5px] font-semibold uppercase leading-none tracking-[0.18em] text-[#667085] sm:block">
+            CONNECTED WORKSPACES. CLEAR DELIVERY.
+          </span>
         </Link>
 
         <nav aria-label="Primary marketing navigation" className="hidden items-center gap-1 md:flex">
@@ -160,20 +158,18 @@ export function MarketingFooter() {
       <div className="mx-auto w-full max-w-[1680px] px-4 py-14 sm:px-8 lg:px-12 xl:px-16">
         <div className="grid gap-10 md:grid-cols-6">
           <div className="md:col-span-2">
-            <Link href="/" className="flex items-center gap-2.5">
+            <Link href="/" className="inline-flex flex-col items-center text-center">
               <img
-                src="/kaventra-logo.png"
+                src="/kaventra-icon.png"
                 alt="KAVENTRA"
-                className="h-8 w-8 rounded-lg object-contain"
+                className="h-10 w-10 object-contain"
               />
-              <div className="leading-none">
-                <span className="block text-base font-bold tracking-tight text-[#15172A]">
-                  KAVENTRA
-                </span>
-                <span className="mt-0.5 block text-[8px] font-semibold uppercase tracking-[0.18em] text-[#667085]">
-                  CONNECTED WORKSPACES. CLEAR DELIVERY.
-                </span>
-              </div>
+              <span className="mt-1 text-sm font-bold leading-none tracking-[0.16em] text-[#15172A]">
+                KAVENTRA
+              </span>
+              <span className="mt-1 block text-[8px] font-semibold uppercase leading-none tracking-[0.18em] text-[#667085]">
+                CONNECTED WORKSPACES. CLEAR DELIVERY.
+              </span>
             </Link>
             <p className="mt-3 max-w-xs text-sm text-[#667085]">
               Every project. Every team. One connected workspace for internal execution and

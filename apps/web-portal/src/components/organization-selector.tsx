@@ -27,7 +27,7 @@ export function OrganizationSelectorView() {
       <header className="h-16 bg-white border-b border-[#E7EAE6] px-6 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <img
-            src="/kaventra-logo.png"
+            src="/kaventra-icon.png"
             alt="KAVENTRA"
             className="w-8 h-8 rounded-xl object-contain"
           />

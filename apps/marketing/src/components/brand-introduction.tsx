@@ -175,9 +175,9 @@ export function BrandIntroduction({ forceReplayToken = 0 }: BrandIntroductionPro
           }`}
         >
           <img
-            src="/kaventra-logo.png"
+            src="/kaventra-icon.png"
             alt="KAVENTRA"
-            className="mb-2.5 h-10 w-10 object-contain"
+            className="mb-2.5 h-12 w-12 object-contain"
           />
           <div className="text-2xl font-bold tracking-tight text-[#15172A]">KAVENTRA</div>
           <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#667085]">

@@ -198,7 +198,7 @@ export default function PlatformAdminHomePage() {
       <header className="border-b border-slate-800 bg-slate-900/70 px-8 py-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <img
-            src="/kaventra-logo.png"
+            src="/kaventra-icon.png"
             alt="KAVENTRA"
             className="w-8 h-8 rounded-lg object-contain bg-white p-0.5 shadow-md"
           />
