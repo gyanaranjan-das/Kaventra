@@ -108,7 +108,7 @@ export function SettingsSaveBar({
   onSave: () => void;
 }) {
   return (
-    <div className="bg-white border border-slate-200/80 rounded-xl px-5 py-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3 sticky bottom-4 z-10">
+    <div className="mt-6 bg-slate-50/80 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 rounded-xl px-5 py-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-2 text-xs">
         {status === 'saving' ? (
           <span className="font-semibold text-indigo-600">Saving changes...</span>

@@ -38,32 +38,38 @@ html.dark {
   --surface-panel-subtle: #1E2631;
   --surface-panel-hover: #252E3B;
   --surface-inverse: #F8FAFC;
-  --text-primary: #F1F5F9;
-  --text-secondary: #CBD5E1;
-  --text-muted: #94A3B8;
+  --text-primary: #F8FAFC;
+  --text-secondary: #E2E8F0;
+  --text-muted: #A8B3C5;
   --text-inverse: #0F172A;
-  --border-subtle: #242E3B;
-  --border-default: #334155;
-  --border-strong: #475569;
+  --border-subtle: #2B3647;
+  --border-default: #3B4A60;
+  --border-strong: #526582;
   --background: #0F1419;
-  --foreground: #F1F5F9;
+  --foreground: #F8FAFC;
 }
 
 /* Global Dark Theme surface & text harmonization */
 html.dark body {
   background-color: #0F1419;
-  color: #F1F5F9;
+  color: #F8FAFC;
 }
 
-html.dark .bg-white {
+html.dark header,
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .bg-white\/80 {
   background-color: #161C24 !important;
 }
 
 html.dark .bg-\[\#F8FAFC\],
 html.dark .bg-slate-50,
+html.dark .bg-slate-50\/40,
 html.dark .bg-slate-50\/50,
 html.dark .bg-slate-50\/60,
-html.dark .bg-slate-50\/70 {
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/80 {
   background-color: #11161D !important;
 }
 
@@ -73,32 +79,33 @@ html.dark .bg-slate-100 {
 
 html.dark .text-slate-900,
 html.dark .text-slate-800 {
-  color: #F1F5F9 !important;
+  color: #F8FAFC !important;
 }
 
 html.dark .text-slate-700,
 html.dark .text-slate-600 {
-  color: #CBD5E1 !important;
+  color: #DCE4EE !important;
 }
 
 html.dark .text-slate-500,
 html.dark .text-slate-400 {
-  color: #94A3B8 !important;
+  color: #A8B3C5 !important;
 }
 
+html.dark .border-slate-300,
 html.dark .border-slate-200,
 html.dark .border-slate-200\/80,
 html.dark .border-slate-200\/90,
 html.dark .border-slate-100 {
-  border-color: #263140 !important;
+  border-color: #2E3B4E !important;
 }
 
 html.dark input,
 html.dark select,
 html.dark textarea {
   background-color: #0F1419 !important;
-  color: #F1F5F9 !important;
-  border-color: #334155 !important;
+  color: #F8FAFC !important;
+  border-color: #3B4A60 !important;
 }
 
 html[data-density="compact"] main {
