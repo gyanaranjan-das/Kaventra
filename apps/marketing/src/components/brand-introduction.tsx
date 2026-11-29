@@ -174,7 +174,11 @@ export function BrandIntroduction({ forceReplayToken = 0 }: BrandIntroductionPro
             scene >= 5 ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'
           }`}
         >
-          <div className="text-2xl font-bold tracking-tight text-[#15172A]">KAVENTRA</div>
+          <img
+            src="/kaventra-logo.png"
+            alt="KAVENTRA — Connected Workspaces. Clear Delivery."
+            className="mx-auto h-20 w-auto object-contain"
+          />
           <p className="mt-1 text-sm text-[#667085]">One connected workspace.</p>
         </div>
       </div>

@@ -197,9 +197,11 @@ export default function PlatformAdminHomePage() {
       {/* Admin Top Navigation */}
       <header className="border-b border-slate-800 bg-slate-900/70 px-8 py-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-rose-600 flex items-center justify-center font-bold text-white shadow-md">
-            P
-          </div>
+          <img
+            src="/kaventra-logo.png"
+            alt="KAVENTRA"
+            className="h-8 w-8 rounded-lg bg-white object-contain p-0.5 shadow-md"
+          />
           <div>
             <h1 className="font-bold text-sm text-white tracking-wide">KAVENTRA PLATFORM ADMIN</h1>
             <p className="text-xs text-rose-400 font-mono">PRIVILEGED OPERATOR CONSOLE</p>

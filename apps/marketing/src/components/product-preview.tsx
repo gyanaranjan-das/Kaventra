@@ -36,9 +36,11 @@ export function ProductPreview() {
       <div className="grid md:grid-cols-[210px_1fr]">
         <div className="hidden border-r border-[#E7E9F0] bg-[#F7F8FC]/60 p-4 md:block">
           <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#6D3DF5] text-xs font-bold text-white">
-              K
-            </span>
+            <img
+              src="/kaventra-logo.png"
+              alt="KAVENTRA"
+              className="h-6 w-6 rounded-md bg-white object-contain p-0.5"
+            />
             <span className="text-xs font-bold text-[#15172A]">KAVENTRA</span>
           </div>
           <div className="mt-5 space-y-1 text-xs">

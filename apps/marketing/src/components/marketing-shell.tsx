@@ -13,11 +13,12 @@ export function MarketingHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-[#E7E9F0] bg-white/95 backdrop-blur-md">
       <div className="mx-auto flex h-16 w-full max-w-[1680px] items-center justify-between px-4 sm:px-8 lg:px-12 xl:px-16">
-        <Link href="/" className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#6D3DF5] text-sm font-bold text-white">
-            K
-          </span>
-          <span className="text-base font-bold tracking-tight text-[#15172A]">KAVENTRA</span>
+        <Link href="/" className="flex items-center gap-2">
+          <img
+            src="/kaventra-logo.png"
+            alt="KAVENTRA"
+            className="h-10 w-auto object-contain"
+          />
         </Link>
 
         <nav aria-label="Primary marketing navigation" className="hidden items-center gap-1 md:flex">
@@ -151,11 +152,12 @@ export function MarketingFooter() {
       <div className="mx-auto w-full max-w-[1680px] px-4 py-14 sm:px-8 lg:px-12 xl:px-16">
         <div className="grid gap-10 md:grid-cols-6">
           <div className="md:col-span-2">
-            <Link href="/" className="flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#6D3DF5] text-sm font-bold text-white">
-                K
-              </span>
-              <span className="text-base font-bold tracking-tight text-[#15172A]">KAVENTRA</span>
+            <Link href="/" className="inline-flex items-center gap-2">
+              <img
+                src="/kaventra-logo.png"
+                alt="KAVENTRA"
+                className="h-11 w-auto rounded-lg bg-white px-1.5 py-0.5 object-contain"
+              />
             </Link>
             <p className="mt-3 max-w-xs text-sm text-[#667085]">
               Every project. Every team. One connected workspace for internal execution and
