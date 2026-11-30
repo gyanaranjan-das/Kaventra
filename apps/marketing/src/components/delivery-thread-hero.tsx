@@ -71,7 +71,6 @@ export function DeliveryThreadHero() {
     c3: false,
   });
   const [replayToken, setReplayToken] = useState(0);
-  const [heroEntranceKey, setHeroEntranceKey] = useState(0);
 
   const shouldReduceMotion = useReducedMotion();
   const hasMountedRef = useRef(false);
@@ -107,20 +106,11 @@ export function DeliveryThreadHero() {
     setReplayToken((t) => t + 1);
   };
 
-  const handleIntroComplete = () => {
-    // When brand introduction finishes or is skipped, trigger fresh hero entrance
-    setHeroEntranceKey((k) => k + 1);
-  };
-
   return (
     <>
-      <BrandIntroduction
-        forceReplayToken={replayToken}
-        onComplete={handleIntroComplete}
-      />
+      <BrandIntroduction forceReplayToken={replayToken} />
 
       <section
-        key={`hero-entrance-${heroEntranceKey}`}
         className="relative overflow-hidden border-b border-[#E6E8EF] bg-[#FCFBFA] pt-12 pb-20 sm:pt-16 sm:pb-24 lg:min-h-[780px]"
       >
         {/* Layer 02: Subtle Ambient Violet Glow behind visualization */}

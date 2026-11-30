@@ -6,7 +6,6 @@ const SESSION_KEY = 'kaventra_brand_intro_seen_v1';
 
 interface BrandIntroductionProps {
   forceReplayToken?: number;
-  onComplete?: () => void;
 }
 
 const ANATOMY_COMPONENTS = [
@@ -18,7 +17,7 @@ const ANATOMY_COMPONENTS = [
   { id: 'delivery', label: 'Client Delivery', x: 410, y: 188 },
 ];
 
-export function BrandIntroduction({ forceReplayToken = 0, onComplete }: BrandIntroductionProps) {
+export function BrandIntroduction({ forceReplayToken = 0 }: BrandIntroductionProps) {
   const [visible, setVisible] = useState(false);
   const [scene, setScene] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [fadingOut, setFadingOut] = useState(false);
@@ -31,7 +30,6 @@ export function BrandIntroduction({ forceReplayToken = 0, onComplete }: BrandInt
     window.setTimeout(() => {
       setVisible(false);
       setFadingOut(false);
-      onComplete?.();
     }, 260);
   };
 
@@ -40,13 +38,11 @@ export function BrandIntroduction({ forceReplayToken = 0, onComplete }: BrandInt
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reducedMotion) {
       window.sessionStorage.setItem(SESSION_KEY, '1');
-      onComplete?.();
       return;
     }
 
     const alreadySeen = window.sessionStorage.getItem(SESSION_KEY) === '1';
     if (alreadySeen && forceReplayToken === 0) {
-      onComplete?.();
       return;
     }
 
