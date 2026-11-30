@@ -81,7 +81,7 @@ export default function LoginPage() {
             className="space-y-4"
           >
             <div>
-              <label htmlFor="login-email" className="mb-1 block text-[12px] font-semibold text-[#17192B]">
+              <label htmlFor="login-email" className="mb-1.5 block text-[13px] font-bold text-[#17192B]">
                 Email <span className="text-rose-500">*</span>
               </label>
               <input

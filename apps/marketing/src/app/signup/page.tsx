@@ -70,7 +70,7 @@ export default function SignupPage() {
           name: organizationName.trim() || 'My Organization',
           workspaceName: workspaceName.trim() || 'Core Workspace',
         }),
-      }).catch(() => {});
+      }).catch(() => { });
     } finally {
       setLoading(false);
       window.location.href = `${SITE_CONFIG.workspaceAppUrl}/?tab=dashboard`;
@@ -98,7 +98,7 @@ export default function SignupPage() {
             className="space-y-4"
           >
             <div>
-              <label htmlFor="signup-email" className="mb-1 block text-[12px] font-semibold text-[#17192B]">
+              <label htmlFor="signup-email" className="mb-1.5 block text-[13px] font-bold text-[#17192B]">
                 Email
               </label>
               <input
@@ -117,11 +117,7 @@ export default function SignupPage() {
             <p className="text-[12px] leading-[1.45] text-[#667085]">
               By clicking &apos;Sign up&apos;, you acknowledge the{' '}
               <Link href="/privacy" className="text-[#7042F5] underline underline-offset-2">
-                KAVENTRA Privacy Policy
-              </Link>{' '}
-              and{' '}
-              <Link href="/terms" className="text-[#7042F5] underline underline-offset-2">
-                Terms of Service
+                Kaventra Privacy Policy
               </Link>
               .
             </p>
@@ -298,10 +294,9 @@ export default function SignupPage() {
       {step !== 'onboarding' && (
         <>
           <SocialAuthOptions />
-          <p className="mt-5 text-center text-[12px] text-[#667085]">
-            Already have a KAVENTRA account?{' '}
-            <Link href="/login" className="font-medium text-[#7042F5] underline underline-offset-2 hover:text-[#5425DC]">
-              Log in
+          <p className="mt-5 text-center text-[12px]">
+            <Link href="/login" className="font-medium text-[#7042F5] hover:text-[#5425DC]">
+              Already have a KAVENTRA account? Log in
             </Link>
           </p>
         </>
