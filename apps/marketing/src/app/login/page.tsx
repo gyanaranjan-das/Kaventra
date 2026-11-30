@@ -4,14 +4,15 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import { Eye, EyeOff } from 'lucide-react';
-import { AuthCanvas } from '@/components/auth-canvas';
+import { AuthCanvas, SocialAuthOptions } from '@/components/auth-canvas';
 import { SITE_CONFIG } from '@/content/site';
 
 export default function LoginPage() {
   const [step, setStep] = useState<'email' | 'password'>('email');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(true);
+  const [rememberMe, setRememberMe] = useState(false);
+  const [showRememberInfo, setShowRememberInfo] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +67,7 @@ export default function LoginPage() {
   return (
     <AuthCanvas
       title="Log in to continue"
-      subtitle="Enter your work email to access your KAVENTRA account."
+      subtitle="It looks like you've already got an account associated with this email. Log in instead or reset your password if you've forgotten it"
     >
       <AnimatePresence mode="wait" initial={false}>
         {step === 'email' ? (
@@ -80,7 +81,7 @@ export default function LoginPage() {
             className="space-y-4"
           >
             <div>
-              <label htmlFor="login-email" className="mb-1.5 block text-xs font-semibold text-[#17192B]">
+              <label htmlFor="login-email" className="mb-1.5 block text-[13px] font-semibold text-[#17192B]">
                 Email <span className="text-rose-500">*</span>
               </label>
               <input
@@ -89,26 +90,55 @@ export default function LoginPage() {
                 autoFocus
                 type="email"
                 autoComplete="email"
-                placeholder="name@company.com"
+                placeholder="Enter your email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-lg border border-[#D4D8E3] bg-white px-3.5 py-2.5 text-sm text-[#17192B] placeholder:text-[#98A2B3] outline-none transition-colors focus:border-[#7042F5] focus:ring-2 focus:ring-[#7042F5]/15"
+                className="w-full rounded-md border border-[#D4D8E3] bg-white px-3.5 py-2.5 text-[14px] text-[#17192B] placeholder:text-[#98A2B3] outline-none transition-colors focus:border-[#7042F5] focus:ring-2 focus:ring-[#7042F5]/15"
               />
             </div>
 
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-[#667085] select-none">
-              <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                className="h-4 w-4 rounded border-[#D4D8E3] text-[#7042F5] focus:ring-[#7042F5]"
-              />
-              <span>Remember me</span>
-            </label>
+            <div className="relative flex items-center gap-2">
+              <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#667085] select-none">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="h-4 w-4 rounded border-[#D4D8E3] text-[#7042F5] focus:ring-[#7042F5]"
+                />
+                <span>Remember me</span>
+              </label>
+
+              <div
+                className="relative inline-flex items-center"
+                onMouseEnter={() => setShowRememberInfo(true)}
+                onMouseLeave={() => setShowRememberInfo(false)}
+              >
+                <button
+                  type="button"
+                  aria-label="Remember me information"
+                  onClick={() => setShowRememberInfo((prev) => !prev)}
+                  className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-[#7042F5] text-white transition-colors hover:bg-[#5425DC] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7042F5]"
+                >
+                  <svg viewBox="0 0 16 16" fill="currentColor" className="h-3 w-3" aria-hidden="true">
+                    <circle cx="8" cy="4.4" r="1.15" />
+                    <rect x="7.1" y="6.8" width="1.8" height="5.2" rx="0.9" />
+                  </svg>
+                </button>
+
+                {showRememberInfo && (
+                  <div
+                    role="tooltip"
+                    className="absolute bottom-full left-1/2 z-30 mb-2 w-60 -translate-x-1/2 rounded-lg border border-[#E6E8EF] bg-[#17192B] px-3 py-2 text-[11px] leading-relaxed text-white shadow-lg"
+                  >
+                    We remember your account information for the next time you log in.
+                  </div>
+                )}
+              </div>
+            </div>
 
             <button
               type="submit"
-              className="w-full rounded-lg bg-[#7042F5] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#5425DC]"
+              className="w-full rounded-md bg-[#7042F5] px-4 py-2.5 text-[14px] font-semibold text-white shadow-sm transition-colors hover:bg-[#5425DC]"
             >
               Continue
             </button>
@@ -186,7 +216,9 @@ export default function LoginPage() {
         )}
       </AnimatePresence>
 
-      <div className="mt-5 flex items-center justify-center gap-2 text-xs text-[#667085]">
+      <SocialAuthOptions showPasskey />
+
+      <div className="mt-5 flex items-center justify-center gap-2 text-[13px] text-[#667085]">
         <Link href="/forgot-password" className="text-[#7042F5] hover:underline">
           Can&apos;t log in?
         </Link>

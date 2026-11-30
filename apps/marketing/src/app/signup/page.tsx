@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
 import { CheckCircle2, Eye, EyeOff } from 'lucide-react';
-import { AuthCanvas } from '@/components/auth-canvas';
+import { AuthCanvas, SocialAuthOptions } from '@/components/auth-canvas';
 import { SITE_CONFIG } from '@/content/site';
 
 export default function SignupPage() {
@@ -98,7 +98,7 @@ export default function SignupPage() {
             className="space-y-4"
           >
             <div>
-              <label htmlFor="signup-email" className="mb-1.5 block text-xs font-semibold text-[#17192B]">
+              <label htmlFor="signup-email" className="mb-1.5 block text-[13px] font-semibold text-[#17192B]">
                 Email
               </label>
               <input
@@ -107,14 +107,14 @@ export default function SignupPage() {
                 autoFocus
                 type="email"
                 autoComplete="email"
-                placeholder="name@company.com"
+                placeholder="Enter your email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-lg border border-[#D4D8E3] bg-white px-3.5 py-2.5 text-sm text-[#17192B] placeholder:text-[#98A2B3] outline-none transition-colors focus:border-[#7042F5] focus:ring-2 focus:ring-[#7042F5]/15"
+                className="w-full rounded-lg border border-[#D4D8E3] bg-white px-3.5 py-2.5 text-[14px] text-[#17192B] placeholder:text-[#98A2B3] outline-none transition-colors focus:border-[#7042F5] focus:ring-2 focus:ring-[#7042F5]/15"
               />
             </div>
 
-            <p className="text-[11px] leading-relaxed text-[#667085]">
+            <p className="text-[12.5px] leading-relaxed text-[#667085]">
               By clicking &apos;Sign up&apos;, you acknowledge the{' '}
               <Link href="/privacy" className="text-[#7042F5] hover:underline">
                 KAVENTRA Privacy Policy
@@ -296,12 +296,15 @@ export default function SignupPage() {
       </AnimatePresence>
 
       {step !== 'onboarding' && (
-        <p className="mt-5 text-center text-xs text-[#667085]">
-          Already have a KAVENTRA account?{' '}
-          <Link href="/login" className="font-medium text-[#7042F5] hover:underline">
-            Log in
-          </Link>
-        </p>
+        <>
+          <SocialAuthOptions />
+          <p className="mt-5 text-center text-[13px] text-[#667085]">
+            Already have a KAVENTRA account?{' '}
+            <Link href="/login" className="font-medium text-[#7042F5] hover:underline">
+              Log in
+            </Link>
+          </p>
+        </>
       )}
     </AuthCanvas>
   );
