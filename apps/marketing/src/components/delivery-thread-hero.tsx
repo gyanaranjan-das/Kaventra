@@ -52,13 +52,13 @@ const STAGE_THREAD_PROGRESS: Record<JourneyStageId, number> = {
 };
 
 /**
- * 4 Connection nodes positioned along the Delivery Thread curve
+ * 4 Connection nodes positioned along the organic Delivery Thread curve
  */
 const THREAD_NODES = [
-  { id: 'plan', cx: 120, cy: 345, stageIdx: 0, label: 'Plan' },
-  { id: 'execute', cx: 410, cy: 516, stageIdx: 1, label: 'Execute' },
-  { id: 'review', cx: 720, cy: 495, stageIdx: 2, label: 'Review' },
-  { id: 'deliver', cx: 830, cy: 100, stageIdx: 3, label: 'Deliver' },
+  { id: 'plan', cx: 65, cy: 340, stageIdx: 0, label: 'Plan' },
+  { id: 'execute', cx: 440, cy: 590, stageIdx: 1, label: 'Execute' },
+  { id: 'review', cx: 770, cy: 565, stageIdx: 2, label: 'Review' },
+  { id: 'deliver', cx: 820, cy: 60, stageIdx: 3, label: 'Deliver' },
 ];
 
 export function DeliveryThreadHero() {
@@ -111,7 +111,7 @@ export function DeliveryThreadHero() {
       <BrandIntroduction forceReplayToken={replayToken} />
 
       <section
-        className="relative overflow-hidden border-b border-[#E6E8EF] bg-[#FCFBFA] pt-12 pb-20 sm:pt-16 sm:pb-24 lg:min-h-[780px]"
+        className="relative overflow-hidden border-b border-[#E6E8EF] bg-[#FCFBFA] pt-12 pb-20 sm:pt-16 sm:pb-24 lg:min-h-[800px]"
       >
         {/* Layer 02: Subtle Ambient Violet Glow behind visualization */}
         <div
@@ -226,40 +226,48 @@ export function DeliveryThreadHero() {
             </div>
 
             {/* Right-Side Layered Project Interface & Delivery Thread (~60%) */}
-            <div className="relative lg:col-span-7 lg:py-6">
+            <div className="relative overflow-visible lg:col-span-7 py-6 sm:pl-8 sm:pr-4 lg:pl-16 lg:pr-6">
               {/* Component 07 — Delivery Thread SVG: Delay 600ms, Duration 1100ms */}
               <svg
-                viewBox="0 0 960 580"
+                viewBox="0 0 1000 620"
                 aria-hidden="true"
-                className="pointer-events-none absolute -inset-6 hidden h-[calc(100%+48px)] w-[calc(100%+48px)] lg:block"
+                className="pointer-events-none absolute -inset-6 block h-[calc(100%+48px)] w-[calc(100%+48px)] overflow-visible"
               >
                 <defs>
                   <linearGradient id="threadGradient" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stopColor="#7042F5" />
-                    <stop offset="60%" stopColor="#8B5CF6" />
+                    <stop offset="50%" stopColor="#8B5CF6" />
                     <stop offset="100%" stopColor="#7042F5" />
                   </linearGradient>
+
+                  <filter id="threadGlow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feGaussianBlur stdDeviation="2.5" result="blur" />
+                    <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                  </filter>
                 </defs>
 
-                {/* Background Connector (fades in at 550ms) */}
+                {/* Background Connector: Fades in at 500ms */}
                 <motion.path
-                  d="M 120 345 C 50 460, 260 545, 680 505 C 870 485, 930 255, 830 100 C 770 15, 510 35, 370 95"
+                  d="M 820 60 C 940 70, 980 180, 960 300 C 940 440, 890 530, 770 565 C 640 605, 360 610, 180 560 C 50 515, 15 425, 45 335 C 75 245, 170 230, 240 170 C 320 100, 520 140, 660 110 C 730 90, 780 50, 820 60"
                   fill="none"
                   stroke="#EDE7FF"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.35, delay: 0.55 }}
-                />
-
-                {/* Active Delivery Thread: draws progressively, updates on stage change */}
-                <motion.path
-                  d="M 120 345 C 50 460, 260 545, 680 505 C 870 485, 930 255, 830 100 C 770 15, 510 35, 370 95"
-                  fill="none"
-                  stroke="url(#threadGradient)"
                   strokeWidth="2.5"
                   strokeLinecap="round"
+                  strokeLinejoin="round"
+                  initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.4, delay: 0.5 }}
+                />
+
+                {/* Active Violet Delivery Thread: progressive draw, responsive on stage change */}
+                <motion.path
+                  d="M 820 60 C 940 70, 980 180, 960 300 C 940 440, 890 530, 770 565 C 640 605, 360 610, 180 560 C 50 515, 15 425, 45 335 C 75 245, 170 230, 240 170 C 320 100, 520 140, 660 110 C 730 90, 780 50, 820 60"
+                  fill="none"
+                  stroke="url(#threadGradient)"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  filter="url(#threadGlow)"
                   initial={shouldReduceMotion ? { pathLength: 1 } : { pathLength: 0 }}
                   animate={{ pathLength: threadProgress }}
                   transition={
@@ -271,7 +279,7 @@ export function DeliveryThreadHero() {
                   }
                 />
 
-                {/* Connection Nodes: activate sequentially and reflect active stage */}
+                {/* 4 Connection Nodes: activate sequentially and reflect active stage */}
                 {THREAD_NODES.map((pt) => {
                   const isNodeActive = pt.stageIdx <= stageIndex;
                   const isCurrentNode = pt.stageIdx === stageIndex;
@@ -287,17 +295,17 @@ export function DeliveryThreadHero() {
                           : { duration: 0.3, delay: 0.65 + pt.stageIdx * 0.15 }
                       }
                     >
-                      {/* Active pulsing aura on the current stage node */}
+                      {/* Active pulsing ring on the current stage node */}
                       {isCurrentNode && (
                         <motion.circle
                           cx={pt.cx}
                           cy={pt.cy}
-                          r="13"
+                          r="14"
                           fill="none"
                           stroke="#7042F5"
                           strokeWidth="1.25"
-                          initial={{ opacity: 0.6, scale: 0.8 }}
-                          animate={{ opacity: [0.6, 0, 0.6], scale: [0.8, 1.35, 0.8] }}
+                          initial={{ opacity: 0.7, scale: 0.8 }}
+                          animate={{ opacity: [0.7, 0, 0.7], scale: [0.8, 1.4, 0.8] }}
                           transition={{ repeat: Infinity, duration: 2.2, ease: 'easeInOut' }}
                         />
                       )}
@@ -305,10 +313,10 @@ export function DeliveryThreadHero() {
                       <circle
                         cx={pt.cx}
                         cy={pt.cy}
-                        r="8"
+                        r="8.5"
                         fill={isNodeActive ? '#EDE7FF' : '#F7F8FC'}
                         stroke={isNodeActive ? '#7042F5' : '#E6E8EF'}
-                        strokeWidth={isNodeActive ? 1.5 : 1}
+                        strokeWidth={isNodeActive ? 1.75 : 1}
                       />
                       <circle
                         cx={pt.cx}
@@ -323,10 +331,10 @@ export function DeliveryThreadHero() {
 
               {/* Component 08 — Floating Card 1: Team (Delay 900ms, Duration 400ms, stationary after entrance) */}
               <motion.div
-                initial={shouldReduceMotion ? false : { opacity: 0, x: -20 }}
+                initial={shouldReduceMotion ? false : { opacity: 0, x: -24 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.4, delay: 0.9, ease: [0.22, 1, 0.36, 1] }}
-                className={`relative z-20 mb-3 inline-flex min-w-[160px] items-center gap-2.5 rounded-full border bg-white px-3.5 py-1.5 shadow-[0_12px_28px_-6px_rgba(23,25,43,0.12)] transition-all lg:absolute lg:-left-8 lg:top-[56%] lg:mb-0 ${
+                className={`relative z-30 mb-3 inline-flex min-w-[160px] items-center gap-2.5 rounded-full border bg-white px-3.5 py-1.5 shadow-[0_12px_28px_-6px_rgba(23,25,43,0.12)] transition-all lg:absolute lg:-left-6 lg:top-[52%] lg:-translate-y-1/2 lg:mb-0 ${
                   activeStage === 'execute' || perspective === 'team'
                     ? 'border-[#7042F5] ring-2 ring-[#7042F5]/20 shadow-[0_12px_28px_-4px_rgba(112,66,245,0.22)]'
                     : 'border-[#E6E8EF]'
@@ -346,10 +354,10 @@ export function DeliveryThreadHero() {
 
               {/* Component 09 — Floating Card 2: Client (Delay 1050ms, Duration 400ms, stationary after entrance) */}
               <motion.div
-                initial={shouldReduceMotion ? false : { opacity: 0, y: -14, x: 14 }}
+                initial={shouldReduceMotion ? false : { opacity: 0, y: -16, x: 12 }}
                 animate={{ opacity: 1, y: 0, x: 0 }}
                 transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.4, delay: 1.05, ease: [0.22, 1, 0.36, 1] }}
-                className={`relative z-20 mb-3 ml-2 inline-flex min-w-[168px] items-center gap-2.5 rounded-full border bg-white px-3.5 py-1.5 shadow-[0_12px_28px_-6px_rgba(23,25,43,0.12)] transition-all lg:absolute lg:-top-3 lg:right-4 lg:mb-0 lg:ml-0 ${
+                className={`relative z-30 mb-3 ml-2 inline-flex min-w-[168px] items-center gap-2.5 rounded-full border bg-white px-3.5 py-1.5 shadow-[0_12px_28px_-6px_rgba(23,25,43,0.12)] transition-all lg:absolute lg:-top-4 lg:right-10 lg:mb-0 lg:ml-0 ${
                   activeStage === 'review' || perspective === 'client'
                     ? 'border-[#7042F5] ring-2 ring-[#7042F5]/20 shadow-[0_12px_28px_-4px_rgba(112,66,245,0.22)]'
                     : 'border-[#E6E8EF]'
@@ -374,21 +382,21 @@ export function DeliveryThreadHero() {
                 initial={shouldReduceMotion ? false : { opacity: 0, y: 16, scale: 0.985 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.5, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                className="relative z-10 lg:mx-6"
+                className="relative z-10 lg:ml-8"
               >
-                {/* BackplateTwo */}
+                {/* Backplate Two (Deepest shadow & layer) */}
                 <div
                   aria-hidden="true"
-                  className="absolute -bottom-4 -right-3 left-4 top-4 rounded-[22px] border border-[#E6E8EF]/80 bg-white/60 shadow-sm"
+                  className="absolute -bottom-5 -right-3.5 left-4 top-4 rounded-[26px] border border-[#E6E8EF]/70 bg-white/60 shadow-sm"
                 />
-                {/* BackplateOne */}
+                {/* Backplate One (Middle layer) */}
                 <div
                   aria-hidden="true"
-                  className="absolute -bottom-2 -right-1.5 left-2 top-2 rounded-[22px] border border-[#E6E8EF] bg-white/85 shadow-md"
+                  className="absolute -bottom-2.5 -right-1.5 left-2 top-2 rounded-[26px] border border-[#E6E8EF] bg-white/85 shadow-md"
                 />
 
                 {/* Front Primary Project Interface */}
-                <div className="relative rounded-[22px] border border-[#E6E8EF] bg-white p-5 shadow-[0_24px_65px_-12px_rgba(23,25,43,0.1)] sm:p-7">
+                <div className="relative rounded-[26px] border border-[#E6E8EF] bg-white p-6 shadow-[0_24px_65px_-12px_rgba(23,25,43,0.12)] sm:p-7">
                   {/* Project Context */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[#7042F5]">
@@ -436,7 +444,7 @@ export function DeliveryThreadHero() {
                             type="button"
                             onClick={() => handleStageSelect(stage.id)}
                             aria-pressed={isActive}
-                            className={`group relative flex h-[88px] flex-col items-center justify-center rounded-[16px] border px-2 text-center transition-all focus:outline-none focus:ring-2 focus:ring-[#7042F5] ${
+                            className={`group relative flex h-[88px] flex-col items-center justify-center rounded-[18px] border px-2 text-center transition-all focus:outline-none focus:ring-2 focus:ring-[#7042F5] ${
                               isActive
                                 ? 'border-[#7042F5] bg-[#EDE7FF]/40 shadow-sm'
                                 : 'border-[#E6E8EF] bg-white hover:border-[#7042F5]/40 hover:bg-[#FCFBFA]'
@@ -446,7 +454,7 @@ export function DeliveryThreadHero() {
                               <motion.span
                                 layoutId="stage-active-indicator"
                                 transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                                className="pointer-events-none absolute inset-0 rounded-[16px] ring-2 ring-[#7042F5]/25"
+                                className="pointer-events-none absolute inset-0 rounded-[18px] ring-2 ring-[#7042F5]/25"
                               />
                             )}
                             <div
@@ -500,7 +508,7 @@ export function DeliveryThreadHero() {
                     className="mt-6 grid gap-5 md:grid-cols-12"
                   >
                     {/* Component 05 — Project Brief (Lower-Left) */}
-                    <div className="relative overflow-hidden rounded-[16px] border border-[#E6E8EF] bg-[#FCFBFA] p-4 md:col-span-5">
+                    <div className="relative overflow-hidden rounded-[18px] border border-[#E6E8EF] bg-[#FCFBFA] p-4 md:col-span-5">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-1.5">
                           <FileText className="h-3.5 w-3.5 text-[#7042F5]" />
@@ -573,7 +581,7 @@ export function DeliveryThreadHero() {
                     </div>
 
                     {/* Component 06 — Perspective Switcher & Dynamic Preview (Lower-Right) */}
-                    <div className="flex flex-col justify-between rounded-[16px] border border-[#E6E8EF] bg-[#FCFBFA] p-4 md:col-span-7">
+                    <div className="flex flex-col justify-between rounded-[18px] border border-[#E6E8EF] bg-[#FCFBFA] p-4 md:col-span-7">
                       {activeStage !== 'deliver' ? (
                         <>
                           {/* Perspective Switcher Buttons */}
@@ -629,7 +637,7 @@ export function DeliveryThreadHero() {
                                   {TEAM_KANBAN_PREVIEW.columns.map((col) => (
                                     <div
                                       key={col.title}
-                                      className="rounded-[12px] border border-[#E6E8EF] bg-white p-2.5"
+                                      className="rounded-[14px] border border-[#E6E8EF] bg-white p-2.5"
                                     >
                                       <div className="flex items-center justify-between text-[11px] font-bold text-[#17192B]">
                                         <span className="truncate">{col.title}</span>
@@ -797,10 +805,10 @@ export function DeliveryThreadHero() {
 
               {/* Component 10 — Floating Card 3: Delivery (Delay 1200ms, Duration 400ms, stationary after entrance) */}
               <motion.div
-                initial={shouldReduceMotion ? false : { opacity: 0, y: 16, x: 14 }}
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 18, x: 12 }}
                 animate={{ opacity: 1, y: 0, x: 0 }}
                 transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.4, delay: 1.2, ease: [0.22, 1, 0.36, 1] }}
-                className={`relative z-20 mt-3 inline-flex min-w-[160px] items-center gap-2.5 rounded-full border bg-white px-3.5 py-1.5 shadow-[0_12px_28px_-6px_rgba(23,25,43,0.12)] transition-all lg:absolute lg:-bottom-4 lg:right-10 lg:mt-0 ${
+                className={`relative z-30 mt-3 inline-flex min-w-[160px] items-center gap-2.5 rounded-full border bg-white px-3.5 py-1.5 shadow-[0_12px_28px_-6px_rgba(23,25,43,0.12)] transition-all lg:absolute lg:-bottom-5 lg:right-16 lg:mt-0 ${
                   activeStage === 'deliver'
                     ? 'border-[#16A36A] ring-2 ring-[#16A36A]/20 shadow-[0_12px_28px_-4px_rgba(22,163,106,0.22)]'
                     : 'border-[#E6E8EF]'
