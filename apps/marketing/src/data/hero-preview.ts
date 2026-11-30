@@ -13,7 +13,7 @@ export const HERO_JOURNEY_STAGES: JourneyStageMeta[] = [
     id: 'plan',
     num: '01',
     label: 'Plan',
-    description: 'Project planning & scope architecture',
+    description: 'Project planning and scope architecture',
   },
   {
     id: 'execute',
@@ -25,13 +25,13 @@ export const HERO_JOURNEY_STAGES: JourneyStageMeta[] = [
     id: 'review',
     num: '03',
     label: 'Review',
-    description: 'Client review & milestone approval',
+    description: 'Client review and milestone approval',
   },
   {
     id: 'deliver',
     num: '04',
     label: 'Deliver',
-    description: 'Final project handoff & sign-off',
+    description: 'Final project handoff and sign-off',
   },
 ];
 

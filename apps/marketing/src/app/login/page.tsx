@@ -98,7 +98,7 @@ export default function LoginPage() {
             </div>
 
             <div className="relative flex items-center gap-2">
-              <div className="flex items-center gap-2 text-[13px] text-[#17192B] select-none">
+              <label htmlFor="login-remember" className="flex items-center gap-2 text-[13px] text-black select-none cursor-pointer">
                 <input
                   id="login-remember"
                   type="checkbox"
@@ -106,8 +106,8 @@ export default function LoginPage() {
                   onChange={(e) => setRememberMe(e.target.checked)}
                   className="h-4 w-4 cursor-pointer rounded border-[#D4D8E3] accent-[#7042F5] focus:ring-[#7042F5]"
                 />
-                <span className="cursor-default">Remember me</span>
-              </div>
+                <span className="font-normal text-black">Remember me</span>
+              </label>
 
               <div
                 className="relative inline-flex items-center"
@@ -220,11 +220,11 @@ export default function LoginPage() {
       <SocialAuthOptions showPasskey />
 
       <div className="mt-5 flex items-center justify-center gap-2 text-[12px] text-[#667085]">
-        <Link href="/forgot-password" className="text-[#7042F5] underline underline-offset-2 hover:text-[#5425DC]">
+        <Link href="/forgot-password" className="text-[#7042F5] hover:text-[#5425DC] hover:underline">
           Can&apos;t log in?
         </Link>
         <span>•</span>
-        <Link href="/signup" className="text-[#7042F5] underline underline-offset-2 hover:text-[#5425DC]">
+        <Link href="/signup" className="text-[#7042F5] hover:text-[#5425DC] hover:underline">
           Create an account
         </Link>
       </div>

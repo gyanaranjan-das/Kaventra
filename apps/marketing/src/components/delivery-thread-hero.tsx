@@ -146,8 +146,7 @@ export function DeliveryThreadHero() {
                 transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.45, delay: 0.2 }}
                 className="mt-5 max-w-[670px] text-[38px] font-bold leading-[1.05] tracking-[-0.03em] text-[#17192B] sm:text-[52px] xl:text-[64px]"
               >
-                From the first task to
-                <br className="hidden sm:inline" /> the final handoff.
+                From the first task to <span className="block sm:inline sm:before:content-['\a'] sm:before:whitespace-pre">the final handoff.</span>
               </motion.h1>
 
               <motion.p
@@ -203,7 +202,7 @@ export function DeliveryThreadHero() {
                 >
                   Organization Workspace
                 </a>
-                <span>&middot;</span>
+                <span>·</span>
                 <a
                   href={SITE_CONFIG.clientPortalUrl}
                   className="font-medium transition hover:text-[#17192B]"
@@ -292,7 +291,7 @@ export function DeliveryThreadHero() {
                 />
                 <div className="leading-tight">
                   <div className="text-xs font-bold text-[#17192B]">Team</div>
-                  <div className="text-[10px] text-[#667085]">Build &amp; Deliver</div>
+                  <div className="text-[10px] text-[#667085]">Build & Deliver</div>
                 </div>
                 <Code2 className="ml-0.5 h-3.5 w-3.5 text-[#7042F5]" />
               </motion.div>
@@ -316,7 +315,7 @@ export function DeliveryThreadHero() {
                 />
                 <div className="leading-tight">
                   <div className="text-xs font-bold text-[#17192B]">Client</div>
-                  <div className="text-[10px] text-[#667085]">Review &amp; Approve</div>
+                  <div className="text-[10px] text-[#667085]">Review & Approve</div>
                 </div>
                 <div className="flex h-4 w-4 items-center justify-center rounded-full bg-[#EDE7FF]">
                   <Check className="h-2.5 w-2.5 text-[#7042F5]" />
@@ -349,7 +348,7 @@ export function DeliveryThreadHero() {
                       {HERO_PROJECT_BRIEF.contextLabel}
                     </span>
                     <span className="text-[11px] font-medium text-[#667085]">
-                      Stage {activeMeta.num} &middot; {activeMeta.label} ({activeMeta.description})
+                      {`Stage ${activeMeta.num} · ${activeMeta.label} (${activeMeta.description})`}
                     </span>
                   </div>
 

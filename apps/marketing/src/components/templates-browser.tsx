@@ -78,7 +78,7 @@ export function TemplatesBrowser() {
                     {tpl.category}
                   </span>
                   <span className="text-[#667085]">
-                    {tpl.complexity} &middot; {tpl.duration}
+                    {`${tpl.complexity} · ${tpl.duration}`}
                   </span>
                 </div>
                 <h2 className="mt-4 text-xl font-bold text-[#15172A]">{tpl.title}</h2>

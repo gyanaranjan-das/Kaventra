@@ -42,7 +42,7 @@ export default function HomePage() {
 
             <div>
               <h3 className="text-xl font-bold text-[#17192B]">
-                Tenant Isolation &amp; Access Control
+                Tenant Isolation & Access Control
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#667085]">
                 Multi-tenant boundaries are enforced at the API and database level so internal

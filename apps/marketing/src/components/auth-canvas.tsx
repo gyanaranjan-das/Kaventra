@@ -90,12 +90,12 @@ export function AuthCanvas({ title, subtitle, children }: AuthCanvasProps) {
             <img src="/kaventra-logo.png" alt="KAVENTRA" className="h-[20px] w-auto object-contain opacity-90" />
           </div>
           <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-[#667085]">
-            <Link href="/privacy" className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-[#7042F5]">
+            <Link href="/privacy" className="inline-flex items-center gap-1 hover:text-[#7042F5] hover:underline">
               <span>Privacy Policy</span>
               <ExternalLink className="h-2.5 w-2.5" />
             </Link>
             <span>•</span>
-            <Link href="/terms" className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-[#7042F5]">
+            <Link href="/terms" className="inline-flex items-center gap-1 hover:text-[#7042F5] hover:underline">
               <span>User Notice</span>
               <ExternalLink className="h-2.5 w-2.5" />
             </Link>
