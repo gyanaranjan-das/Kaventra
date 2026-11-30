@@ -17,7 +17,6 @@ import {
   FileText,
   Lock,
   PackageCheck,
-  Play,
   ShieldCheck,
   Users,
   Workflow,
@@ -101,10 +100,6 @@ export function DeliveryThreadHero() {
   const transitionContent = shouldReduceMotion
     ? { duration: 0 }
     : { duration: 0.45, ease: [0.22, 1, 0.36, 1] as const };
-
-  const handleReplay = () => {
-    setReplayToken((t) => t + 1);
-  };
 
   return (
     <>
@@ -190,37 +185,6 @@ export function DeliveryThreadHero() {
                   className="inline-flex h-12 min-w-[190px] items-center justify-center rounded-[10px] border border-[#E6E8EF] bg-white px-6 text-[15px] font-semibold text-[#17192B] transition-colors duration-150 hover:border-[#7042F5]/40 hover:bg-[#EDE7FF]/40 focus:outline-none focus:ring-2 focus:ring-[#7042F5] focus:ring-offset-2"
                 >
                   Explore the Platform
-                </a>
-              </motion.div>
-
-              {/* Supporting Meta Links: Delay 600ms */}
-              <motion.div
-                initial={shouldReduceMotion ? false : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.35, delay: 0.6 }}
-                className="mt-9 flex flex-wrap items-center gap-4 border-t border-[#E6E8EF] pt-5 text-xs text-[#667085]"
-              >
-                <button
-                  type="button"
-                  onClick={handleReplay}
-                  className="inline-flex items-center gap-1.5 font-medium transition hover:text-[#7042F5]"
-                >
-                  <Play className="h-3.5 w-3.5" />
-                  Replay Introduction
-                </button>
-                <span className="text-[#D5D9E5]">|</span>
-                <a
-                  href={SITE_CONFIG.workspaceAppUrl}
-                  className="font-medium transition hover:text-[#17192B]"
-                >
-                  Organization Workspace
-                </a>
-                <span>·</span>
-                <a
-                  href={SITE_CONFIG.clientPortalUrl}
-                  className="font-medium transition hover:text-[#17192B]"
-                >
-                  Client Portal
                 </a>
               </motion.div>
             </div>
