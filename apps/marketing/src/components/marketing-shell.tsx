@@ -130,9 +130,6 @@ export function MarketingFooter() {
   if (pathname === '/login' || pathname === '/signup') {
     return null;
   }
-  const [nlConsent, setNlConsent] = useState(false);
-  const [nlMessage, setNlMessage] = useState<string | null>(null);
-  const [nlBusy, setNlBusy] = useState(false);
 
   const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
