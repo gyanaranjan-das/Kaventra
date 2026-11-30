@@ -159,7 +159,7 @@ export function EditorialMotionSections() {
               href="/features"
               className="text-sm font-semibold text-[#7042F5] hover:underline"
             >
-              See all features &rarr;
+              See all features →
             </Link>
           </div>
 

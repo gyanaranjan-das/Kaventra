@@ -81,7 +81,7 @@ export function GuidesBrowser() {
                 <h2 className="mt-4 text-xl font-bold text-[#15172A]">{guide.title}</h2>
                 <p className="mt-2 text-sm leading-relaxed text-[#667085]">{guide.excerpt}</p>
               </div>
-              <div className="mt-6 text-xs font-semibold text-[#6D3DF5]">Read guide &rarr;</div>
+              <div className="mt-6 text-xs font-semibold text-[#6D3DF5]">Read guide →</div>
             </Link>
           ))}
         </div>

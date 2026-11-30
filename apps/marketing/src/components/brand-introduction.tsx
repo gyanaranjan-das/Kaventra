@@ -163,11 +163,11 @@ export function BrandIntroduction({ forceReplayToken = 0 }: BrandIntroductionPro
         {/* Scene 4-5: Delivery Thread Stages & Wordmark Reveal */}
         <div className="mt-4 flex items-center justify-center gap-4 font-mono text-[10px] font-semibold tracking-widest text-[#667085]">
           <span className={scene >= 4 ? 'text-[#6D3DF5]' : ''}>PLAN</span>
-          <span>&rarr;</span>
+          <span>→</span>
           <span className={scene >= 4 ? 'text-[#6D3DF5]' : ''}>EXECUTE</span>
-          <span>&rarr;</span>
+          <span>→</span>
           <span className={scene >= 4 ? 'text-[#6D3DF5]' : ''}>REVIEW</span>
-          <span>&rarr;</span>
+          <span>→</span>
           <span className={scene >= 4 ? 'text-[#6D3DF5]' : ''}>DELIVER</span>
         </div>
 

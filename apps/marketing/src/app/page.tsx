@@ -79,7 +79,7 @@ export default function HomePage() {
               </h2>
             </div>
             <Link href="/pricing" className="text-sm font-semibold text-[#7042F5] hover:underline">
-              Compare all plans &rarr;
+              Compare all plans →
             </Link>
           </div>
 
@@ -97,7 +97,7 @@ export default function HomePage() {
                   href="/pricing"
                   className="mt-5 inline-block text-xs font-semibold text-[#7042F5] hover:underline"
                 >
-                  View plan &rarr;
+                  View plan →
                 </Link>
               </div>
             ))}

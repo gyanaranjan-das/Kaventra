@@ -151,7 +151,7 @@ export function DeliveryThreadHero() {
                 transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.4, delay: 0.22 }}
                 className="mt-5 max-w-[670px] text-[38px] font-bold leading-[1.05] tracking-[-0.03em] text-[#17192B] sm:text-[52px] xl:text-[64px]"
               >
-                From the first task to <span className="block sm:inline sm:before:content-['\a'] sm:before:whitespace-pre">the final handoff.</span>
+                From the first task to the final handoff.
               </motion.h1>
 
               {/* Description: Delay 400ms, Duration 350ms */}
