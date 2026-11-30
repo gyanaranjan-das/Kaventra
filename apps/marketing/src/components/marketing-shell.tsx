@@ -10,6 +10,10 @@ export function MarketingHeader() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  if (pathname === '/login' || pathname === '/signup') {
+    return null;
+  }
+
   return (
     <header className="sticky top-0 z-40 border-b border-[#E9EAF0] bg-white">
       <div className="mx-auto flex h-[68px] w-full max-w-[1640px] items-center justify-between px-4 sm:px-8 lg:px-[4.2vw]">
@@ -117,7 +121,15 @@ export function MarketingHeader() {
 }
 
 export function MarketingFooter() {
+  const pathname = usePathname();
   const [nlEmail, setNlEmail] = useState('');
+  const [nlConsent, setNlConsent] = useState(false);
+  const [nlMessage, setNlMessage] = useState<string | null>(null);
+  const [nlBusy, setNlBusy] = useState(false);
+
+  if (pathname === '/login' || pathname === '/signup') {
+    return null;
+  }
   const [nlConsent, setNlConsent] = useState(false);
   const [nlMessage, setNlMessage] = useState<string | null>(null);
   const [nlBusy, setNlBusy] = useState(false);
