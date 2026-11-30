@@ -562,14 +562,19 @@ export default function WorkspaceHomePage() {
               className={`flex items-center gap-2.5 text-left hover:bg-slate-50 p-1 rounded-xl transition min-w-0 ${sidebarCollapsed ? 'justify-center' : '-ml-1 flex-1'}`}
               title="Switch workspace"
             >
-              <img
-                src="/kaventra-icon.png"
-                alt="KAVENTRA"
-                className="w-8 h-8 rounded-xl object-contain shrink-0"
-              />
-              {!sidebarCollapsed && (
+              {sidebarCollapsed ? (
+                <img
+                  src="/kaventra-icon.png"
+                  alt="KAVENTRA"
+                  className="w-8 h-8 rounded-xl object-contain shrink-0"
+                />
+              ) : (
                 <div className="min-w-0">
-                  <div className="font-extrabold text-sm tracking-tight text-slate-900">KAVENTRA</div>
+                  <img
+                    src="/kaventra-logo.png"
+                    alt="KAVENTRA"
+                    className="h-6 w-auto object-contain mb-0.5"
+                  />
                   <div className="text-[10px] text-slate-400 font-medium truncate flex items-center gap-1">
                     <span className="truncate">{activeWorkspaceName}</span>
                     <span>⌄</span>

@@ -17,15 +17,12 @@ export function MarketingHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-[#E9EAF0] bg-white">
       <div className="mx-auto flex h-[68px] w-full max-w-[1640px] items-center justify-between px-4 sm:px-8 lg:px-[4.2vw]">
-        <Link href="/" className="flex items-center gap-2.5">
+        <Link href="/" className="flex items-center">
           <img
-            src="/kaventra-icon.png"
+            src="/kaventra-logo.png"
             alt="KAVENTRA"
-            className="h-9 w-9 object-contain"
+            className="h-8 w-auto object-contain"
           />
-          <span className="text-base font-bold tracking-tight text-[#17192B]">
-            KAVENTRA
-          </span>
         </Link>
 
         <nav aria-label="Primary marketing navigation" className="hidden items-center gap-7 md:flex">
@@ -164,16 +161,13 @@ export function MarketingFooter() {
       <div className="mx-auto w-full max-w-[1680px] px-4 py-14 sm:px-8 lg:px-12 xl:px-16">
         <div className="grid gap-10 md:grid-cols-6">
           <div className="md:col-span-2">
-            <Link href="/" className="inline-flex flex-col items-center text-center">
+            <Link href="/" className="inline-flex flex-col items-start">
               <img
-                src="/kaventra-icon.png"
+                src="/kaventra-logo.png"
                 alt="KAVENTRA"
-                className="h-10 w-10 object-contain"
+                className="h-8 w-auto object-contain"
               />
-              <span className="mt-1 text-sm font-bold leading-none tracking-[0.16em] text-[#15172A]">
-                KAVENTRA
-              </span>
-              <span className="mt-1 block text-[8px] font-semibold uppercase leading-none tracking-[0.18em] text-[#667085]">
+              <span className="mt-1.5 block text-[8px] font-semibold uppercase leading-none tracking-[0.18em] text-[#667085]">
                 CONNECTED WORKSPACES. CLEAR DELIVERY.
               </span>
             </Link>

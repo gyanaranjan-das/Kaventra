@@ -27,11 +27,13 @@ export function OrganizationSelectorView() {
       <header className="h-16 bg-white border-b border-[#E7EAE6] px-6 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <img
-            src="/kaventra-icon.png"
+            src="/kaventra-logo.png"
             alt="KAVENTRA"
-            className="w-8 h-8 rounded-xl object-contain"
+            className="h-7 w-auto object-contain"
           />
-          <span className="font-bold text-sm tracking-tight text-[#202522]">KAVENTRA Client Portal</span>
+          <span className="border-l border-[#E7EAE6] pl-2.5 text-xs font-semibold text-[#59615C]">
+            Client Portal
+          </span>
         </div>
 
         <div className="flex items-center gap-3 text-xs">
