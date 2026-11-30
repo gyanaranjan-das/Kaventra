@@ -81,7 +81,7 @@ export default function LoginPage() {
             className="space-y-4"
           >
             <div>
-              <label htmlFor="login-email" className="mb-1.5 block text-[13px] font-semibold text-[#17192B]">
+              <label htmlFor="login-email" className="mb-1 block text-[12px] font-semibold text-[#17192B]">
                 Email <span className="text-rose-500">*</span>
               </label>
               <input
@@ -93,20 +93,21 @@ export default function LoginPage() {
                 placeholder="Enter your email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-md border border-[#D4D8E3] bg-white px-3.5 py-2.5 text-[14px] text-[#17192B] placeholder:text-[#98A2B3] outline-none transition-colors focus:border-[#7042F5] focus:ring-2 focus:ring-[#7042F5]/15"
+                className="h-10 w-full rounded-[4px] border border-[#D4D8E3] bg-white px-3 text-[14px] text-[#17192B] placeholder:text-[#98A2B3] outline-none transition-colors focus:border-2 focus:border-[#7042F5]"
               />
             </div>
 
             <div className="relative flex items-center gap-2">
-              <label className="flex cursor-pointer items-center gap-2 text-[13px] text-[#667085] select-none">
+              <div className="flex items-center gap-2 text-[13px] text-[#17192B] select-none">
                 <input
+                  id="login-remember"
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="h-4 w-4 rounded border-[#D4D8E3] text-[#7042F5] focus:ring-[#7042F5]"
+                  className="h-4 w-4 cursor-pointer rounded border-[#D4D8E3] accent-[#7042F5] focus:ring-[#7042F5]"
                 />
-                <span>Remember me</span>
-              </label>
+                <span className="cursor-default">Remember me</span>
+              </div>
 
               <div
                 className="relative inline-flex items-center"
@@ -138,7 +139,7 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              className="w-full rounded-md bg-[#7042F5] px-4 py-2.5 text-[14px] font-semibold text-white shadow-sm transition-colors hover:bg-[#5425DC]"
+              className="h-10 w-full rounded-[4px] bg-[#7042F5] px-4 text-[14px] font-semibold text-white shadow-sm transition-colors hover:bg-[#5425DC]"
             >
               Continue
             </button>
@@ -172,7 +173,7 @@ export default function LoginPage() {
                 <label htmlFor="login-password" className="text-xs font-semibold text-[#17192B]">
                   Password <span className="text-rose-500">*</span>
                 </label>
-                <Link href="/forgot-password" className="text-xs font-medium text-[#7042F5] hover:underline">
+                <Link href="/forgot-password" className="text-xs font-medium text-[#7042F5] underline underline-offset-2">
                   Forgot password?
                 </Link>
               </div>
@@ -218,12 +219,12 @@ export default function LoginPage() {
 
       <SocialAuthOptions showPasskey />
 
-      <div className="mt-5 flex items-center justify-center gap-2 text-[13px] text-[#667085]">
-        <Link href="/forgot-password" className="text-[#7042F5] hover:underline">
+      <div className="mt-5 flex items-center justify-center gap-2 text-[12px] text-[#667085]">
+        <Link href="/forgot-password" className="text-[#7042F5] underline underline-offset-2 hover:text-[#5425DC]">
           Can&apos;t log in?
         </Link>
         <span>•</span>
-        <Link href="/signup" className="text-[#7042F5] hover:underline">
+        <Link href="/signup" className="text-[#7042F5] underline underline-offset-2 hover:text-[#5425DC]">
           Create an account
         </Link>
       </div>

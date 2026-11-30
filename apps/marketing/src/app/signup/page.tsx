@@ -98,7 +98,7 @@ export default function SignupPage() {
             className="space-y-4"
           >
             <div>
-              <label htmlFor="signup-email" className="mb-1.5 block text-[13px] font-semibold text-[#17192B]">
+              <label htmlFor="signup-email" className="mb-1 block text-[12px] font-semibold text-[#17192B]">
                 Email
               </label>
               <input
@@ -110,17 +110,17 @@ export default function SignupPage() {
                 placeholder="Enter your email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-lg border border-[#D4D8E3] bg-white px-3.5 py-2.5 text-[14px] text-[#17192B] placeholder:text-[#98A2B3] outline-none transition-colors focus:border-[#7042F5] focus:ring-2 focus:ring-[#7042F5]/15"
+                className="h-10 w-full rounded-[4px] border border-[#D4D8E3] bg-white px-3 text-[14px] text-[#17192B] placeholder:text-[#98A2B3] outline-none transition-colors focus:border-2 focus:border-[#7042F5]"
               />
             </div>
 
-            <p className="text-[12.5px] leading-relaxed text-[#667085]">
+            <p className="text-[12px] leading-[1.45] text-[#667085]">
               By clicking &apos;Sign up&apos;, you acknowledge the{' '}
-              <Link href="/privacy" className="text-[#7042F5] hover:underline">
+              <Link href="/privacy" className="text-[#7042F5] underline underline-offset-2">
                 KAVENTRA Privacy Policy
               </Link>{' '}
               and{' '}
-              <Link href="/terms" className="text-[#7042F5] hover:underline">
+              <Link href="/terms" className="text-[#7042F5] underline underline-offset-2">
                 Terms of Service
               </Link>
               .
@@ -128,7 +128,7 @@ export default function SignupPage() {
 
             <button
               type="submit"
-              className="w-full rounded-lg bg-[#7042F5] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#5425DC]"
+              className="h-10 w-full rounded-[4px] bg-[#7042F5] px-4 text-[14px] font-semibold text-white shadow-sm transition-colors hover:bg-[#5425DC]"
             >
               Sign up
             </button>
@@ -298,9 +298,9 @@ export default function SignupPage() {
       {step !== 'onboarding' && (
         <>
           <SocialAuthOptions />
-          <p className="mt-5 text-center text-[13px] text-[#667085]">
+          <p className="mt-5 text-center text-[12px] text-[#667085]">
             Already have a KAVENTRA account?{' '}
-            <Link href="/login" className="font-medium text-[#7042F5] hover:underline">
+            <Link href="/login" className="font-medium text-[#7042F5] underline underline-offset-2 hover:text-[#5425DC]">
               Log in
             </Link>
           </p>

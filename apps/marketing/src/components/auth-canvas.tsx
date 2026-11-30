@@ -66,19 +66,19 @@ export function AuthCanvas({ title, subtitle, children }: AuthCanvasProps) {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-        className="relative z-10 w-full max-w-[400px] rounded-xl border border-[#E6E8EF] bg-white px-7 py-8 shadow-[0_12px_40px_rgba(23,25,43,0.08)] sm:px-9 sm:py-9"
+        className="relative z-10 w-full max-w-[400px] rounded-[6px] border border-[#E6E8EF]/80 bg-white px-8 py-8 shadow-[0_0_24px_rgba(23,25,43,0.08)] sm:px-10 sm:py-8"
       >
         <div className="flex flex-col items-center text-center">
           <Link
             href="/"
             className="inline-flex items-center justify-center rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#7042F5]"
           >
-            <img src="/kaventra-logo.png" alt="KAVENTRA" className="h-10 w-auto object-contain" />
+            <img src="/kaventra-logo.png" alt="KAVENTRA" className="h-8 w-auto object-contain" />
           </Link>
 
-          <h1 className="mt-5 text-[16.5px] font-bold tracking-tight text-[#17192B]">{title}</h1>
+          <h1 className="mt-5 text-[16px] font-semibold tracking-tight text-[#17192B]">{title}</h1>
           {subtitle && (
-            <p className="mt-1.5 max-w-[330px] text-[13px] leading-relaxed text-[#667085]">{subtitle}</p>
+            <p className="mt-2 text-[12px] leading-[1.45] text-[#667085]">{subtitle}</p>
           )}
         </div>
 
@@ -87,15 +87,15 @@ export function AuthCanvas({ title, subtitle, children }: AuthCanvasProps) {
         {/* Unified account footer */}
         <div className="mt-6 border-t border-[#E6E8EF] pt-5 text-center">
           <div className="flex justify-center">
-            <img src="/kaventra-logo.png" alt="KAVENTRA" className="h-4 w-auto object-contain opacity-80" />
+            <img src="/kaventra-logo.png" alt="KAVENTRA" className="h-[20px] w-auto object-contain opacity-90" />
           </div>
-          <div className="mt-2.5 flex items-center justify-center gap-2 text-[12px] text-[#667085]">
-            <Link href="/privacy" className="inline-flex items-center gap-1 hover:text-[#7042F5] hover:underline">
+          <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-[#667085]">
+            <Link href="/privacy" className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-[#7042F5]">
               <span>Privacy Policy</span>
               <ExternalLink className="h-2.5 w-2.5" />
             </Link>
             <span>•</span>
-            <Link href="/terms" className="inline-flex items-center gap-1 hover:text-[#7042F5] hover:underline">
+            <Link href="/terms" className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-[#7042F5]">
               <span>User Notice</span>
               <ExternalLink className="h-2.5 w-2.5" />
             </Link>
@@ -118,14 +118,14 @@ export function SocialAuthOptions({ showPasskey = false }: SocialAuthOptionsProp
   };
 
   return (
-    <div className="mt-5 space-y-4">
+    <div className="mt-4 space-y-4">
       {showPasskey && (
         <div className="space-y-2.5">
-          <p className="text-center text-[13px] font-semibold text-[#667085]">Or log in with:</p>
+          <p className="text-center text-[12px] font-semibold text-[#667085]">Or log in with:</p>
           <button
             type="button"
             onClick={() => handleProviderClick('Passkey')}
-            className="flex w-full items-center justify-center gap-2.5 rounded-md border border-[#D4D8E3] bg-white px-4 py-2 text-[14px] font-semibold text-[#17192B] transition-colors hover:bg-[#F9FAFB]"
+            className="flex h-10 w-full items-center justify-center gap-2.5 rounded-[4px] border border-[#D4D8E3] bg-white px-4 text-[14px] font-semibold text-[#17192B] transition-colors hover:bg-[#F9FAFB]"
           >
             <KeyRound className="h-4 w-4 text-[#17192B]" />
             <span>Passkey</span>
@@ -134,12 +134,12 @@ export function SocialAuthOptions({ showPasskey = false }: SocialAuthOptionsProp
       )}
 
       <div className="space-y-2.5">
-        <p className="text-center text-[13px] font-semibold text-[#667085]">Or continue with:</p>
-        <div className="space-y-2">
+        <p className="text-center text-[12px] font-semibold text-[#667085]">Or continue with:</p>
+        <div className="space-y-2.5">
           <button
             type="button"
             onClick={() => handleProviderClick('Google')}
-            className="flex w-full items-center justify-center gap-2.5 rounded-md border border-[#D4D8E3] bg-white px-4 py-2 text-[14px] font-semibold text-[#17192B] transition-colors hover:bg-[#F9FAFB]"
+            className="flex h-10 w-full items-center justify-center gap-2.5 rounded-[4px] border border-[#D4D8E3] bg-white px-4 text-[14px] font-semibold text-[#17192B] transition-colors hover:bg-[#F9FAFB]"
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
               <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
@@ -153,7 +153,7 @@ export function SocialAuthOptions({ showPasskey = false }: SocialAuthOptionsProp
           <button
             type="button"
             onClick={() => handleProviderClick('Microsoft')}
-            className="flex w-full items-center justify-center gap-2.5 rounded-md border border-[#D4D8E3] bg-white px-4 py-2 text-[14px] font-semibold text-[#17192B] transition-colors hover:bg-[#F9FAFB]"
+            className="flex h-10 w-full items-center justify-center gap-2.5 rounded-[4px] border border-[#D4D8E3] bg-white px-4 text-[14px] font-semibold text-[#17192B] transition-colors hover:bg-[#F9FAFB]"
           >
             <svg viewBox="0 0 21 21" className="h-4 w-4" aria-hidden="true">
               <rect x="1" y="1" width="9" height="9" fill="#F25022" />
@@ -167,7 +167,7 @@ export function SocialAuthOptions({ showPasskey = false }: SocialAuthOptionsProp
           <button
             type="button"
             onClick={() => handleProviderClick('Apple')}
-            className="flex w-full items-center justify-center gap-2.5 rounded-md border border-[#D4D8E3] bg-white px-4 py-2 text-[14px] font-semibold text-[#17192B] transition-colors hover:bg-[#F9FAFB]"
+            className="flex h-10 w-full items-center justify-center gap-2.5 rounded-[4px] border border-[#D4D8E3] bg-white px-4 text-[14px] font-semibold text-[#17192B] transition-colors hover:bg-[#F9FAFB]"
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4 fill-[#17192B]" aria-hidden="true">
               <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43Zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45Z" />
@@ -178,7 +178,7 @@ export function SocialAuthOptions({ showPasskey = false }: SocialAuthOptionsProp
           <button
             type="button"
             onClick={() => handleProviderClick('Slack')}
-            className="flex w-full items-center justify-center gap-2.5 rounded-md border border-[#D4D8E3] bg-white px-4 py-2 text-[14px] font-semibold text-[#17192B] transition-colors hover:bg-[#F9FAFB]"
+            className="flex h-10 w-full items-center justify-center gap-2.5 rounded-[4px] border border-[#D4D8E3] bg-white px-4 text-[14px] font-semibold text-[#17192B] transition-colors hover:bg-[#F9FAFB]"
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
               <path fill="#E01E5A" d="M5.042 15.165a2.528 2.528 0 0 1-2.52 2.523A2.528 2.528 0 0 1 0 15.165a2.527 2.527 0 0 1 2.522-2.52h2.52v2.52Zm1.271 0a2.527 2.527 0 0 1 2.521-2.52 2.527 2.527 0 0 1 2.521 2.52v6.313A2.528 2.528 0 0 1 8.834 24a2.528 2.528 0 0 1-2.521-2.522v-6.313Z" />
