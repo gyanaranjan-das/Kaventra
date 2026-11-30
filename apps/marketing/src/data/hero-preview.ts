@@ -13,32 +13,32 @@ export const HERO_JOURNEY_STAGES: JourneyStageMeta[] = [
     id: 'plan',
     num: '01',
     label: 'Plan',
-    description: 'Define scope, objectives, and target milestones.',
+    description: 'Project planning & scope architecture',
   },
   {
     id: 'execute',
     num: '02',
     label: 'Execute',
-    description: 'Track internal Kanban tasks and team delivery.',
+    description: 'Internal team sprint execution',
   },
   {
     id: 'review',
     num: '03',
     label: 'Review',
-    description: 'Publish approved progress for client review.',
+    description: 'Client review & milestone approval',
   },
   {
     id: 'deliver',
     num: '04',
     label: 'Deliver',
-    description: 'Complete final handoff and deliverable archive.',
+    description: 'Final project handoff & sign-off',
   },
 ];
 
 export const HERO_PROJECT_BRIEF = {
   contextLabel: 'PROJECT JOURNEY · PROJECT APOLLO',
   title: 'Project Apollo — Q4 Brand & Portal Launch',
-  deadline: 'Due Dec 18',
+  dueDate: 'Due Dec 18',
   scope:
     'Align internal engineering sprints with client-ready milestone deliverables and branded Client Portal sign-off.',
   checklist: [
@@ -83,16 +83,24 @@ export const TEAM_KANBAN_PREVIEW = {
 };
 
 export const CLIENT_PORTAL_PREVIEW = {
-  headerLabel: 'Client Portal · Approved View',
-  milestones: [
-    { id: 'del-1', title: 'Q4 Brand System & UI Kit', initialStatus: 'Ready for Approval' },
-    { id: 'del-2', title: 'Portal Architecture Spec', initialStatus: 'Approved by Client' },
+  headerLabel: 'CLIENT PROJECT OVERVIEW',
+  projectName: 'Project Apollo',
+  progressPercent: 80,
+  upcomingMilestones: [
+    { name: 'Workspace Build', status: 'Scheduled', date: 'Dec 08' },
   ],
-  deliverable: 'Q4_Deliverables_Review_v2.pdf',
+  deliverables: [
+    { name: 'Brand Guidelines', status: 'Published', format: 'PDF · 14 MB' },
+  ],
+  clientAction: {
+    name: 'Final Review',
+    status: 'Awaiting Approval',
+  },
 };
 
 export const DELIVERY_HANDOFF_PREVIEW = {
   fileName: 'Q4_Final_Handoff_Package.pdf',
   publishedAt: 'Dec 18, 2026 · 16:30 UTC',
   status: 'Handoff Complete',
+  verified: 'Client Portal Sign-Off Verified',
 };
