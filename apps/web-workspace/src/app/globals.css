@@ -15,11 +15,11 @@
   --border-subtle: #E7EAE6;
   --border-default: #D7DDD7;
   --border-strong: #AEB8B0;
-  --action-primary: #345CF5;
-  --action-primary-hover: #2949D5;
-  --action-secondary: #E9EDFF;
-  --action-secondary-text: #2446C9;
-  --focus-ring: #345CF5;
+  --action-primary: #7042F5;
+  --action-primary-hover: #5425DC;
+  --action-secondary: #EDE7FF;
+  --action-secondary-text: #5425DC;
+  --focus-ring: #7042F5;
   --status-success: #1F8754;
   --status-warning: #A56A12;
   --status-danger: #C43D42;
@@ -141,3 +141,41 @@ code, kbd, samp, pre {
   font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes drawStroke {
+  from {
+    stroke-dashoffset: 420;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-draw-stroke {
+  stroke-dasharray: 420;
+  animation: drawStroke 1.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in-up,
+  .animate-draw-stroke {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}

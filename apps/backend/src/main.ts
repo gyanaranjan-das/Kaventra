@@ -20,17 +20,24 @@ async function bootstrap() {
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; img-src 'self' data: https:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' http://localhost:* ws://localhost:* https:;"
+    );
     next();
   });
 
-  // CORS configuration for three Next.js applications
+  // Environment-driven CORS configuration
+  const allowedOrigins = process.env.CORS_ORIGINS
+    ? process.env.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)
+    : [
+        'http://localhost:3000', // KAVENTRA Web (Landing + Auth + Organization Workspace)
+        'http://localhost:3001', // Client Portal
+        'http://localhost:3002', // Platform Super Admin
+      ];
+
   app.enableCors({
-    origin: [
-      'http://localhost:3000', // Organization Workspace
-      'http://localhost:3001', // Client Portal
-      'http://localhost:3002', // Platform Super Admin
-      'http://localhost:3003', // Public Marketing Website
-    ],
+    origin: allowedOrigins,
     credentials: true,
   });
 

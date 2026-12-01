@@ -5,19 +5,23 @@ import { Button, Badge, Card, PermissionGate } from '@tavryqo/ui';
 import { createApiClient } from '@tavryqo/api-client';
 import { useWorkspaceStore, projectKeys, taskKeys, WorkspaceTab } from '@tavryqo/query-core';
 import { useQueryClient } from '@tanstack/react-query';
-import { DashboardView } from '../components/dashboard-view';
-import { ProjectsView } from '../components/projects-view';
-import { ProjectWorkspaceView } from '../components/project-workspace-view';
-import { MyTasksView } from '../components/my-tasks-view';
-import { TeamView } from '../components/team-view';
-import { TeamChatView } from '../components/team-chat-view';
-import { FilesVaultView } from '../components/files-vault-view';
-import { AutomationRulesView } from '../components/automation-rules-view';
-import { BillingPlanView } from '../components/billing-plan-view';
-import { SecurityPasskeysView } from '../components/security-passkeys-view';
-import { SettingsView } from '../components/settings-view';
-import { ProfileView } from '../components/profile-view';
+import { DashboardView } from '@/components/dashboard-view';
+import { ProjectsView } from '@/components/projects-view';
+import { ProjectWorkspaceView } from '@/components/project-workspace-view';
+import { MyTasksView } from '@/components/my-tasks-view';
+import { TeamView } from '@/components/team-view';
+import { TeamChatView } from '@/components/team-chat-view';
+import { FilesVaultView } from '@/components/files-vault-view';
+import { AutomationRulesView } from '@/components/automation-rules-view';
+import { BillingPlanView } from '@/components/billing-plan-view';
+import { SecurityPasskeysView } from '@/components/security-passkeys-view';
+import { SettingsView } from '@/components/settings-view';
+import { ProfileView } from '@/components/profile-view';
 import { applyAppearancePreferences, loadPersonalSettings } from '@/lib/personal-preferences';
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '${API_BASE_URL}';
+const PORTAL_URL = process.env.NEXT_PUBLIC_PORTAL_URL || 'http://localhost:3001';
+const ADMIN_URL = process.env.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:3002';
 
 interface TaskItem {
   id: string;
@@ -183,7 +187,7 @@ export default function WorkspaceHomePage() {
 
   const loadCapabilities = async () => {
     try {
-      const res = await fetch(`http://localhost:4000/api/v1/authorization/capabilities?actorId=810dac41-488b-4168-9909-d5326672a839&scopeType=WORKSPACE&scopeId=${workspaceId}`);
+      const res = await fetch(`${API_BASE_URL}/api/v1/authorization/capabilities?actorId=810dac41-488b-4168-9909-d5326672a839&scopeType=WORKSPACE&scopeId=${workspaceId}`);
       if (res.ok) {
         const data = await res.json();
         if (data.capabilities) setCapabilities(data.capabilities);
@@ -299,7 +303,7 @@ export default function WorkspaceHomePage() {
   const [isRegisteringKey, setIsRegisteringKey] = useState<boolean>(false);
 
   const client = createApiClient({
-    baseUrl: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000',
+    baseUrl: API_BASE_URL,
     getWorkspaceId: () => workspaceId,
     getUserId: () => '810dac41-488b-4168-9909-d5326672a839',
   });
@@ -307,7 +311,7 @@ export default function WorkspaceHomePage() {
   // Hydrate live project board
   const loadBoard = async () => {
     try {
-      const res = await fetch(`http://localhost:4000/api/v1/projects`, {
+      const res = await fetch(`${API_BASE_URL}/api/v1/projects`, {
         headers: { 'x-workspace-id': workspaceId },
       });
       if (!res.ok) return;
@@ -317,7 +321,7 @@ export default function WorkspaceHomePage() {
         setProjectId(proj.id);
         setProjectTitle(proj.name);
 
-        const boardRes = await fetch(`http://localhost:4000/api/v1/projects/${proj.id}/board`);
+        const boardRes = await fetch(`${API_BASE_URL}/api/v1/projects/${proj.id}/board`);
         if (!boardRes.ok) return;
         const boardData = await boardRes.json();
         if (boardData && boardData.sections) {
@@ -332,13 +336,13 @@ export default function WorkspaceHomePage() {
   // Hydrate chat channels
   const loadChat = async () => {
     try {
-      const chRes = await fetch(`http://localhost:4000/api/v1/collaboration/channels`, {
+      const chRes = await fetch(`${API_BASE_URL}/api/v1/collaboration/channels`, {
         headers: { 'x-workspace-id': workspaceId },
       });
       if (!chRes.ok) return;
       let channels = await chRes.json();
       if (!Array.isArray(channels) || channels.length === 0) {
-        const createRes = await fetch(`http://localhost:4000/api/v1/collaboration/channels`, {
+        const createRes = await fetch(`${API_BASE_URL}/api/v1/collaboration/channels`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-workspace-id': workspaceId },
           body: JSON.stringify({ name: 'general', topic: 'Main engineering coordination' }),
@@ -350,7 +354,7 @@ export default function WorkspaceHomePage() {
 
       if (channels.length > 0) {
         setDefaultChannelId(channels[0].id);
-        const msgRes = await fetch(`http://localhost:4000/api/v1/collaboration/channels/${channels[0].id}/messages`);
+        const msgRes = await fetch(`${API_BASE_URL}/api/v1/collaboration/channels/${channels[0].id}/messages`);
         if (!msgRes.ok) return;
         const msgData = await msgRes.json();
         if (Array.isArray(msgData)) setMessages(msgData);
@@ -363,7 +367,7 @@ export default function WorkspaceHomePage() {
   // Hydrate Vault Files
   const loadFiles = async () => {
     try {
-      const res = await fetch(`http://localhost:4000/api/v1/resources/files`, {
+      const res = await fetch(`${API_BASE_URL}/api/v1/resources/files`, {
         headers: { 'x-workspace-id': workspaceId },
       });
       if (!res.ok) return;
@@ -377,7 +381,7 @@ export default function WorkspaceHomePage() {
   // Hydrate Automation Rules
   const loadRules = async () => {
     try {
-      const res = await fetch(`http://localhost:4000/api/v1/automation/rules`, {
+      const res = await fetch(`${API_BASE_URL}/api/v1/automation/rules`, {
         headers: { 'x-workspace-id': workspaceId },
       });
       if (!res.ok) return;
@@ -391,7 +395,7 @@ export default function WorkspaceHomePage() {
   // Hydrate Billing Info
   const loadBilling = async () => {
     try {
-      const res = await fetch(`http://localhost:4000/api/v1/billing/entitlements`, {
+      const res = await fetch(`${API_BASE_URL}/api/v1/billing/entitlements`, {
         headers: { 'x-organization-id': orgId },
       });
       if (!res.ok) return;
@@ -418,7 +422,7 @@ export default function WorkspaceHomePage() {
 
     try {
       const defaultSection = sections[0];
-      const res = await fetch(`http://localhost:4000/api/v1/projects/${projectId}/tasks`, {
+      const res = await fetch(`${API_BASE_URL}/api/v1/projects/${projectId}/tasks`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -471,7 +475,7 @@ export default function WorkspaceHomePage() {
     });
 
     try {
-      await fetch(`http://localhost:4000/api/v1/projects/tasks/${taskId}/move`, {
+      await fetch(`${API_BASE_URL}/api/v1/projects/tasks/${taskId}/move`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -491,7 +495,7 @@ export default function WorkspaceHomePage() {
   // Handle Billing Upgrade Action
   const handleUpgradePlan = async (targetTier: string) => {
     try {
-      const res = await fetch(`http://localhost:4000/api/v1/billing/upgrade`, {
+      const res = await fetch(`${API_BASE_URL}/api/v1/billing/upgrade`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -512,7 +516,7 @@ export default function WorkspaceHomePage() {
   const handleRegisterPasskey = async () => {
     setIsRegisteringKey(true);
     try {
-      const res = await fetch(`http://localhost:4000/api/v1/auth/passkeys/register-options`, {
+      const res = await fetch(`${API_BASE_URL}/api/v1/auth/passkeys/register-options`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId: '810dac41-488b-4168-9909-d5326672a839' }),
@@ -559,7 +563,7 @@ export default function WorkspaceHomePage() {
           <div className={`relative flex items-center px-1.5 pt-1 ${sidebarCollapsed ? 'flex-col gap-2' : 'justify-between'}`}>
             <button
               onClick={() => !sidebarCollapsed && setShowWorkspaceSwitcher(!showWorkspaceSwitcher)}
-              className={`flex items-center gap-2.5 text-left hover:bg-slate-50 p-1 rounded-xl transition min-w-0 ${sidebarCollapsed ? 'justify-center' : '-ml-1 flex-1'}`}
+              className={`flex items-center gap-2.5 text-left hover:bg-slate-50 px-1.5 py-1 rounded-xl transition min-w-0 ${sidebarCollapsed ? 'justify-center' : 'flex-1'}`}
               title="Switch workspace"
             >
               {sidebarCollapsed ? (
@@ -831,7 +835,7 @@ export default function WorkspaceHomePage() {
               )}
               <div className="space-y-0.5">
                 <a
-                  href="http://localhost:3001"
+                  href={PORTAL_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   title="Client Portal"
@@ -846,7 +850,7 @@ export default function WorkspaceHomePage() {
                   {!sidebarCollapsed && <span className="text-[10px] text-slate-400">↗</span>}
                 </a>
                 <a
-                  href="http://localhost:3002"
+                  href={ADMIN_URL}
                   target="_blank"
                   rel="noopener noreferrer"
                   title="Platform Administration"
@@ -1230,7 +1234,7 @@ export default function WorkspaceHomePage() {
               onCreateTask={async (task) => {
                 try {
                   const defaultSection = sections[0];
-                  const res = await fetch(`http://localhost:4000/api/v1/projects/${projectId}/tasks`, {
+                  const res = await fetch(`${API_BASE_URL}/api/v1/projects/${projectId}/tasks`, {
                     method: 'POST',
                     headers: {
                       'Content-Type': 'application/json',
@@ -1276,7 +1280,7 @@ export default function WorkspaceHomePage() {
               onSendBackendMessage={async (content: string) => {
                 if (!defaultChannelId) return;
                 try {
-                  const res = await fetch(`http://localhost:4000/api/v1/collaboration/channels/${defaultChannelId}/messages`, {
+                  const res = await fetch(`${API_BASE_URL}/api/v1/collaboration/channels/${defaultChannelId}/messages`, {
                     method: 'POST',
                     headers: {
                       'Content-Type': 'application/json',
@@ -1304,7 +1308,7 @@ export default function WorkspaceHomePage() {
               backendFiles={files}
               onUploadFile={async (fileName: string) => {
                 try {
-                  const res = await fetch(`http://localhost:4000/api/v1/resources/files/upload-init`, {
+                  const res = await fetch(`${API_BASE_URL}/api/v1/resources/files/upload-init`, {
                     method: 'POST',
                     headers: {
                       'Content-Type': 'application/json',
@@ -1336,7 +1340,7 @@ export default function WorkspaceHomePage() {
               backendRules={rules}
               onCreateBackendRule={async (triggerEvent: string, webhookUrl: string) => {
                 try {
-                  const res = await fetch(`http://localhost:4000/api/v1/automation/rules`, {
+                  const res = await fetch(`${API_BASE_URL}/api/v1/automation/rules`, {
                     method: 'POST',
                     headers: {
                       'Content-Type': 'application/json',

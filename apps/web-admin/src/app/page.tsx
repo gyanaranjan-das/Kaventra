@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { Button, Badge, Card, SupportModeBanner, PermissionGate } from '@tavryqo/ui';
 
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+
 interface PlatformMetrics {
   totalUsers: number;
   totalOrganizations: number;
@@ -76,11 +78,12 @@ export default function PlatformAdminHomePage() {
 
   const fetchData = async () => {
     try {
+      const headers = { 'x-user-id': operatorUserId };
       const [metricRes, orgRes, auditRes, backupRes] = await Promise.all([
-        fetch('http://localhost:4000/api/v1/platform/metrics'),
-        fetch('http://localhost:4000/api/v1/platform/organizations'),
-        fetch('http://localhost:4000/api/v1/platform/audit-logs'),
-        fetch('http://localhost:4000/api/v1/platform/database/backups'),
+        fetch(`${API_BASE_URL}/api/v1/platform/metrics`, { credentials: 'include', headers }),
+        fetch(`${API_BASE_URL}/api/v1/platform/organizations`, { credentials: 'include', headers }),
+        fetch(`${API_BASE_URL}/api/v1/platform/audit-logs`, { credentials: 'include', headers }),
+        fetch(`${API_BASE_URL}/api/v1/platform/database/backups`, { credentials: 'include', headers }),
       ]);
 
       if (metricRes.ok) setMetrics(await metricRes.json());
@@ -101,10 +104,12 @@ export default function PlatformAdminHomePage() {
   const handleTriggerBackup = async () => {
     setIsTriggeringBackup(true);
     try {
-      const res = await fetch('http://localhost:4000/api/v1/platform/database/backup', {
+      const res = await fetch(`${API_BASE_URL}/api/v1/platform/database/backup`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
+          'x-user-id': operatorUserId,
           'x-operator-user-id': operatorUserId,
         },
       });
@@ -127,10 +132,12 @@ export default function PlatformAdminHomePage() {
   const handleCreateGrant = async () => {
     setIsSubmitting(true);
     try {
-      const res = await fetch('http://localhost:4000/api/v1/platform/support-grants', {
+      const res = await fetch(`${API_BASE_URL}/api/v1/platform/support-grants`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
+          'x-user-id': operatorUserId,
           'x-operator-user-id': operatorUserId,
         },
         body: JSON.stringify({
@@ -164,10 +171,12 @@ export default function PlatformAdminHomePage() {
   const handleRevokeGrant = async () => {
     if (!activeGrant) return;
     try {
-      await fetch(`http://localhost:4000/api/v1/platform/support-grants/${activeGrant.id}/revoke`, {
+      await fetch(`${API_BASE_URL}/api/v1/platform/support-grants/${activeGrant.id}/revoke`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
+          'x-user-id': operatorUserId,
           'x-operator-user-id': operatorUserId,
         },
         body: JSON.stringify({

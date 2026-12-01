@@ -4,7 +4,7 @@ export const SITE_CONFIG = {
   description:
     'Plan projects, coordinate teams, manage workflows, and keep clients connected through one unified project management platform.',
   apiBaseUrl: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000',
-  workspaceAppUrl: process.env.NEXT_PUBLIC_WORKSPACE_URL || 'http://localhost:3000',
+  workspaceAppUrl: process.env.NEXT_PUBLIC_WORKSPACE_URL || '/workspace',
   clientPortalUrl: process.env.NEXT_PUBLIC_PORTAL_URL || 'http://localhost:3001',
   adminAppUrl: process.env.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:3002',
 };
