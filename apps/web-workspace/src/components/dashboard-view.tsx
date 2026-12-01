@@ -220,7 +220,7 @@ export function DashboardView({
                     className="cursor-pointer border border-slate-200/80 hover:border-[#7042F5]/40 rounded-xl p-4 transition-all hover:shadow-sm group bg-white"
                   >
                     <div className="flex items-center justify-between mb-2">
-                      <Badge status="ACTIVE" label={proj.status} />
+                      <Badge status="ACTIVE" />
                     </div>
                     <h3 className="text-sm font-bold text-slate-900 group-hover:text-[#7042F5] transition">
                       {proj.name}
@@ -301,7 +301,7 @@ export function DashboardView({
                       <div className="text-xs font-semibold text-slate-900 truncate">{task.title}</div>
                       <div className="text-[11px] text-slate-400">{task.sectionName || 'Backlog'}</div>
                     </div>
-                    <Badge status={task.completedAt ? 'APPROVED' : 'IN_PROGRESS'} label={task.priority || 'NORMAL'} />
+                    <Badge status={task.completedAt ? 'APPROVED' : 'ACTIVE'} />
                   </div>
                 ))}
               </div>
