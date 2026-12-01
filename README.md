@@ -53,7 +53,7 @@ KAVENTRA deploys as three purpose-built web applications sharing a unified desig
   <tr>
     <td width="33%" align="center">
       <h3>🏢 Organization Workspace</h3>
-      <code>app.tavryqo.com</code>
+      <code>app.kaventra.com</code>
       <br/><br/>
       <p align="left">
         The command center for delivery teams, project managers, and contributors.
@@ -68,7 +68,7 @@ KAVENTRA deploys as three purpose-built web applications sharing a unified desig
     </td>
     <td width="33%" align="center">
       <h3>🤝 Client Portal</h3>
-      <code>portal.tavryqo.com</code>
+      <code>portal.kaventra.com</code>
       <br/><br/>
       <p align="left">
         A tailored, zero-distraction portal for stakeholders, reviewers, and clients.
@@ -83,7 +83,7 @@ KAVENTRA deploys as three purpose-built web applications sharing a unified desig
     </td>
     <td width="33%" align="center">
       <h3>🛡️ Platform Admin</h3>
-      <code>admin.tavryqo.com</code>
+      <code>admin.kaventra.com</code>
       <br/><br/>
       <p align="left">
         An isolated operations cockpit for internal KAVENTRA operators.
@@ -108,9 +108,9 @@ KAVENTRA is engineered as a **Modular Monolith**—delivering the velocity and t
 ```mermaid
 graph TD
     subgraph Clients ["Web Client Applications (Next.js 14 App Router)"]
-        W1["🏢 Organization Workspace<br/><code>app.tavryqo.com</code>"]
-        W2["🤝 Client Portal<br/><code>portal.tavryqo.com</code>"]
-        W3["🛡️ Platform Admin<br/><code>admin.tavryqo.com</code>"]
+        W1["🏢 Organization Workspace<br/><code>app.kaventra.com</code>"]
+        W2["🤝 Client Portal<br/><code>portal.kaventra.com</code>"]
+        W3["🛡️ Platform Admin<br/><code>admin.kaventra.com</code>"]
     end
 
     subgraph Gateway ["Edge & Routing Layer"]
@@ -160,7 +160,7 @@ Monorepo Tooling    Turborepo · pnpm Workspaces · Docker Compose
 ## 📂 Monorepo Architecture
 
 ```
-tavryqo/
+kaventra/
 ├── 📁 apps/
 │   ├── 🌐 web-workspace/          # Next.js 14 — Organization Workspace
 │   ├── 🤝 web-portal/             # Next.js 14 — External Client Portal
