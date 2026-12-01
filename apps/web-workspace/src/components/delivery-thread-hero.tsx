@@ -424,9 +424,24 @@ export function DeliveryThreadHero() {
                     <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[#7042F5]">
                       {HERO_PROJECT_BRIEF.contextLabel}
                     </span>
-                    <span className="text-[11px] font-medium text-[#667085]">
-                      {`Stage ${activeMeta.num} · ${activeMeta.label} (${activeMeta.description})`}
-                    </span>
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-[11px] font-medium text-[#667085]">
+                        {`Stage ${activeMeta.num} · ${activeMeta.label}`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setAutoPlay((prev) => !prev)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#E6E8EF] bg-[#FCFBFA] px-2.5 py-0.5 text-[10px] font-semibold text-[#667085] transition hover:border-[#7042F5]/40 hover:text-[#17192B]"
+                        title={autoPlay ? 'Pause stage auto-cycle' : 'Resume stage auto-cycle'}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            autoPlay && !isVisualHovered ? 'bg-[#16A36A] animate-pulse' : 'bg-slate-400'
+                          }`}
+                        />
+                        {autoPlay ? (isVisualHovered ? 'Paused on hover' : 'Live') : 'Paused'}
+                      </button>
+                    </div>
                   </div>
 
                   {/* Component 04 — Four Journey Stages (Horizontal Sequence with Inner Wave Thread) */}
@@ -724,10 +739,12 @@ export function DeliveryThreadHero() {
                                         {CLIENT_PORTAL_PREVIEW.progressPercent}%
                                       </span>
                                     </div>
-                                    <div className="mt-1.5 h-2 w-full rounded-full bg-[#EDE7FF]">
-                                      <div
+                                    <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#EDE7FF]">
+                                      <motion.div
+                                        initial={shouldReduceMotion ? false : { width: 0 }}
+                                        animate={{ width: `${CLIENT_PORTAL_PREVIEW.progressPercent}%` }}
+                                        transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
                                         className="h-full rounded-full bg-[#7042F5]"
-                                        style={{ width: `${CLIENT_PORTAL_PREVIEW.progressPercent}%` }}
                                       />
                                     </div>
                                   </div>

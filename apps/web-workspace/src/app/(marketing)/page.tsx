@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import { Check, Lock } from 'lucide-react';
+import { ArrowRight, Check, Lock } from 'lucide-react';
 import { DeliveryThreadHero } from '@/components/delivery-thread-hero';
 import { EditorialMotionSections } from '@/components/editorial-motion-sections';
 import { FaqAccordion } from '@/components/faq-accordion';
@@ -12,21 +12,21 @@ export default function HomePage() {
       <EditorialMotionSections />
 
       {/* Security & Integrations */}
-      <section className="border-b border-[#E6E8EF] py-20">
+      <section className="border-b border-[#E6E8EF] bg-white py-24">
         <div className="mx-auto w-full max-w-[1640px] px-4 sm:px-8 lg:px-[4.2vw]">
-          <div className="grid gap-12 lg:grid-cols-2">
-            <div>
+          <div className="grid gap-8 lg:grid-cols-2">
+            <div className="rounded-2xl border border-[#E6E8EF] bg-[#FCFBFA] p-8">
               <p className="text-xs font-semibold uppercase tracking-widest text-[#7042F5]">
                 Ecosystem
               </p>
-              <h3 className="mt-2 text-xl font-bold text-[#17192B]">
+              <h3 className="mt-2 text-2xl font-bold tracking-tight text-[#17192B]">
                 Connected storage, webhooks, and team tools
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#667085]">
                 Connect private S3 object storage, outbound HMAC-signed webhooks, REST endpoints,
                 and real-time workspace notifications without brittle glue scripts.
               </p>
-              <div className="mt-5 flex flex-wrap gap-2">
+              <div className="mt-6 flex flex-wrap gap-2">
                 {[
                   'Amazon S3 Vault',
                   'Slack',
@@ -37,7 +37,7 @@ export default function HomePage() {
                 ].map((name) => (
                   <span
                     key={name}
-                    className="rounded-md border border-[#E6E8EF] bg-[#FCFBFA] px-3 py-1.5 text-xs font-medium text-[#17192B]"
+                    className="rounded-lg border border-[#E6E8EF] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#17192B] shadow-2xs"
                   >
                     {name}
                   </span>
@@ -45,25 +45,25 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div>
+            <div className="rounded-2xl border border-[#E6E8EF] bg-[#FCFBFA] p-8">
               <p className="text-xs font-semibold uppercase tracking-widest text-[#7042F5]">
                 Security & Isolation
               </p>
-              <h3 className="mt-2 text-xl font-bold text-[#17192B]">
+              <h3 className="mt-2 text-2xl font-bold tracking-tight text-[#17192B]">
                 Zero-leakage tenancy enforced at the database layer
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#667085]">
                 Multi-tenant boundaries are enforced with PostgreSQL Row-Level Security (RLS) so
                 internal operations and external client visibility never cross.
               </p>
-              <ul className="mt-5 grid gap-2.5 sm:grid-cols-2">
+              <ul className="mt-6 grid gap-3 sm:grid-cols-2">
                 {[
                   'PostgreSQL Row-Level Security (RLS)',
                   'WebAuthn Passkeys & Argon2id auth',
                   'Private S3 vault with quarantine scan',
                   'Immutable compliance & audit trail',
                 ].map((item) => (
-                  <li key={item} className="flex items-center gap-2 text-xs font-medium text-[#17192B]">
+                  <li key={item} className="flex items-center gap-2 text-xs font-semibold text-[#17192B]">
                     <Lock className="h-3.5 w-3.5 shrink-0 text-[#7042F5]" />
                     {item}
                   </li>
@@ -75,14 +75,14 @@ export default function HomePage() {
       </section>
 
       {/* Pricing Preview */}
-      <section className="border-b border-[#E6E8EF] bg-[#FCFBFA] py-20">
+      <section className="border-b border-[#E6E8EF] bg-[#FCFBFA] py-24">
         <div className="mx-auto w-full max-w-[1640px] px-4 sm:px-8 lg:px-[4.2vw]">
           <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <p className="text-xs font-semibold uppercase tracking-widest text-[#7042F5]">
                 Plans
               </p>
-              <h2 className="mt-2 text-3xl font-bold tracking-[-0.02em] text-[#17192B]">
+              <h2 className="mt-2 text-3xl font-bold tracking-[-0.025em] text-[#17192B] sm:text-4xl">
                 Plans built for how delivery teams actually work.
               </h2>
             </div>
@@ -91,7 +91,7 @@ export default function HomePage() {
             </Link>
           </div>
 
-          <div className="mt-10 grid border-l border-t border-[#E6E8EF] sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
                 name: 'Starter',
@@ -128,8 +128,10 @@ export default function HomePage() {
             ].map((plan) => (
               <div
                 key={plan.name}
-                className={`flex flex-col justify-between border-b border-r border-[#E6E8EF] p-6 ${
-                  plan.highlight ? 'bg-[#F8F5FF]' : 'bg-white'
+                className={`flex flex-col justify-between rounded-2xl border p-6 transition-all ${
+                  plan.highlight
+                    ? 'border-[#7042F5] bg-white shadow-[0_20px_50px_-15px_rgba(112,66,245,0.18)]'
+                    : 'border-[#E6E8EF] bg-white hover:border-[#7042F5]/30'
                 }`}
               >
                 <div>
@@ -142,9 +144,9 @@ export default function HomePage() {
                     )}
                   </div>
                   <p className="mt-2 text-sm text-[#667085]">{plan.desc}</p>
-                  <ul className="mt-4 space-y-2">
+                  <ul className="mt-5 space-y-2.5">
                     {plan.items.map((feat) => (
-                      <li key={feat} className="flex items-center gap-2 text-xs text-[#17192B]">
+                      <li key={feat} className="flex items-center gap-2 text-xs font-medium text-[#17192B]">
                         <Check className="h-3.5 w-3.5 shrink-0 text-[#7042F5]" />
                         <span>{feat}</span>
                       </li>
@@ -153,7 +155,11 @@ export default function HomePage() {
                 </div>
                 <Link
                   href={plan.href}
-                  className="mt-6 inline-block text-xs font-semibold text-[#7042F5] hover:underline"
+                  className={`mt-6 inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-xs font-semibold transition ${
+                    plan.highlight
+                      ? 'bg-[#7042F5] text-white hover:bg-[#5425DC]'
+                      : 'border border-[#E6E8EF] bg-[#FCFBFA] text-[#17192B] hover:border-[#7042F5]/40'
+                  }`}
                 >
                   {plan.cta} →
                 </Link>
@@ -164,11 +170,11 @@ export default function HomePage() {
       </section>
 
       {/* FAQ */}
-      <section className="border-b border-[#E6E8EF] py-20">
+      <section className="border-b border-[#E6E8EF] bg-white py-24">
         <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 lg:px-8">
           <div className="mb-10">
             <p className="text-xs font-semibold uppercase tracking-widest text-[#7042F5]">FAQ</p>
-            <h2 className="mt-2 text-3xl font-bold tracking-[-0.02em] text-[#17192B]">
+            <h2 className="mt-2 text-3xl font-bold tracking-[-0.025em] text-[#17192B]">
               Common questions
             </h2>
           </div>
@@ -176,28 +182,39 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Final CTA */}
-      <section className="py-20">
-        <div className="mx-auto w-full max-w-[1640px] px-4 sm:px-8 lg:px-[4.2vw]">
-          <div className="flex flex-col items-start justify-between gap-6 border-t-2 border-[#17192B] pt-10 md:flex-row md:items-center">
-            <div>
-              <h2 className="text-2xl font-bold tracking-[-0.02em] text-[#17192B] sm:text-3xl">
+      {/* High-Contrast Dark Editorial Finale CTA */}
+      <section className="relative overflow-hidden bg-[#17192B] py-20 text-white">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 right-0 h-[420px] w-[620px] rounded-full opacity-50 blur-3xl"
+          style={{
+            background: 'radial-gradient(circle, rgba(112, 66, 245, 0.35), transparent 70%)',
+          }}
+        />
+        <div className="relative mx-auto w-full max-w-[1640px] px-4 sm:px-8 lg:px-[4.2vw]">
+          <div className="flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
+            <div className="max-w-xl">
+              <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#A78BFA]">
+                Get Started Today
+              </p>
+              <h2 className="mt-2 text-3xl font-bold tracking-[-0.025em] text-white sm:text-4xl">
                 Stop chasing status updates. Ship with clarity.
               </h2>
-              <p className="mt-2 text-sm text-[#667085]">
+              <p className="mt-3 text-sm text-slate-300">
                 Free workspace setup · No credit card required · Ready in 2 minutes.
               </p>
             </div>
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-3.5">
               <Link
                 href="/signup"
-                className="rounded-[10px] bg-[#7042F5] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#5425DC]"
+                className="group inline-flex h-12 items-center gap-2 rounded-xl bg-[#7042F5] px-6 text-sm font-semibold text-white shadow-[0_12px_30px_-8px_rgba(112,66,245,0.6)] transition hover:bg-[#5425DC]"
               >
-                Start Free Workspace
+                <span>Start Free Workspace</span>
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
               </Link>
               <Link
                 href="/contact"
-                className="rounded-[10px] border border-[#E6E8EF] bg-white px-5 py-2.5 text-sm font-semibold text-[#17192B] transition hover:bg-[#F7F8FC]"
+                className="inline-flex h-12 items-center rounded-xl border border-white/15 bg-white/10 px-6 text-sm font-semibold text-white transition hover:bg-white/15"
               >
                 Request a Demo
               </Link>
