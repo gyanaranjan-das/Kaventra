@@ -23,148 +23,7 @@ interface PersonalTask {
   activity: Array<{ id: string; text: string; time: string }>;
 }
 
-const INITIAL_TASKS: PersonalTask[] = [
-  {
-    id: 'mt-1',
-    title: 'Design System Audit & Token Alignment',
-    description: 'Verify Tailwind color tokens, spacing scale, and typography consistency across all 12 workspace views.',
-    project: 'Project Apollo',
-    projectBadgeBg: 'bg-indigo-600',
-    priority: 'HIGH',
-    dueDate: 'Today',
-    timeBucket: 'TODAY',
-    status: 'IN_PROGRESS',
-    assignee: 'Gyanaranjan Das',
-    subtasks: [
-      { id: 'st-1', title: 'Audit button and badge contrast', completed: true },
-      { id: 'st-2', title: 'Verify dark/light surface tokens', completed: false },
-    ],
-    comments: [
-      { id: 'c-1', author: 'Esther Howard', text: 'Updated the Figma token sheet with the final spacing values.', time: '1 hour ago' },
-    ],
-    attachments: [{ id: 'a-1', name: 'design-tokens-v2.pdf', size: '1.4 MB' }],
-    activity: [{ id: 'act-1', text: 'Assigned to Gyanaranjan Das', time: 'Today at 9:30 AM' }],
-  },
-  {
-    id: 'mt-2',
-    title: 'Key Metrics Layout & Overdue Alert Banner',
-    description: 'Finalize the KPI summary cards and overdue warning indicators for the workspace dashboard.',
-    project: 'Website Redesign',
-    projectBadgeBg: 'bg-rose-600',
-    priority: 'HIGH',
-    dueDate: 'Yesterday',
-    timeBucket: 'OVERDUE',
-    status: 'OVERDUE',
-    assignee: 'Gyanaranjan Das',
-    subtasks: [
-      { id: 'st-3', title: 'Add overdue highlight state', completed: false },
-    ],
-    comments: [],
-    attachments: [],
-    activity: [{ id: 'act-2', text: 'Flagged as overdue', time: 'Today at 8:00 AM' }],
-  },
-  {
-    id: 'mt-3',
-    title: 'Implement Biometric Passkeys WebAuthn Handshake',
-    description: 'Wire the FIDO2 registration and assertion flow with the backend identity service.',
-    project: 'Platform Security',
-    projectBadgeBg: 'bg-slate-900',
-    priority: 'HIGH',
-    dueDate: 'Today',
-    timeBucket: 'TODAY',
-    status: 'TO_DO',
-    assignee: 'Gyanaranjan Das',
-    subtasks: [
-      { id: 'st-4', title: 'Test WebAuthn challenge verification', completed: false },
-    ],
-    comments: [],
-    attachments: [{ id: 'a-2', name: 'webauthn-flow.png', size: '640 KB' }],
-    activity: [{ id: 'act-3', text: 'Due date set to Today', time: 'Yesterday' }],
-  },
-  {
-    id: 'mt-4',
-    title: 'Wireframe v2 Upload & Client Review Prep',
-    description: 'Upload updated responsive wireframes to S3 Vault and share review link in Client Portal.',
-    project: 'Mobile App Development',
-    projectBadgeBg: 'bg-blue-600',
-    priority: 'MEDIUM',
-    dueDate: 'Tomorrow',
-    timeBucket: 'UPCOMING',
-    status: 'IN_PROGRESS',
-    assignee: 'Gyanaranjan Das',
-    subtasks: [
-      { id: 'st-5', title: 'Export iOS & Android frames', completed: true },
-      { id: 'st-6', title: 'Attach release notes', completed: false },
-    ],
-    comments: [],
-    attachments: [],
-    activity: [{ id: 'act-4', text: 'Moved to In Progress', time: '2 days ago' }],
-  },
-  {
-    id: 'mt-5',
-    title: 'QA Testing: Cross-Tenant Isolation Suite',
-    description: 'Run automated isolation checks across organization, workspace, and client portal routes.',
-    project: 'API Integration',
-    projectBadgeBg: 'bg-emerald-600',
-    priority: 'LOW',
-    dueDate: 'Nov 30, 2026',
-    timeBucket: 'UPCOMING',
-    status: 'TO_DO',
-    assignee: 'Gyanaranjan Das',
-    subtasks: [],
-    comments: [],
-    attachments: [],
-    activity: [{ id: 'act-5', text: 'Task created', time: '3 days ago' }],
-  },
-  {
-    id: 'mt-6',
-    title: 'Prototype Review & Navigation IA Sign-off',
-    description: 'Complete final review of the 12-page organization application navigation architecture.',
-    project: 'Project Apollo',
-    projectBadgeBg: 'bg-indigo-600',
-    priority: 'MEDIUM',
-    dueDate: 'Dec 02, 2026',
-    timeBucket: 'UPCOMING',
-    status: 'IN_PROGRESS',
-    assignee: 'Gyanaranjan Das',
-    subtasks: [],
-    comments: [],
-    attachments: [],
-    activity: [{ id: 'act-6', text: 'Updated schedule', time: '3 days ago' }],
-  },
-  {
-    id: 'mt-7',
-    title: 'Client Portal Review Room Decision Banner',
-    description: 'Deliver tokenized approval and rejection banner for external client reviewers.',
-    project: 'Client Portal v2',
-    projectBadgeBg: 'bg-purple-600',
-    priority: 'HIGH',
-    dueDate: 'Nov 24, 2026',
-    timeBucket: 'COMPLETED',
-    status: 'DONE',
-    assignee: 'Gyanaranjan Das',
-    subtasks: [{ id: 'st-7', title: 'Verify decision persistence', completed: true }],
-    comments: [],
-    attachments: [],
-    activity: [{ id: 'act-7', text: 'Marked as Completed', time: '2 days ago' }],
-  },
-  {
-    id: 'mt-8',
-    title: 'Landing Page Copywriting & Onboarding Checklist',
-    description: 'Finalize workspace onboarding microcopy and empty-state guidance.',
-    project: 'Website Redesign',
-    projectBadgeBg: 'bg-rose-600',
-    priority: 'LOW',
-    dueDate: 'Nov 22, 2026',
-    timeBucket: 'COMPLETED',
-    status: 'DONE',
-    assignee: 'Gyanaranjan Das',
-    subtasks: [],
-    comments: [],
-    attachments: [],
-    activity: [{ id: 'act-8', text: 'Marked as Completed', time: '4 days ago' }],
-  },
-];
+const INITIAL_TASKS: PersonalTask[] = [];
 
 export function MyTasksView({ onOpenProjectWorkspace }: { onOpenProjectWorkspace: () => void }) {
   const [tasks, setTasks] = useState<PersonalTask[]>(INITIAL_TASKS);
@@ -179,7 +38,7 @@ export function MyTasksView({ onOpenProjectWorkspace }: { onOpenProjectWorkspace
   const [newSubtask, setNewSubtask] = useState('');
   const [showNewTaskModal, setShowNewTaskModal] = useState(false);
   const [draftTitle, setDraftTitle] = useState('');
-  const [draftProject, setDraftProject] = useState('Project Apollo');
+  const [draftProject, setDraftProject] = useState('General');
   const [draftPriority, setDraftPriority] = useState<TaskPriority>('HIGH');
   const [draftDue, setDraftDue] = useState('Today');
 

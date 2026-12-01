@@ -3,11 +3,13 @@
 import React, { useState } from 'react';
 
 interface ProjectsViewProps {
+  backendProjects?: any[];
   onOpenProjectWorkspace: (projectId: string) => void;
   onOpenNewProjectModal: () => void;
 }
 
 export function ProjectsView({
+  backendProjects = [],
   onOpenProjectWorkspace,
   onOpenNewProjectModal,
 }: ProjectsViewProps) {
@@ -21,145 +23,20 @@ export function ProjectsView({
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 6;
 
-  const projects = [
-    {
-      id: 'p-apollo',
-      name: 'Project Apollo',
-      status: 'Active',
-      priority: 'High',
-      progress: 65,
-      tasksCompleted: 31,
-      totalTasks: 48,
-      dueDate: '15 December',
-      dueSort: '2026-12-15',
-      owner: 'Gyan',
-      teamCount: 6,
-      avatars: [
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces',
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&crop=faces',
-      ],
-    },
-    {
-      id: 'p-01',
-      name: 'Website Redesign',
-      status: 'In Progress',
-      priority: 'High',
-      progress: 68,
-      tasksCompleted: 31,
-      totalTasks: 45,
-      dueDate: '15-03-2026',
-      dueSort: '2026-03-15',
-      owner: 'Gyanaranjan Das',
-      teamCount: 6,
-      avatars: [
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces',
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&crop=faces',
-      ],
-    },
-    {
-      id: 'p-02',
-      name: 'Mobile App Development',
-      status: 'In Progress',
-      priority: 'High',
-      progress: 42,
-      tasksCompleted: 28,
-      totalTasks: 67,
-      dueDate: '30-04-2026',
-      dueSort: '2026-04-30',
-      owner: 'Leslie Alexander',
-      teamCount: 4,
-      avatars: [
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&crop=faces',
-        'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=64&h=64&fit=crop&crop=faces',
-      ],
-    },
-    {
-      id: 'p-03',
-      name: 'API Integration',
-      status: 'In Progress',
-      priority: 'Medium',
-      progress: 85,
-      tasksCompleted: 20,
-      totalTasks: 23,
-      dueDate: '20-02-2026',
-      dueSort: '2026-02-20',
-      owner: 'Kristin Watson',
-      teamCount: 3,
-      avatars: [
-        'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=64&h=64&fit=crop&crop=faces',
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces',
-      ],
-    },
-    {
-      id: 'p-04',
-      name: 'Database Migration',
-      status: 'Completed',
-      priority: 'High',
-      progress: 100,
-      tasksCompleted: 18,
-      totalTasks: 18,
-      dueDate: '15-03-2026',
-      dueSort: '2026-03-15',
-      owner: 'Gyanaranjan Das',
-      teamCount: 2,
-      avatars: [
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces',
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&crop=faces',
-      ],
-    },
-    {
-      id: 'p-05',
-      name: 'Security Audit',
-      status: 'At Risk',
-      priority: 'Low',
-      progress: 16,
-      tasksCompleted: 12,
-      totalTasks: 45,
-      dueDate: '05-02-2026',
-      dueSort: '2026-02-05',
-      owner: 'Esther Howard',
-      teamCount: 5,
-      avatars: [
-        'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=64&h=64&fit=crop&crop=faces',
-        'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=64&h=64&fit=crop&crop=faces',
-      ],
-    },
-    {
-      id: 'p-06',
-      name: 'Marketing Dashboard',
-      status: 'In Progress',
-      priority: 'Medium',
-      progress: 12,
-      tasksCompleted: 5,
-      totalTasks: 45,
-      dueDate: '25-03-2026',
-      dueSort: '2026-03-25',
-      owner: 'Jane Cooper',
-      teamCount: 3,
-      avatars: [
-        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces',
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&crop=faces',
-      ],
-    },
-    {
-      id: 'p-07',
-      name: 'Client Portal v2',
-      status: 'Active',
-      priority: 'High',
-      progress: 54,
-      tasksCompleted: 19,
-      totalTasks: 35,
-      dueDate: '10-05-2026',
-      dueSort: '2026-05-10',
-      owner: 'Gyan',
-      teamCount: 5,
-      avatars: [
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&crop=faces',
-        'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=64&h=64&fit=crop&crop=faces',
-      ],
-    },
-  ];
-
+  const projects = backendProjects.map((p: any) => ({
+    id: p.id,
+    name: p.name || 'Untitled Project',
+    status: p.status === 'ACTIVE' ? 'Active' : p.status || 'Active',
+    priority: p.priority || 'Medium',
+    progress: typeof p.progress === 'number' ? p.progress : 0,
+    tasksCompleted: p._count?.completedTasks ?? 0,
+    totalTasks: p._count?.tasks ?? 0,
+    dueDate: p.targetDate ? new Date(p.targetDate).toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No due date',
+    dueSort: p.targetDate || '9999-12-31',
+    owner: p.ownerName || 'Workspace Owner',
+    teamCount: p._count?.members ?? 1,
+    avatars: [] as string[],
+  }));
   const priorityRank: Record<string, number> = { High: 3, Medium: 2, Low: 1 };
 
   const filteredProjects = projects

@@ -36,84 +36,13 @@ interface WorkspaceFile {
 }
 
 const FOLDERS = [
-  { id: 'Project Apollo', name: 'Project Apollo', count: 14 },
-  { id: 'Design Assets', name: 'Design Assets', count: 9 },
-  { id: 'Client Deliverables', name: 'Client Deliverables', count: 6 },
-  { id: 'Contracts & Invoices', name: 'Contracts & Invoices', count: 4 },
+  { id: 'General', name: 'General', count: 0 },
+  { id: 'Design Assets', name: 'Design Assets', count: 0 },
+  { id: 'Client Deliverables', name: 'Client Deliverables', count: 0 },
+  { id: 'Contracts & Invoices', name: 'Contracts & Invoices', count: 0 },
 ];
 
-const INITIAL_FILES: WorkspaceFile[] = [
-  {
-    id: 'f-1',
-    name: 'Project_Apollo_Architecture_v2.pdf',
-    folder: 'Project Apollo',
-    project: 'Project Apollo',
-    modified: '2026-11-27',
-    sizeLabel: '2.4 MB',
-    owner: 'Gyanaranjan Das',
-    ownerAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces',
-    shared: true,
-    access: 'Workspace Team',
-    clientPortalVisible: true,
-    type: 'PDF',
-  },
-  {
-    id: 'f-2',
-    name: 'Q4_Deliverables_Spec.docx',
-    folder: 'Client Deliverables',
-    project: 'Website Redesign',
-    modified: '2026-11-26',
-    sizeLabel: '840 KB',
-    owner: 'Leslie Alexander',
-    ownerAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&crop=faces',
-    shared: true,
-    access: 'Project Members',
-    clientPortalVisible: true,
-    type: 'DOCX',
-  },
-  {
-    id: 'f-3',
-    name: 'Workspace_Design_System.fig',
-    folder: 'Design Assets',
-    project: 'Mobile App Development',
-    modified: '2026-11-25',
-    sizeLabel: '5.1 MB',
-    owner: 'Kristin Watson',
-    ownerAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=64&h=64&fit=crop&crop=faces',
-    shared: false,
-    access: 'Project Members',
-    clientPortalVisible: false,
-    type: 'FIG',
-  },
-  {
-    id: 'f-4',
-    name: 'Dashboard_Mockup_v3.png',
-    folder: 'Design Assets',
-    project: 'Website Redesign',
-    modified: '2026-11-24',
-    sizeLabel: '1.8 MB',
-    owner: 'Jane Cooper',
-    ownerAvatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=64&h=64&fit=crop&crop=faces',
-    shared: true,
-    access: 'Workspace Team',
-    clientPortalVisible: false,
-    type: 'IMG',
-  },
-  {
-    id: 'f-5',
-    name: 'Enterprise_MSA_2026.pdf',
-    folder: 'Contracts & Invoices',
-    project: 'Project Apollo',
-    modified: '2026-11-21',
-    sizeLabel: '1.1 MB',
-    owner: 'Esther Howard',
-    ownerAvatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=64&h=64&fit=crop&crop=faces',
-    shared: false,
-    access: 'Restricted',
-    clientPortalVisible: false,
-    type: 'PDF',
-  },
-];
+const INITIAL_FILES: WorkspaceFile[] = [];
 
 export function FilesVaultView({ backendFiles = [], onUploadFile }: FilesVaultViewProps) {
   const [files, setFiles] = useState<WorkspaceFile[]>(INITIAL_FILES);
@@ -126,7 +55,7 @@ export function FilesVaultView({ backendFiles = [], onUploadFile }: FilesVaultVi
   // Upload Manager state
   const [showUploadPanel, setShowUploadPanel] = useState(false);
   const [uploadName, setUploadName] = useState('');
-  const [uploadFolder, setUploadFolder] = useState('Project Apollo');
+  const [uploadFolder, setUploadFolder] = useState('General');
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
 
   // Merge backend files if any

@@ -1264,6 +1264,7 @@ export default function WorkspaceHomePage() {
         {activeTab === 'projects' && (
           <div className="p-6">
             <ProjectsView
+              backendProjects={projects}
               onOpenProjectWorkspace={(id) => openProjectWorkspace(id)}
               onOpenNewProjectModal={() => setIsNewProjectModalOpen(true)}
             />
