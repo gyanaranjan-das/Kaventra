@@ -71,12 +71,16 @@ export function DeliveryThreadHero() {
   });
   const [replayToken, setReplayToken] = useState(0);
 
-  const shouldReduceMotion = useReducedMotion();
+  const rawReducedMotion = useReducedMotion();
+  const [hasMounted, setHasMounted] = useState(false);
   const hasMountedRef = useRef(false);
 
   useEffect(() => {
+    setHasMounted(true);
     hasMountedRef.current = true;
   }, []);
+
+  const shouldReduceMotion = hasMounted && Boolean(rawReducedMotion);
 
   const toggleCheck = (id: string) => {
     setCheckedItems((prev) => ({ ...prev, [id]: !prev[id] }));

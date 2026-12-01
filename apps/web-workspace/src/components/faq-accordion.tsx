@@ -1,13 +1,18 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ChevronDown } from 'lucide-react';
 import { FAQ_ITEMS } from '@/content/site';
 
 export function FaqAccordion() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
-  const shouldReduceMotion = useReducedMotion();
+  const [hasMounted, setHasMounted] = useState(false);
+  const rawReducedMotion = useReducedMotion();
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
+  const shouldReduceMotion = hasMounted && Boolean(rawReducedMotion);
 
   return (
     <div className="divide-y divide-[#E6E8EF] rounded-2xl border border-[#E6E8EF] bg-white">

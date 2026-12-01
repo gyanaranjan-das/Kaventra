@@ -3,14 +3,12 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { motion, useReducedMotion } from 'motion/react';
 import { Menu, X } from 'lucide-react';
 import { HEADER_NAV, SITE_CONFIG } from '@/content/site';
 
 export function MarketingHeader() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const shouldReduceMotion = useReducedMotion();
 
   if (pathname === '/login' || pathname === '/signup') {
     return null;
@@ -18,12 +16,7 @@ export function MarketingHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E9EAF0] bg-white">
-      <motion.div
-        initial={shouldReduceMotion ? false : { opacity: 0, y: -8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.25, delay: 0.1 }}
-        className="mx-auto flex h-[68px] w-full max-w-[1640px] items-center justify-between px-4 sm:px-8 lg:px-[4.2vw]"
-      >
+      <div className="mx-auto flex h-[68px] w-full max-w-[1640px] items-center justify-between px-4 sm:px-8 lg:px-[4.2vw]">
         <Link href="/" className="flex items-center">
           <img
             src="/kaventra-logo.png"
@@ -82,7 +75,7 @@ export function MarketingHeader() {
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
-      </motion.div>
+      </div>
 
       {mobileOpen && (
         <div className="border-t border-[#E7E9F0] bg-white px-4 py-4 md:hidden">
@@ -185,6 +178,8 @@ export function MarketingFooter() {
             <form onSubmit={handleSubscribe} className="mt-5 max-w-xs space-y-2">
               <div className="flex gap-2">
                 <input
+                  id="footer-newsletter-email"
+                  name="email"
                   required
                   type="email"
                   value={nlEmail}
@@ -200,8 +195,10 @@ export function MarketingFooter() {
                   Subscribe
                 </button>
               </div>
-              <label className="flex items-center gap-2 text-[11px] text-[#667085]">
+              <label htmlFor="footer-newsletter-consent" className="flex items-center gap-2 text-[11px] text-[#667085]">
                 <input
+                  id="footer-newsletter-consent"
+                  name="consent"
                   type="checkbox"
                   checked={nlConsent}
                   onChange={(e) => setNlConsent(e.target.checked)}

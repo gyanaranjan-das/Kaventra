@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
@@ -42,7 +42,7 @@ const SURFACE_PREVIEWS = [
   {
     id: 'portal',
     label: 'Client Portal',
-    url: 'portal.kaventra.com/edyrex',
+    url: 'portal.kaventra.com/acme-studio',
     metrics: [
       { k: 'Shared Projects', v: '3' },
       { k: 'Pending Sign-offs', v: '2' },
@@ -59,13 +59,18 @@ const SURFACE_PREVIEWS = [
       { k: 'Plan Compliance', v: '100%' },
       { k: 'Audit Events', v: '1.2k' },
     ],
-    rows: ['EDYREX · Enterprise Plan · Active', 'Support Grant #402 · 120m Audited', 'System SLO Health · 99.98%'],
+    rows: ['Acme Studio · Business Plan · Active', 'Support Grant #402 · 120m Audited', 'System SLO Health · 99.98%'],
   },
 ];
 
 export function EditorialMotionSections() {
   const [selectedSurface, setSelectedSurface] = useState(0);
-  const shouldReduceMotion = useReducedMotion();
+  const [hasMounted, setHasMounted] = useState(false);
+  const rawReducedMotion = useReducedMotion();
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
+  const shouldReduceMotion = hasMounted && Boolean(rawReducedMotion);
   const activePreview = SURFACE_PREVIEWS[selectedSurface];
 
   return (
@@ -152,7 +157,7 @@ export function EditorialMotionSections() {
                 Capabilities
               </p>
               <h2 className="mt-2 text-3xl font-bold tracking-[-0.02em] text-[#17192B]">
-                Built for daily execution and milestone governance.
+                One data model from sprint planning to final handoff.
               </h2>
             </div>
             <Link
@@ -322,6 +327,74 @@ export function EditorialMotionSections() {
                 </motion.div>
               ))}
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Role-Based Pathways */}
+      <section className="border-b border-[#E6E8EF] bg-[#FAF9F6] py-20">
+        <div className="mx-auto w-full max-w-[1640px] px-4 sm:px-8 lg:px-[4.2vw]">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-widest text-[#7042F5]">
+              Built For Every Role
+            </p>
+            <h2 className="mt-2 text-3xl font-bold tracking-[-0.02em] text-[#17192B]">
+              Clarity for teams doing the work and clients waiting on the result.
+            </h2>
+          </div>
+
+          <div className="mt-10 grid gap-6 md:grid-cols-3">
+            {[
+              {
+                role: 'Delivery Teams & Engineers',
+                headline: 'Ship tasks without status-meeting overhead',
+                points: [
+                  'Fluid Kanban boards with DAG subtask dependencies',
+                  'Built-in task timer and private S3 file vault',
+                  'Real-time channel threads tied directly to projects',
+                ],
+              },
+              {
+                role: 'Project Leads & Operations',
+                headline: 'Spot bottlenecks before deadlines slip',
+                points: [
+                  'Gantt timelines and team capacity heatmaps',
+                  'Event-driven automation rules on status changes',
+                  'Controlled milestone publication to external portals',
+                ],
+              },
+              {
+                role: 'Clients & External Reviewers',
+                headline: 'Review deliverables without internal noise',
+                points: [
+                  'Branded Client Portal with zero internal chatter',
+                  'Version-locked deliverables with formal sign-off',
+                  'Clear milestone progress and verified downloads',
+                ],
+              },
+            ].map((card, idx) => (
+              <motion.div
+                key={card.role}
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.35, delay: idx * 0.08 }}
+                className="rounded-2xl border border-[#E6E8EF] bg-white p-7"
+              >
+                <div className="text-xs font-semibold uppercase tracking-wider text-[#7042F5]">
+                  {card.role}
+                </div>
+                <h3 className="mt-2 text-lg font-bold text-[#17192B]">{card.headline}</h3>
+                <ul className="mt-4 space-y-2.5 text-sm text-[#667085]">
+                  {card.points.map((pt) => (
+                    <li key={pt} className="flex items-start gap-2.5">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#7042F5]" />
+                      <span>{pt}</span>
+                    </li>
+                  ))}
+                </ul>
+              </motion.div>
+            ))}
           </div>
         </div>
       </section>
