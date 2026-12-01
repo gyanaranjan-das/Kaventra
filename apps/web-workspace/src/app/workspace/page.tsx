@@ -96,11 +96,40 @@ export default function WorkspaceHomePage() {
     toggleSidebar,
   } = useWorkspaceStore();
 
+  const [authChecked, setAuthChecked] = useState(false);
+  const [projects, setProjects] = useState<any[]>([]);
   const [sections, setSections] = useState<ProjectSection[]>([]);
   const [projectTitle, setProjectTitle] = useState('Project Apollo: Q4 Deliverables');
   const [projectId, setProjectId] = useState<string>('');
   const [activeTimer, setActiveTimer] = useState<boolean>(false);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
+
+  useEffect(() => {
+    let active = true;
+    const verifySession = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/v1/auth/session`, {
+          credentials: 'include',
+        });
+        if (!res.ok) {
+          window.location.replace('/login?redirect=/workspace');
+          return;
+        }
+        const data = await res.json();
+        if (!data?.authenticated) {
+          window.location.replace('/login?redirect=/workspace');
+          return;
+        }
+        if (active) setAuthChecked(true);
+      } catch {
+        window.location.replace('/login?redirect=/workspace');
+      }
+    };
+    verifySession();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!activeTimer) return;
@@ -316,6 +345,9 @@ export default function WorkspaceHomePage() {
       });
       if (!res.ok) return;
       const data = await res.json();
+      if (Array.isArray(data)) {
+        setProjects(data);
+      }
       if (Array.isArray(data) && data.length > 0) {
         const proj = data[0];
         setProjectId(proj.id);
@@ -542,6 +574,18 @@ export default function WorkspaceHomePage() {
   };
 
   const toggleTimer = () => setActiveTimer(!activeTimer);
+
+  if (!authChecked) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FCFBFA] text-[#17192B]">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <img src="/kaventra-logo.png" alt="KAVENTRA" className="h-7 w-auto object-contain" />
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-[#7042F5] border-t-transparent" />
+          <p className="text-xs font-medium text-[#667085]">Verifying workspace session...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen bg-[#F8FAFC] text-slate-800 overflow-hidden font-sans">
@@ -1206,6 +1250,9 @@ export default function WorkspaceHomePage() {
         {activeTab === 'dashboard' && (
           <div className="p-6">
             <DashboardView
+              projects={projects}
+              sections={sections}
+              workspaceName={activeWorkspaceName}
               onOpenProjectWorkspace={(id) => openProjectWorkspace(id)}
               onOpenMyTasks={() => updateRouteState('my-tasks')}
               onOpenNewProjectModal={() => setIsNewProjectModalOpen(true)}

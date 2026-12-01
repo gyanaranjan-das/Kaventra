@@ -4,12 +4,18 @@ import React, { useState, useEffect } from 'react';
 import { Badge, Button } from '@tavryqo/ui';
 
 interface DashboardViewProps {
+  projects?: any[];
+  sections?: Array<{ id: string; name: string; tasks?: any[] }>;
+  workspaceName?: string;
   onOpenProjectWorkspace: (projectId?: string) => void;
   onOpenMyTasks: () => void;
   onOpenNewProjectModal: () => void;
 }
 
 export function DashboardView({
+  projects = [],
+  sections = [],
+  workspaceName = 'Acme Core Studio',
   onOpenProjectWorkspace,
   onOpenMyTasks,
   onOpenNewProjectModal,
@@ -150,8 +156,32 @@ export function DashboardView({
 
   const filteredTasks = tasks.filter((t) => t.filter === taskFilter);
 
-  // Active Projects
-  const activeProjects = [
+  const liveAllTasks = sections.flatMap((s) => s.tasks || []);
+  const liveCompletedTasks = liveAllTasks.filter((t) => Boolean(t.completedAt)).length;
+  const liveOpenTasks = liveAllTasks.length - liveCompletedTasks;
+  const hasLiveBackend = projects.length > 0 || liveAllTasks.length > 0;
+
+  const displayActiveProjectsCount = hasLiveBackend ? projects.length : 12;
+  const displayOpenTasksCount = hasLiveBackend ? liveOpenTasks : 28;
+  const displayOverdueCount = hasLiveBackend ? 0 : 2;
+  const displayCompletedCount = hasLiveBackend ? liveCompletedTasks : 47;
+
+  // Active Projects (live backend projects when available, otherwise initial preview)
+  const activeProjects = projects.length > 0
+    ? projects.slice(0, 4).map((p: any) => ({
+        id: p.id,
+        name: p.name || 'Untitled Project',
+        status: p.status === 'ACTIVE' ? 'In Progress' : p.status || 'In Progress',
+        description: p.description || 'Connected KAVENTRA workspace project.',
+        deadline: p.targetDate ? new Date(p.targetDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Active Sprint',
+        progress: typeof p.progress === 'number' ? p.progress : 65,
+        subtasks: p._count?.tasks ?? liveAllTasks.length,
+        activities: p._count?.activities ?? 0,
+        avatars: [
+          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces',
+        ],
+      }))
+    : [
     {
       id: 'p-apollo',
       name: 'Mobile App Redesign',
@@ -229,8 +259,8 @@ export function DashboardView({
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2">
         <div>
           <div className="flex items-center gap-2.5 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full">
-              Acme Core Studio
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#7042F5] bg-[#EDE7FF] px-2.5 py-0.5 rounded-full">
+              {workspaceName}
             </span>
             <span className="text-xs text-slate-400 font-medium">{todayFormatted}</span>
           </div>
@@ -261,8 +291,8 @@ export function DashboardView({
               </span>
               <span className="text-xs font-semibold text-slate-500">Active Projects</span>
             </div>
-            <div className="text-3xl font-extrabold text-slate-900 tracking-tight">12</div>
-            <div className="text-[11px] text-slate-400 mt-1">from last month</div>
+            <div className="text-3xl font-extrabold text-slate-900 tracking-tight">{displayActiveProjectsCount}</div>
+            <div className="text-[11px] text-slate-400 mt-1">{hasLiveBackend ? 'synced from workspace' : 'from last month'}</div>
           </div>
         </div>
 
@@ -277,8 +307,8 @@ export function DashboardView({
               </span>
               <span className="text-xs font-semibold text-slate-500">Open Tasks</span>
             </div>
-            <div className="text-3xl font-extrabold text-slate-900 tracking-tight">28</div>
-            <div className="text-[11px] text-slate-400 mt-1">across 7 sprints</div>
+            <div className="text-3xl font-extrabold text-slate-900 tracking-tight">{displayOpenTasksCount}</div>
+            <div className="text-[11px] text-slate-400 mt-1">{hasLiveBackend ? `${sections.length} board columns` : 'across 7 sprints'}</div>
           </div>
         </div>
 
@@ -293,8 +323,8 @@ export function DashboardView({
               </span>
               <span className="text-xs font-semibold text-slate-500">Overdue Tasks</span>
             </div>
-            <div className="text-3xl font-extrabold text-slate-900 tracking-tight">2</div>
-            <div className="text-[11px] text-rose-500 font-medium mt-1">needs attention</div>
+            <div className="text-3xl font-extrabold text-slate-900 tracking-tight">{displayOverdueCount}</div>
+            <div className="text-[11px] text-rose-500 font-medium mt-1">{displayOverdueCount > 0 ? 'needs attention' : 'all on track'}</div>
           </div>
         </div>
 
@@ -309,7 +339,7 @@ export function DashboardView({
               </span>
               <span className="text-xs font-semibold text-slate-500">Completed Tasks</span>
             </div>
-            <div className="text-3xl font-extrabold text-slate-900 tracking-tight">47</div>
+            <div className="text-3xl font-extrabold text-slate-900 tracking-tight">{displayCompletedCount}</div>
             <div className="text-[11px] text-emerald-600 font-medium mt-1">+14% this week</div>
           </div>
         </div>
