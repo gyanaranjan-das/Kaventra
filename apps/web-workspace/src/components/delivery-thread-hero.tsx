@@ -70,6 +70,8 @@ export function DeliveryThreadHero() {
     c3: false,
   });
   const [replayToken, setReplayToken] = useState(0);
+  const [isVisualHovered, setIsVisualHovered] = useState(false);
+  const [autoPlay, setAutoPlay] = useState(true);
 
   const rawReducedMotion = useReducedMotion();
   const [hasMounted, setHasMounted] = useState(false);
@@ -82,15 +84,34 @@ export function DeliveryThreadHero() {
 
   const shouldReduceMotion = hasMounted && Boolean(rawReducedMotion);
 
+  // Auto-cycle journey stages to showcase the full delivery lifecycle (pauses on hover/manual click)
+  useEffect(() => {
+    if (!hasMounted || shouldReduceMotion || !autoPlay || isVisualHovered) return;
+    const timer = window.setInterval(() => {
+      setActiveStage((prev) => {
+        const idx = HERO_JOURNEY_STAGES.findIndex((s) => s.id === prev);
+        const nextStage = HERO_JOURNEY_STAGES[(idx + 1) % HERO_JOURNEY_STAGES.length].id;
+        if (nextStage === 'review') {
+          setPerspective('client');
+        } else if (nextStage === 'execute' || nextStage === 'plan') {
+          setPerspective('team');
+        }
+        return nextStage;
+      });
+    }, 3800);
+    return () => window.clearInterval(timer);
+  }, [hasMounted, shouldReduceMotion, autoPlay, isVisualHovered]);
+
   const toggleCheck = (id: string) => {
     setCheckedItems((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
   const handleStageSelect = (stageId: JourneyStageId) => {
+    setAutoPlay(false);
     setActiveStage(stageId);
     if (stageId === 'review') {
       setPerspective('client');
-    } else if (stageId === 'execute') {
+    } else if (stageId === 'execute' || stageId === 'plan') {
       setPerspective('team');
     }
   };
@@ -194,7 +215,11 @@ export function DeliveryThreadHero() {
             </div>
 
             {/* Right-Side Layered Project Interface & Delivery Thread (~60%) */}
-            <div className="relative overflow-visible lg:col-span-7 py-6 sm:pl-8 sm:pr-4 lg:pl-16 lg:pr-6">
+            <div
+              onMouseEnter={() => setIsVisualHovered(true)}
+              onMouseLeave={() => setIsVisualHovered(false)}
+              className="relative overflow-visible lg:col-span-7 py-6 sm:pl-8 sm:pr-4 lg:pl-16 lg:pr-6"
+            >
               {/* Component 07 — Delivery Thread SVG: Delay 600ms, Duration 1100ms */}
               <svg
                 viewBox="0 0 1000 620"
@@ -216,6 +241,7 @@ export function DeliveryThreadHero() {
 
                 {/* Background Connector: Fades in at 500ms */}
                 <motion.path
+                  id="delivery-thread-curve"
                   d="M 820 60 C 940 70, 980 180, 960 300 C 940 440, 890 530, 770 565 C 640 605, 360 610, 180 560 C 50 515, 15 425, 45 335 C 75 245, 170 230, 240 170 C 320 100, 520 140, 660 110 C 730 90, 780 50, 820 60"
                   fill="none"
                   stroke="#EDE7FF"
@@ -295,54 +321,82 @@ export function DeliveryThreadHero() {
                     </motion.g>
                   );
                 })}
+
+                {/* Continuous Traveling Signal Packet along the Delivery Thread */}
+                {hasMounted && !shouldReduceMotion && (
+                  <g filter="url(#threadGlow)">
+                    <circle r="9" fill="#7042F5" opacity="0.22">
+                      <animateMotion dur="6s" repeatCount="indefinite" rotate="auto">
+                        <mpath href="#delivery-thread-curve" />
+                      </animateMotion>
+                    </circle>
+                    <circle r="4" fill="#7042F5">
+                      <animateMotion dur="6s" repeatCount="indefinite" rotate="auto">
+                        <mpath href="#delivery-thread-curve" />
+                      </animateMotion>
+                    </circle>
+                  </g>
+                )}
               </svg>
 
-              {/* Component 08 — Floating Card 1: Team (Delay 900ms, Duration 400ms, stationary after entrance) */}
+              {/* Component 08 — Floating Card 1: Team (Entrance + gentle continuous float) */}
               <motion.div
                 initial={shouldReduceMotion ? false : { opacity: 0, x: -24 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.4, delay: 0.9, ease: [0.22, 1, 0.36, 1] }}
-                className={`relative z-30 mb-3 inline-flex min-w-[160px] items-center gap-2.5 rounded-full border bg-white px-3.5 py-1.5 shadow-[0_12px_28px_-6px_rgba(23,25,43,0.12)] transition-all lg:absolute lg:-left-6 lg:top-[52%] lg:-translate-y-1/2 lg:mb-0 ${
-                  activeStage === 'execute' || perspective === 'team'
-                    ? 'border-[#7042F5] ring-2 ring-[#7042F5]/20 shadow-[0_12px_28px_-4px_rgba(112,66,245,0.22)]'
-                    : 'border-[#E6E8EF]'
-                }`}
+                className="relative z-30 mb-3 inline-flex lg:absolute lg:-left-6 lg:top-[52%] lg:-translate-y-1/2 lg:mb-0"
               >
-                <img
-                  src="/hero/avatar-team.png"
-                  alt="Team Avatar"
-                  className="h-7 w-7 rounded-full object-cover ring-1 ring-[#E6E8EF]"
-                />
-                <div className="leading-tight">
-                  <div className="text-xs font-bold text-[#17192B]">Team</div>
-                  <div className="text-[10px] text-[#667085]">Build & Deliver</div>
-                </div>
-                <Code2 className="ml-0.5 h-3.5 w-3.5 text-[#7042F5]" />
+                <motion.div
+                  animate={shouldReduceMotion ? undefined : { y: [0, -5, 0] }}
+                  transition={{ repeat: Infinity, duration: 3.8, ease: 'easeInOut' }}
+                  className={`inline-flex min-w-[160px] items-center gap-2.5 rounded-full border bg-white px-3.5 py-1.5 shadow-[0_12px_28px_-6px_rgba(23,25,43,0.12)] transition-all ${
+                    activeStage === 'execute' || perspective === 'team'
+                      ? 'border-[#7042F5] ring-2 ring-[#7042F5]/20 shadow-[0_12px_28px_-4px_rgba(112,66,245,0.22)]'
+                      : 'border-[#E6E8EF]'
+                  }`}
+                >
+                  <img
+                    src="/hero/avatar-team.png"
+                    alt="Team Avatar"
+                    className="h-7 w-7 rounded-full object-cover ring-1 ring-[#E6E8EF]"
+                  />
+                  <div className="leading-tight">
+                    <div className="text-xs font-bold text-[#17192B]">Team</div>
+                    <div className="text-[10px] text-[#667085]">Build & Deliver</div>
+                  </div>
+                  <Code2 className="ml-0.5 h-3.5 w-3.5 text-[#7042F5]" />
+                </motion.div>
               </motion.div>
 
-              {/* Component 09 — Floating Card 2: Client (Delay 1050ms, Duration 400ms, stationary after entrance) */}
+              {/* Component 09 — Floating Card 2: Client (Entrance + gentle continuous float) */}
               <motion.div
                 initial={shouldReduceMotion ? false : { opacity: 0, y: -16, x: 12 }}
                 animate={{ opacity: 1, y: 0, x: 0 }}
                 transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.4, delay: 1.05, ease: [0.22, 1, 0.36, 1] }}
-                className={`relative z-30 mb-3 ml-2 inline-flex min-w-[168px] items-center gap-2.5 rounded-full border bg-white px-3.5 py-1.5 shadow-[0_12px_28px_-6px_rgba(23,25,43,0.12)] transition-all lg:absolute lg:-top-4 lg:right-10 lg:mb-0 lg:ml-0 ${
-                  activeStage === 'review' || perspective === 'client'
-                    ? 'border-[#7042F5] ring-2 ring-[#7042F5]/20 shadow-[0_12px_28px_-4px_rgba(112,66,245,0.22)]'
-                    : 'border-[#E6E8EF]'
-                }`}
+                className="relative z-30 mb-3 ml-2 inline-flex lg:absolute lg:-top-4 lg:right-10 lg:mb-0 lg:ml-0"
               >
-                <img
-                  src="/hero/avatar-client.png"
-                  alt="Client Avatar"
-                  className="h-7 w-7 rounded-full object-cover ring-1 ring-[#E6E8EF]"
-                />
-                <div className="leading-tight">
-                  <div className="text-xs font-bold text-[#17192B]">Client</div>
-                  <div className="text-[10px] text-[#667085]">Review & Approve</div>
-                </div>
-                <div className="flex h-4 w-4 items-center justify-center rounded-full bg-[#EDE7FF]">
-                  <Check className="h-2.5 w-2.5 text-[#7042F5]" />
-                </div>
+                <motion.div
+                  animate={shouldReduceMotion ? undefined : { y: [0, 5, 0] }}
+                  transition={{ repeat: Infinity, duration: 4.3, ease: 'easeInOut', delay: 0.4 }}
+                  className={`inline-flex min-w-[168px] items-center gap-2.5 rounded-full border bg-white px-3.5 py-1.5 shadow-[0_12px_28px_-6px_rgba(23,25,43,0.12)] transition-all ${
+                    activeStage === 'review' || perspective === 'client'
+                      ? 'border-[#7042F5] ring-2 ring-[#7042F5]/20 shadow-[0_12px_28px_-4px_rgba(112,66,245,0.22)]'
+                      : 'border-[#E6E8EF]'
+                  }`}
+                >
+                  <img
+                    src="/hero/avatar-client.png"
+                    alt="Client Avatar"
+                    className="h-7 w-7 rounded-full object-cover ring-1 ring-[#E6E8EF]"
+                  />
+                  <div className="leading-tight">
+                    <div className="text-xs font-bold text-[#17192B]">Client</div>
+                    <div className="text-[10px] text-[#667085]">Review & Approve</div>
+                  </div>
+                  <div className="flex h-4 w-4 items-center justify-center rounded-full bg-[#EDE7FF]">
+                    <Check className="h-2.5 w-2.5 text-[#7042F5]" />
+                  </div>
+                </motion.div>
               </motion.div>
 
               {/* Component 03 — Main Project Interface with Backplates: Delay 250ms, Duration 500ms */}
@@ -771,29 +825,35 @@ export function DeliveryThreadHero() {
                 </div>
               </motion.div>
 
-              {/* Component 10 — Floating Card 3: Delivery (Delay 1200ms, Duration 400ms, stationary after entrance) */}
+              {/* Component 10 — Floating Card 3: Delivery (Entrance + gentle continuous float) */}
               <motion.div
                 initial={shouldReduceMotion ? false : { opacity: 0, y: 18, x: 12 }}
                 animate={{ opacity: 1, y: 0, x: 0 }}
                 transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.4, delay: 1.2, ease: [0.22, 1, 0.36, 1] }}
-                className={`relative z-30 mt-3 inline-flex min-w-[160px] items-center gap-2.5 rounded-full border bg-white px-3.5 py-1.5 shadow-[0_12px_28px_-6px_rgba(23,25,43,0.12)] transition-all lg:absolute lg:-bottom-5 lg:right-16 lg:mt-0 ${
-                  activeStage === 'deliver'
-                    ? 'border-[#16A36A] ring-2 ring-[#16A36A]/20 shadow-[0_12px_28px_-4px_rgba(22,163,106,0.22)]'
-                    : 'border-[#E6E8EF]'
-                }`}
+                className="relative z-30 mt-3 inline-flex lg:absolute lg:-bottom-5 lg:right-16 lg:mt-0"
               >
-                <img
-                  src="/hero/avatar-delivery.png"
-                  alt="Delivery Avatar"
-                  className="h-7 w-7 rounded-full object-cover ring-1 ring-[#E6E8EF]"
-                />
-                <div className="leading-tight">
-                  <div className="text-xs font-bold text-[#17192B]">Delivery</div>
-                  <div className="text-[10px] text-[#667085]">Final Handoff</div>
-                </div>
-                <div className="flex h-4 w-4 items-center justify-center rounded-full bg-[#EDE7FF]">
-                  <Check className="h-2.5 w-2.5 text-[#7042F5]" />
-                </div>
+                <motion.div
+                  animate={shouldReduceMotion ? undefined : { y: [0, -4, 0] }}
+                  transition={{ repeat: Infinity, duration: 4.1, ease: 'easeInOut', delay: 0.8 }}
+                  className={`inline-flex min-w-[160px] items-center gap-2.5 rounded-full border bg-white px-3.5 py-1.5 shadow-[0_12px_28px_-6px_rgba(23,25,43,0.12)] transition-all ${
+                    activeStage === 'deliver'
+                      ? 'border-[#16A36A] ring-2 ring-[#16A36A]/20 shadow-[0_12px_28px_-4px_rgba(22,163,106,0.22)]'
+                      : 'border-[#E6E8EF]'
+                  }`}
+                >
+                  <img
+                    src="/hero/avatar-delivery.png"
+                    alt="Delivery Avatar"
+                    className="h-7 w-7 rounded-full object-cover ring-1 ring-[#E6E8EF]"
+                  />
+                  <div className="leading-tight">
+                    <div className="text-xs font-bold text-[#17192B]">Delivery</div>
+                    <div className="text-[10px] text-[#667085]">Final Handoff</div>
+                  </div>
+                  <div className="flex h-4 w-4 items-center justify-center rounded-full bg-[#EDE7FF]">
+                    <Check className="h-2.5 w-2.5 text-[#7042F5]" />
+                  </div>
+                </motion.div>
               </motion.div>
             </div>
           </div>
