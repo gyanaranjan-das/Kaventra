@@ -108,7 +108,7 @@ export default function WorkspaceHomePage() {
     let active = true;
     const verifySession = async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/v1/auth/session`, {
+        const res = await fetch('/api/v1/auth/session', {
           credentials: 'include',
         });
         if (!res.ok) {
