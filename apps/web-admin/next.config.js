@@ -9,18 +9,26 @@ const nextConfig = {
     remotePatterns: [{ protocol: 'https', hostname: '**' }],
   },
   async rewrites() {
-    const raw = (process.env.NEXT_PUBLIC_API_URL || '').trim().replace(/\/+$/, '');
+    const raw = (process.env.NEXT_PUBLIC_API_URL || '').trim().replace(/^["']|["']$/g, '').replace(/\/+$/, '');
     if (!raw) {
       if (process.env.NODE_ENV === 'production') return [];
       return [{ source: '/api/:path*', destination: 'http://localhost:4000/api/:path*' }];
     }
     const apiTarget = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-    return [
-      {
-        source: '/api/:path*',
-        destination: `${apiTarget}/api/:path*`,
-      },
-    ];
+    try {
+      const parsed = new URL(apiTarget);
+      if (!parsed.hostname || parsed.hostname.includes('<') || parsed.hostname.includes('>')) {
+        return [];
+      }
+      return [
+        {
+          source: '/api/:path*',
+          destination: `${parsed.origin}/api/:path*`,
+        },
+      ];
+    } catch {
+      return [];
+    }
   },
   async headers() {
     if (process.env.NODE_ENV !== 'production') {
