@@ -37,6 +37,9 @@ interface PersonalSettingsCenterProps {
   workspaceName?: string;
   userRoles?: string[];
   organizationName?: string;
+  userId?: string;
+  apiBaseUrl?: string;
+  onProfileUpdated?: (displayName: string) => void;
 }
 
 const CATEGORIES: Array<{
@@ -90,7 +93,10 @@ function formatPreviewNumber(format: '1,234.56' | '1.234,56'): string {
 export function PersonalSettingsCenter({
   workspaceName = 'Acme Core Workspace',
   userRoles = ['ORGANIZATION_OWNER', 'WORKSPACE_ADMIN'],
-  organizationName = 'Ediyrex Engineering',
+  organizationName = 'KAVENTRA Organization',
+  userId = '810dac41-488b-4168-9909-d5326672a839',
+  apiBaseUrl = 'http://localhost:4000',
+  onProfileUpdated,
 }: PersonalSettingsCenterProps) {
   const [savedState, setSavedState] = useState<PersonalSettingsState>(DEFAULT_PERSONAL_SETTINGS);
   const [draft, setDraft] = useState<PersonalSettingsState>(DEFAULT_PERSONAL_SETTINGS);
@@ -131,9 +137,38 @@ export function PersonalSettingsCenter({
       }
     };
 
+    let active = true;
+    fetch(`${apiBaseUrl}/api/v1/auth/profile`, {
+      headers: { 'x-user-id': userId },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((profile) => {
+        if (!active || !profile?.id) return;
+        setSavedState((prev) => {
+          const next: PersonalSettingsState = {
+            ...prev,
+            profile: {
+              ...prev.profile,
+              fullName: profile.displayName || prev.profile.fullName,
+              email: profile.email || prev.profile.email,
+            },
+            regional: {
+              ...prev.regional,
+              timezone: profile.timezone || prev.regional.timezone,
+            },
+          };
+          setDraft(next);
+          return next;
+        });
+      })
+      .catch(() => {});
+
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
+    return () => {
+      active = false;
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [userId, apiBaseUrl]);
 
   // Apply live appearance preview and listen to OS prefers-color-scheme when System is selected
   useEffect(() => {
@@ -265,7 +300,7 @@ export function PersonalSettingsCenter({
     setEmailVerificationSent(false);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (activeCategory === 'profile' && !usernameStatus.valid) {
       setSaveStatus('error');
       return;
@@ -274,6 +309,28 @@ export function PersonalSettingsCenter({
     try {
       savePersonalSettings(draft);
       applyAppearancePreferences(draft.appearance.theme, draft.appearance.density);
+
+      const parts = draft.profile.fullName.trim().split(/\s+/);
+      const firstName = parts[0] || '';
+      const lastName = parts.slice(1).join(' ');
+      const res = await fetch(`${apiBaseUrl}/api/v1/auth/profile`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-id': userId,
+        },
+        body: JSON.stringify({
+          displayName: draft.profile.fullName.trim(),
+          firstName,
+          lastName,
+          timezone: draft.regional.timezone,
+        }),
+      });
+      if (!res.ok) {
+        throw new Error('Failed to persist profile to server.');
+      }
+      onProfileUpdated?.(draft.profile.fullName.trim());
+
       setSavedState(draft);
       setSaveStatus('saved');
       window.setTimeout(() => {

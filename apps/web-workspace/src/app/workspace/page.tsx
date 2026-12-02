@@ -2032,7 +2032,15 @@ export default function WorkspaceHomePage() {
         {/* VIEW 12: PROFILE & PREFERENCES */}
         {activeTab === 'profile' && (
           <div className="p-6">
-            <ProfileView workspaceName={activeWorkspaceName} userRoles={userRoles} />
+            <ProfileView
+              workspaceName={activeWorkspaceName}
+              userRoles={userRoles}
+              userId={sessionUser?.id || '810dac41-488b-4168-9909-d5326672a839'}
+              apiBaseUrl={API_BASE_URL}
+              onProfileUpdated={(displayName) => {
+                setSessionUser((prev) => (prev ? { ...prev, displayName } : prev));
+              }}
+            />
           </div>
         )}
       </main>
