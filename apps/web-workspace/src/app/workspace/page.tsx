@@ -1309,7 +1309,7 @@ export default function WorkspaceHomePage() {
         {/* VIEW 05: TEAM */}
         {activeTab === 'team' && (
           <div className="p-6">
-            <TeamView />
+            <TeamView currentUser={sessionUser} projectCount={projects.length} />
           </div>
         )}
 

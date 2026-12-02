@@ -121,7 +121,12 @@ const PERMISSION_MATRIX: Array<{
   },
 ];
 
-export function TeamView() {
+interface TeamViewProps {
+  currentUser?: { id: string; displayName: string; email: string } | null;
+  projectCount?: number;
+}
+
+export function TeamView({ currentUser, projectCount = 0 }: TeamViewProps) {
   const [activeSubTab, setActiveSubTab] = useState<TeamTab>('members');
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<'ALL' | RoleKey>('ALL');
@@ -131,74 +136,38 @@ export function TeamView() {
   const [inviteRole, setInviteRole] = useState<RoleKey>('WORKSPACE_MEMBER');
   const [inviteMessage, setInviteMessage] = useState('');
 
-  const [members, setMembers] = useState<TeamMember[]>([
+  const [members, setMembers] = useState<TeamMember[]>(() => [
     {
-      id: '1',
-      name: 'Gyanaranjan Das',
-      email: 'dasgyanaranjan835@gmail.com',
+      id: currentUser?.id || 'owner-1',
+      name: currentUser?.displayName || 'Workspace Owner',
+      email: currentUser?.email || '',
       role: 'ORGANIZATION_OWNER',
       status: 'Active',
-      joined: 'Today',
-      department: 'Engineering & Product',
-      projectsCount: 6,
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces',
-    },
-    {
-      id: '2',
-      name: 'Esther Howard',
-      email: 'estherhroe@gmail.com',
-      role: 'WORKSPACE_ADMIN',
-      status: 'Active',
-      joined: 'Oct 12, 2026',
-      department: 'Data & Analytics',
-      projectsCount: 4,
-      avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=64&h=64&fit=crop&crop=faces',
-    },
-    {
-      id: '3',
-      name: 'Leslie Alexander',
-      email: 'lesliealex@gmail.com',
-      role: 'PROJECT_MANAGER',
-      status: 'Active',
-      joined: 'Oct 18, 2026',
-      department: 'Product Delivery',
-      projectsCount: 5,
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&crop=faces',
-    },
-    {
-      id: '4',
-      name: 'Kristin Watson',
-      email: 'kristinwatson@gmail.com',
-      role: 'WORKSPACE_MEMBER',
-      status: 'Active',
-      joined: 'Nov 02, 2026',
-      department: 'Design Systems',
-      projectsCount: 3,
-      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=64&h=64&fit=crop&crop=faces',
-    },
-    {
-      id: '5',
-      name: 'Jane Cooper',
-      email: 'janecooper@gmail.com',
-      role: 'WORKSPACE_MEMBER',
-      status: 'Active',
-      joined: 'Nov 09, 2026',
-      department: 'UI/UX Design',
-      projectsCount: 3,
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces',
+      joined: 'Active',
+      department: 'Organization Owner',
+      projectsCount: projectCount,
+      avatar: '',
     },
   ]);
 
-  const [invitations, setInvitations] = useState<PendingInvitation[]>([
-    {
-      id: 'inv-1',
-      email: 'alex.morgan@acme.studio',
-      role: 'PROJECT_MANAGER',
-      invitedBy: 'Gyanaranjan Das',
-      sentAt: '2 hours ago',
-      expiresIn: '6 days',
-    },
-  ]);
+  React.useEffect(() => {
+    if (!currentUser) return;
+    setMembers((prev) =>
+      prev.map((m, idx) =>
+        idx === 0
+          ? {
+              ...m,
+              id: currentUser.id,
+              name: currentUser.displayName,
+              email: currentUser.email,
+              projectsCount: projectCount,
+            }
+          : m,
+      ),
+    );
+  }, [currentUser, projectCount]);
+
+  const [invitations, setInvitations] = useState<PendingInvitation[]>([]);
 
   const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null);
 
@@ -401,7 +370,14 @@ export function TeamView() {
                   <tr key={m.id} className="hover:bg-slate-50/70 transition">
                     <td className="py-3.5 px-5">
                       <div className="flex items-center gap-3">
-                        <img src={m.avatar} alt={m.name} className="w-8 h-8 rounded-full object-cover" />
+                        <div className="w-8 h-8 rounded-full bg-[#EDE7FF] text-[#5425DC] font-bold text-xs flex items-center justify-center shrink-0">
+                          {m.name
+                            .split(/\s+/)
+                            .map((p) => p[0])
+                            .join('')
+                            .slice(0, 2)
+                            .toUpperCase()}
+                        </div>
                         <div>
                           <div className="font-bold text-slate-900">{m.name}</div>
                           <div className="text-[11px] text-slate-400">{m.email}</div>
@@ -599,7 +575,14 @@ export function TeamView() {
               </div>
 
               <div className="flex items-center gap-3">
-                <img src={selectedMember.avatar} alt={selectedMember.name} className="w-12 h-12 rounded-full object-cover" />
+                <div className="w-12 h-12 rounded-full bg-[#EDE7FF] text-[#5425DC] font-bold text-sm flex items-center justify-center shrink-0">
+                  {selectedMember.name
+                    .split(/\s+/)
+                    .map((p) => p[0])
+                    .join('')
+                    .slice(0, 2)
+                    .toUpperCase()}
+                </div>
                 <div>
                   <div className="font-bold text-sm text-slate-900">{selectedMember.name}</div>
                   <div className="text-xs text-slate-500">{selectedMember.email}</div>

@@ -74,6 +74,11 @@ export function ProjectsView({
     setCurrentPage(1);
   };
 
+  const activeCount = projects.filter((p) => p.status === 'Active' || p.status === 'In Progress').length;
+  const inProgressCount = projects.filter((p) => p.status === 'In Progress').length;
+  const completedCount = projects.filter((p) => p.status === 'Completed').length;
+  const atRiskCount = projects.filter((p) => p.status === 'At Risk').length;
+
   return (
     <div className="space-y-6">
       {/* Top Header */}
@@ -83,54 +88,40 @@ export function ProjectsView({
           <p className="text-xs text-slate-500 font-medium">Manage and monitor all active projects across your organization workspace</p>
         </div>
         <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
-          <div className="relative flex-1 sm:w-64">
-            <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </span>
-            <input
-              type="text"
-              placeholder="Search here..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-          </div>
-
           <button
             onClick={onOpenNewProjectModal}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold text-sm shadow-sm transition-all hover:shadow"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#7042F5] hover:bg-[#5425DC] text-white font-semibold text-sm shadow-sm transition-all hover:shadow"
           >
             <span>+</span>
-            <span>New Projects</span>
+            <span>New Project</span>
           </button>
         </div>
       </div>
 
-      {/* 4 KPI Summary Cards (Matching Image 2) */}
+      {/* 4 Live KPI Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Active Projects */}
         <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm text-center sm:text-left">
-          <div className="text-4xl font-extrabold text-slate-900 tracking-tight">156</div>
+          <div className="text-4xl font-extrabold text-slate-900 tracking-tight">{activeCount}</div>
           <div className="text-xs font-semibold text-slate-500 mt-1">Active Projects</div>
         </div>
 
-        {/* Card 2: In Progress */}
         <div className="bg-purple-50/50 rounded-2xl p-6 border border-purple-100 shadow-sm text-center sm:text-left">
-          <div className="text-4xl font-extrabold text-slate-900 tracking-tight">96</div>
+          <div className="text-4xl font-extrabold text-slate-900 tracking-tight">{inProgressCount}</div>
           <div className="text-xs font-semibold text-purple-700 mt-1">In Progress</div>
         </div>
 
-        {/* Card 3: Completed */}
         <div className="bg-emerald-50/50 rounded-2xl p-6 border border-emerald-100 shadow-sm text-center sm:text-left">
-          <div className="text-4xl font-extrabold text-slate-900 tracking-tight">57</div>
+          <div className="text-4xl font-extrabold text-slate-900 tracking-tight">{completedCount}</div>
           <div className="text-xs font-semibold text-emerald-700 mt-1">Completed</div>
         </div>
 
-        {/* Card 4: At Risk Projects */}
         <div className="bg-rose-50/40 rounded-2xl p-6 border border-rose-100 shadow-sm text-center sm:text-left">
-          <div className="text-4xl font-extrabold text-slate-900 tracking-tight">3 <span className="text-sm font-normal text-slate-400">Projects</span></div>
+          <div className="text-4xl font-extrabold text-slate-900 tracking-tight">
+            {atRiskCount}{' '}
+            <span className="text-sm font-normal text-slate-400">
+              {atRiskCount === 1 ? 'Project' : 'Projects'}
+            </span>
+          </div>
           <div className="text-xs font-semibold text-rose-600 mt-1">At Risk Projects</div>
         </div>
       </div>
@@ -405,7 +396,7 @@ export function ProjectsView({
                       </div>
                     </td>
                     <td className="py-3.5 px-4 text-slate-500">{proj.dueDate}</td>
-                    <td className="py-3.5 px-4">{proj.teamCount} members</td>
+                    <td className="py-3.5 px-4">{proj.teamCount} {proj.teamCount === 1 ? 'member' : 'members'}</td>
                     <td className="py-3.5 px-4">
                       <span
                         className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
