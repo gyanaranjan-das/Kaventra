@@ -97,9 +97,10 @@ export default function WorkspaceHomePage() {
   } = useWorkspaceStore();
 
   const [authChecked, setAuthChecked] = useState(false);
+  const [sessionUser, setSessionUser] = useState<{ id: string; displayName: string; email: string } | null>(null);
   const [projects, setProjects] = useState<any[]>([]);
   const [sections, setSections] = useState<ProjectSection[]>([]);
-  const [projectTitle, setProjectTitle] = useState('Project Apollo: Q4 Deliverables');
+  const [projectTitle, setProjectTitle] = useState('Active Project Board');
   const [projectId, setProjectId] = useState<string>('');
   const [activeTimer, setActiveTimer] = useState<boolean>(false);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
@@ -120,7 +121,13 @@ export default function WorkspaceHomePage() {
           window.location.replace('/login?redirect=/workspace');
           return;
         }
-        if (active) setAuthChecked(true);
+        if (active) {
+          if (data.user) {
+            setSessionUser(data.user);
+            loadCapabilities(data.user.id);
+          }
+          setAuthChecked(true);
+        }
       } catch {
         window.location.replace('/login?redirect=/workspace');
       }
@@ -146,23 +153,12 @@ export default function WorkspaceHomePage() {
     return `${hrs}:${mins}:${secs}`;
   };
 
-  const PROJECT_NAMES_BY_ID: Record<string, string> = {
-    'p-apollo': 'Project Apollo',
-    'p-web': 'Website Design',
-    'p-01': 'Website Redesign',
-    'p-02': 'Mobile App Development',
-    'p-03': 'API Integration',
-    'p-04': 'Database Migration',
-    'p-05': 'Security Audit',
-    'p-06': 'Marketing Dashboard',
-    'p-07': 'Client Portal v2',
-  };
-
   const openProjectWorkspace = (selectedProjectId?: string) => {
     if (selectedProjectId) {
       setProjectId(selectedProjectId);
-      if (PROJECT_NAMES_BY_ID[selectedProjectId]) {
-        setProjectTitle(PROJECT_NAMES_BY_ID[selectedProjectId]);
+      const matched = projects.find((p: any) => p.id === selectedProjectId);
+      if (matched?.name) {
+        setProjectTitle(matched.name);
       }
     }
     updateRouteState('tasks');
@@ -175,15 +171,13 @@ export default function WorkspaceHomePage() {
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
   const [showUserMenu, setShowUserMenu] = useState<boolean>(false);
   const [showWorkspaceSwitcher, setShowWorkspaceSwitcher] = useState<boolean>(false);
-  const [activeWorkspaceName, setActiveWorkspaceName] = useState<string>('Acme Core Studio');
+  const [activeWorkspaceName, setActiveWorkspaceName] = useState<string>('Workspace');
   const [showCommandPalette, setShowCommandPalette] = useState<boolean>(false);
   const [commandQuery, setCommandQuery] = useState<string>('');
   const [showNotificationsDrawer, setShowNotificationsDrawer] = useState<boolean>(false);
-  const [notifications, setNotifications] = useState([
-    { id: 'n-1', title: 'Esther Howard commented on Wireframe design', target: 'tasks' as WorkspaceTab, time: '10 mins ago', unread: true },
-    { id: 'n-2', title: 'Project Apollo milestone due in 3 days', target: 'dashboard' as WorkspaceTab, time: '1 hour ago', unread: true },
-    { id: 'n-3', title: 'New file uploaded: Q4_Deliverables_Spec.docx', target: 'vault' as WorkspaceTab, time: '3 hours ago', unread: false },
-  ]);
+  const [notifications, setNotifications] = useState<
+    Array<{ id: string; title: string; target: WorkspaceTab; time: string; unread: boolean }>
+  >([]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -214,9 +208,14 @@ export default function WorkspaceHomePage() {
   });
   const [userRoles, setUserRoles] = useState<string[]>(['ORGANIZATION_OWNER', 'WORKSPACE_ADMIN']);
 
-  const loadCapabilities = async () => {
+  const loadCapabilities = async (actorId?: string) => {
+    const resolvedActorId = actorId || sessionUser?.id;
+    if (!resolvedActorId) return;
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/authorization/capabilities?actorId=810dac41-488b-4168-9909-d5326672a839&scopeType=WORKSPACE&scopeId=${workspaceId}`);
+      const res = await fetch(
+        `${API_BASE_URL}/api/v1/authorization/capabilities?actorId=${encodeURIComponent(resolvedActorId)}&scopeType=WORKSPACE&scopeId=${workspaceId}`,
+        { credentials: 'include' },
+      );
       if (res.ok) {
         const data = await res.json();
         if (data.capabilities) setCapabilities(data.capabilities);
@@ -281,7 +280,7 @@ export default function WorkspaceHomePage() {
   }, []);
 
   const getBreadcrumbs = () => {
-    const root = 'Acme Core';
+    const root = activeWorkspaceName || 'Workspace';
     switch (activeTab) {
       case 'dashboard':
         return [root, 'Overview & Dashboard'];
@@ -304,7 +303,7 @@ export default function WorkspaceHomePage() {
       case 'security':
         return [root, 'Personal', 'Security & Passkeys'];
       case 'settings':
-        return ['EDYREX', activeWorkspaceName, 'Organization Settings'];
+        return ['KAVENTRA', activeWorkspaceName, 'Organization Settings'];
       case 'profile':
         return [root, 'Personal', 'Profile & Preferences'];
       default:
@@ -648,7 +647,7 @@ export default function WorkspaceHomePage() {
                 <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   Workspace Selector
                 </div>
-                {['Acme Core Workspace', 'Acme Design Lab', 'Ediyrex Engineering'].map((ws) => (
+                {[activeWorkspaceName].map((ws) => (
                   <button
                     key={ws}
                     onClick={() => {
@@ -893,21 +892,6 @@ export default function WorkspaceHomePage() {
                   </span>
                   {!sidebarCollapsed && <span className="text-[10px] text-slate-400">↗</span>}
                 </a>
-                <a
-                  href={ADMIN_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Platform Administration"
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs text-slate-600 hover:bg-slate-100/70 hover:text-slate-900 transition"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                    </svg>
-                    {!sidebarCollapsed && <span>Platform Administration</span>}
-                  </span>
-                  {!sidebarCollapsed && <span className="text-[10px] text-slate-400">↗</span>}
-                </a>
               </div>
             </div>
           </nav>
@@ -918,14 +902,21 @@ export default function WorkspaceHomePage() {
 
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
             <div className="flex items-center gap-2.5">
-              <img
-                src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces"
-                alt="Gyan"
-                className="w-7 h-7 rounded-full object-cover"
-              />
+              <div className="w-7 h-7 rounded-full bg-[#EDE7FF] text-[#5425DC] font-bold text-[11px] flex items-center justify-center shrink-0">
+                {(sessionUser?.displayName || 'U')
+                  .split(/\s+/)
+                  .map((p) => p[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase()}
+              </div>
               <div>
-                <div className="font-bold text-slate-900 text-[11px]">Gyanaranjan Das</div>
-                <div className="text-[10px] text-slate-400 font-medium">Owner</div>
+                <div className="font-bold text-slate-900 text-[11px]">
+                  {sessionUser?.displayName || 'Workspace User'}
+                </div>
+                <div className="text-[10px] text-slate-400 font-medium">
+                  {userRoles[0]?.replace(/_/g, ' ') || 'Member'}
+                </div>
               </div>
             </div>
             <span className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-100"></span>
@@ -1176,7 +1167,7 @@ export default function WorkspaceHomePage() {
                 {[
                   { label: 'Dashboard Overview', category: 'Page', tab: 'dashboard' as WorkspaceTab },
                   { label: 'Projects Directory', category: 'Page', tab: 'projects' as WorkspaceTab },
-                  { label: 'Project Apollo Workspace', category: 'Project', tab: 'tasks' as WorkspaceTab },
+                  { label: 'Active Project Board', category: 'Project', tab: 'tasks' as WorkspaceTab },
                   { label: 'My Tasks Queue', category: 'Page', tab: 'my-tasks' as WorkspaceTab },
                   { label: 'Team & Permissions', category: 'Page', tab: 'team' as WorkspaceTab },
                   { label: 'Team Chat (#general)', category: 'Channel', tab: 'chat' as WorkspaceTab },
@@ -1253,6 +1244,8 @@ export default function WorkspaceHomePage() {
               projects={projects}
               sections={sections}
               workspaceName={activeWorkspaceName}
+              currentUser={sessionUser}
+              userRole={userRoles[0]}
               onOpenProjectWorkspace={(id) => openProjectWorkspace(id)}
               onOpenMyTasks={() => updateRouteState('my-tasks')}
               onOpenNewProjectModal={() => setIsNewProjectModalOpen(true)}

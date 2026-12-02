@@ -7,6 +7,8 @@ interface DashboardViewProps {
   projects?: any[];
   sections?: Array<{ id: string; name: string; tasks?: any[] }>;
   workspaceName?: string;
+  currentUser?: { id: string; displayName: string; email: string } | null;
+  userRole?: string;
   onOpenProjectWorkspace: (projectId?: string) => void;
   onOpenMyTasks: () => void;
   onOpenNewProjectModal: () => void;
@@ -16,6 +18,8 @@ export function DashboardView({
   projects = [],
   sections = [],
   workspaceName = 'Workspace',
+  currentUser,
+  userRole,
   onOpenProjectWorkspace,
   onOpenMyTasks,
   onOpenNewProjectModal,
@@ -44,47 +48,88 @@ export function DashboardView({
     (t) => !t.completedAt && t.dueDate && new Date(t.dueDate) < new Date()
   ).length;
 
-  const activeProjects = projects.slice(0, 4).map((p: any) => ({
-    id: p.id,
-    name: p.name || 'Untitled Project',
-    status: p.status === 'ACTIVE' ? 'In Progress' : p.status || 'Active',
-    description: p.description || 'Active workspace project.',
-    deadline: p.targetDate
-      ? new Date(p.targetDate).toLocaleDateString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-        })
-      : 'No target date',
-    progress: typeof p.progress === 'number' ? p.progress : 0,
-    subtasks: p._count?.tasks ?? liveAllTasks.length,
-    activities: p._count?.activities ?? 0,
+  const activeProjects = projects.slice(0, 4).map((p: any) => {
+    const taskCount = p._count?.tasks ?? (Array.isArray(p.tasks) ? p.tasks.length : 0);
+    const doneCount =
+      p._count?.completedTasks ??
+      (Array.isArray(p.tasks) ? p.tasks.filter((t: any) => Boolean(t.completedAt)).length : 0);
+    const computedProgress =
+      typeof p.progress === 'number'
+        ? p.progress
+        : taskCount > 0
+          ? Math.round((doneCount / taskCount) * 100)
+          : p.status === 'COMPLETED'
+            ? 100
+            : 0;
+
+    return {
+      id: p.id,
+      name: p.name || 'Untitled Project',
+      status: p.status === 'ACTIVE' ? 'In Progress' : p.status || 'Active',
+      description: p.description || 'Active workspace project.',
+      deadline: p.targetDate
+        ? new Date(p.targetDate).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          })
+        : 'No target date',
+      progress: computedProgress,
+      subtasks: taskCount,
+      activities: p._count?.activities ?? 0,
+    };
+  });
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfTomorrow = new Date(startOfToday);
+  startOfTomorrow.setDate(startOfTomorrow.getDate() + 1);
+  const startOfDayAfter = new Date(startOfTomorrow);
+  startOfDayAfter.setDate(startOfDayAfter.getDate() + 1);
+
+  const filteredTasks = liveAllTasks.filter((t: any) => {
+    if (!t.dueDate) return taskFilter === 'upcoming';
+    const due = new Date(t.dueDate);
+    if (taskFilter === 'today') return due >= startOfToday && due < startOfTomorrow;
+    if (taskFilter === 'tomorrow') return due >= startOfTomorrow && due < startOfDayAfter;
+    return due >= startOfDayAfter;
+  });
+
+  const upcomingMilestones = liveAllTasks
+    .filter((t: any) => t.taskType === 'MILESTONE' || Boolean(t.dueDate))
+    .slice(0, 4)
+    .map((t: any) => ({
+      id: t.id,
+      title: t.title,
+      project: t.sectionName || 'Workspace',
+      dueDate: t.dueDate
+        ? new Date(t.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+        : 'TBD',
+      status: t.completedAt ? 'Completed' : 'Scheduled',
+      progress: t.completedAt ? 100 : 40,
+    }));
+
+  const recentActivities = liveAllTasks.slice(0, 4).map((t: any) => ({
+    id: t.id,
+    actor: t.assignee || currentUser?.displayName || 'Workspace Member',
+    action: t.completedAt ? `completed "${t.title}"` : `updated "${t.title}"`,
+    project: t.sectionName || 'Board',
+    time: t.updatedAt
+      ? new Date(t.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+      : 'Recent',
   }));
 
-  const upcomingMilestones: Array<{
-    id: string;
-    title: string;
-    project: string;
-    dueDate: string;
-    status: string;
-    progress: number;
-  }> = [];
-
-  const recentActivities: Array<{
-    id: string;
-    actor: string;
-    action: string;
-    project: string;
-    time: string;
-  }> = [];
-
-  const teamMembers: Array<{
-    name: string;
-    role: string;
-    status: string;
-    workload: number;
-    tasksAssigned: number;
-  }> = [];
+  const teamMembers = currentUser
+    ? [
+        {
+          name: currentUser.displayName,
+          role: userRole ? userRole.replace(/_/g, ' ') : 'Owner',
+          status: 'Active',
+          workload: Math.min(100, liveOpenTasks * 15),
+          tasksAssigned: liveOpenTasks,
+        },
+      ]
+    : [];
 
   return (
     <div className="space-y-6">
@@ -285,13 +330,20 @@ export function DashboardView({
               </div>
             </div>
 
-            {liveAllTasks.length === 0 ? (
+            {filteredTasks.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center text-xs text-slate-500">
-                No tasks in this workspace yet. Open a project or click <span className="font-semibold text-slate-700">+ New Task</span> in the header to create one.
+                {liveAllTasks.length === 0 ? (
+                  <>
+                    No tasks in this workspace yet. Open a project or click{' '}
+                    <span className="font-semibold text-slate-700">+ New Task</span> in the header to create one.
+                  </>
+                ) : (
+                  <>No tasks scheduled for {taskFilter}.</>
+                )}
               </div>
             ) : (
               <div className="divide-y divide-slate-100">
-                {liveAllTasks.slice(0, 5).map((task: any) => (
+                {filteredTasks.slice(0, 5).map((task: any) => (
                   <div
                     key={task.id}
                     onClick={() => onOpenProjectWorkspace()}
@@ -357,13 +409,25 @@ export function DashboardView({
               </button>
             </div>
 
-            {upcomingMilestones.length === 0 ? (
+            {upcomingMilestones.length === 0 || scheduleFilter === 'meetings' ? (
               <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center text-xs text-slate-500">
                 {scheduleFilter === 'milestones'
                   ? 'No upcoming milestones scheduled.'
                   : 'No upcoming meetings scheduled.'}
               </div>
-            ) : null}
+            ) : (
+              <div className="space-y-3">
+                {upcomingMilestones.map((m) => (
+                  <div key={m.id} className="rounded-xl border border-slate-100 bg-slate-50/50 p-3">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-900 truncate">{m.title}</span>
+                      <span className="font-mono text-[11px] text-[#7042F5] shrink-0">{m.dueDate}</span>
+                    </div>
+                    <div className="mt-1 text-[11px] text-slate-500">{m.project}</div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm">
@@ -375,7 +439,19 @@ export function DashboardView({
               <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center text-xs text-slate-500">
                 No team members added yet. Invite collaborators from the Team tab.
               </div>
-            ) : null}
+            ) : (
+              <div className="space-y-3">
+                {teamMembers.map((member) => (
+                  <div key={member.name} className="rounded-xl border border-slate-100 p-3">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-900">{member.name}</span>
+                      <span className="text-[11px] text-slate-500">{member.tasksAssigned} open</span>
+                    </div>
+                    <div className="mt-1 text-[11px] text-slate-400">{member.role}</div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
