@@ -1,7 +1,8 @@
-import { Controller, Post, Get, Patch, Delete, Body, Req, Res, Param, UnauthorizedException } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Delete, Body, Req, Res, Param, UseGuards, UnauthorizedException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { OrganizationService } from './organization.service';
 import { AuthenticatedTenantRequest } from '../common/tenant-context.middleware';
+import { SessionAuthGuard } from '../common/guards/session-auth.guard';
 
 @ApiTags('Organizations & Workspaces')
 @Controller(['api/v1/organizations', 'organizations'])
@@ -16,18 +17,25 @@ export class OrganizationController {
     return this.organizationService.listUserOrganizations(userId);
   }
 
+  @UseGuards(SessionAuthGuard)
   @Post()
   @ApiOperation({ summary: 'Create an organization and primary workspace' })
   @ApiResponse({ status: 201, description: 'Organization created' })
   async createOrganization(
-    @Body() body: { name: string; slug: string; description?: string },
-    @Req() req: AuthenticatedTenantRequest
+    @Body() body: { name: string; slug?: string; workspaceName?: string; description?: string },
+    @Req() req: AuthenticatedTenantRequest & { user?: { id: string } }
   ) {
-    const userId = req.tenantContext?.userId;
+    const userId = req.user?.id || req.tenantContext?.userId;
     if (!userId) {
       throw new UnauthorizedException('Authentication required.');
     }
-    return this.organizationService.createOrganization(userId, body.name, body.slug, body.description);
+    return this.organizationService.createOrganization(
+      userId,
+      body.name,
+      body.slug,
+      body.description,
+      body.workspaceName,
+    );
   }
 
   @Get('workspaces')

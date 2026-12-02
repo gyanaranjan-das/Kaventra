@@ -48,6 +48,15 @@ export default function SignupPage() {
       if (!res.ok) {
         setError(data?.message || data?.detail || 'Registration failed.');
       } else {
+        await fetch(`${SITE_CONFIG.apiBaseUrl}/api/v1/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            email: email.trim(),
+            password,
+          }),
+        });
         setStep('onboarding');
       }
     } catch {
@@ -62,18 +71,27 @@ export default function SignupPage() {
     setError(null);
     setLoading(true);
     try {
-      await fetch(`${SITE_CONFIG.apiBaseUrl}/api/v1/organizations`, {
+      const orgName = organizationName.trim() || 'My Organization';
+      const orgRes = await fetch(`${SITE_CONFIG.apiBaseUrl}/api/v1/organizations`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({
-          name: organizationName.trim() || 'My Organization',
+          name: orgName,
           workspaceName: workspaceName.trim() || 'Core Workspace',
+          slug: orgName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
         }),
-      }).catch(() => { });
-    } finally {
+      });
+      if (!orgRes.ok) {
+        const err = await orgRes.json().catch(() => ({}));
+        setError(err?.message || err?.detail || 'Could not create organization.');
+        setLoading(false);
+        return;
+      }
+      window.location.href = '/workspace?tab=dashboard';
+    } catch {
+      setError('Unable to create organization. Please try again.');
       setLoading(false);
-      window.location.href = `${SITE_CONFIG.workspaceAppUrl}/?tab=dashboard`;
     }
   };
 

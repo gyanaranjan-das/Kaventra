@@ -111,6 +111,8 @@ export default function WorkspaceHomePage() {
     setActiveViewMode: setTaskViewMode,
     activeWorkspaceId: workspaceId,
     activeOrganizationId: orgId,
+    setActiveOrganization,
+    setActiveWorkspace,
     sidebarCollapsed,
     toggleSidebar,
   } = useWorkspaceStore();
@@ -145,6 +147,26 @@ export default function WorkspaceHomePage() {
           if (data.user) {
             setSessionUser(data.user);
             loadCapabilities(data.user.id);
+            try {
+              const orgRes = await fetch(`${API_BASE_URL}/api/v1/organizations`, {
+                credentials: 'include',
+                headers: { 'x-user-id': data.user.id },
+              });
+              if (orgRes.ok) {
+                const orgJson = await orgRes.json();
+                const orgList = orgJson?.data || [];
+                if (Array.isArray(orgList) && orgList.length > 0) {
+                  const preferredOrg = orgList[0];
+                  setActiveOrganization(preferredOrg.id);
+                  if (Array.isArray(preferredOrg.workspaces) && preferredOrg.workspaces.length > 0) {
+                    setActiveWorkspace(preferredOrg.workspaces[0].id);
+                    setActiveWorkspaceName(preferredOrg.workspaces[0].name);
+                  }
+                }
+              }
+            } catch {
+              // Keep store defaults if organizations lookup fails
+            }
           }
           setAuthChecked(true);
         }
@@ -217,6 +239,17 @@ export default function WorkspaceHomePage() {
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDesc, setNewTaskDesc] = useState('');
   const [newTaskPriority, setNewTaskPriority] = useState<'LOW' | 'NORMAL' | 'HIGH'>('NORMAL');
+
+  // Client Portal Bridge Modal State
+  const [showClientPortalModal, setShowClientPortalModal] = useState(false);
+  const [cpClientName, setCpClientName] = useState('');
+  const [cpContactName, setCpContactName] = useState('');
+  const [cpContactEmail, setCpContactEmail] = useState('');
+  const [cpProjectId, setCpProjectId] = useState('');
+  const [cpDeliverableTitle, setCpDeliverableTitle] = useState('');
+  const [cpDeliverableNotes, setCpDeliverableNotes] = useState('');
+  const [cpBusy, setCpBusy] = useState(false);
+  const [cpStatus, setCpStatus] = useState<string | null>(null);
 
   // Server-Resolved Authorization Capabilities (TVQ-FE-007 Section 5 & 6)
   const [capabilities, setCapabilities] = useState<Record<string, boolean>>({
@@ -1211,6 +1244,19 @@ export default function WorkspaceHomePage() {
               )}
             </button>
 
+            {/* Share & Publish to Client Portal */}
+            <button
+              onClick={() => {
+                setCpProjectId(projectId || projects[0]?.id || '');
+                setCpStatus(null);
+                setShowClientPortalModal(true);
+              }}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition"
+              title="Invite Client & Publish Deliverable to Client Portal"
+            >
+              <span>Client Portal</span>
+            </button>
+
             {/* New Project / Task Action */}
             <button
               onClick={() => setIsModalOpen(true)}
@@ -2092,6 +2138,189 @@ export default function WorkspaceHomePage() {
           </div>
         )}
       </main>
+
+      {/* Client Portal Share & Deliverable Publish Modal */}
+      {showClientPortalModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-slate-200 rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Publish to Client Portal</h3>
+                <p className="text-[11px] text-slate-500">
+                  Invite a client reviewer and publish a deliverable for your selected project.
+                </p>
+              </div>
+              <button
+                onClick={() => setShowClientPortalModal(false)}
+                className="text-slate-400 hover:text-slate-700 text-sm"
+              >
+                ✕
+              </button>
+            </div>
+
+            {cpStatus && (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
+                {cpStatus}
+              </div>
+            )}
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const targetProj = cpProjectId || projectId || projects[0]?.id;
+                if (!targetProj || !cpContactEmail.trim()) return;
+                setCpBusy(true);
+                setCpStatus(null);
+                try {
+                  const invRes = await fetch(`${API_BASE_URL}/api/v1/client/contacts/invite`, {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'x-workspace-id': workspaceId,
+                    },
+                    body: JSON.stringify({
+                      clientName: cpClientName.trim() || `${activeWorkspaceName} Client`,
+                      fullName: cpContactName.trim() || cpContactEmail.split('@')[0],
+                      email: cpContactEmail.trim(),
+                      projectId: targetProj,
+                      role: 'REVIEWER',
+                    }),
+                  });
+                  if (!invRes.ok) throw new Error('Failed to invite client contact.');
+
+                  if (cpDeliverableTitle.trim()) {
+                    const delivRes = await fetch(`${API_BASE_URL}/api/v1/client/deliverables`, {
+                      method: 'POST',
+                      credentials: 'include',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        'x-workspace-id': workspaceId,
+                      },
+                      body: JSON.stringify({
+                        projectId: targetProj,
+                        title: cpDeliverableTitle.trim(),
+                        description: cpDeliverableNotes.trim() || 'Published from workspace',
+                      }),
+                    });
+                    if (delivRes.ok) {
+                      const deliv = await delivRes.json();
+                      await fetch(`${API_BASE_URL}/api/v1/client/deliverables/submit-version`, {
+                        method: 'POST',
+                        credentials: 'include',
+                        headers: {
+                          'Content-Type': 'application/json',
+                          'x-workspace-id': workspaceId,
+                        },
+                        body: JSON.stringify({
+                          deliverableId: deliv.id,
+                          versionNumber: 1,
+                          fileKey: `deliverables/${deliv.id}-v1.pdf`,
+                          checksumSha256: `sha256-${Date.now()}`,
+                          title: cpDeliverableTitle.trim(),
+                          notes: cpDeliverableNotes.trim() || 'Ready for client review',
+                        }),
+                      });
+                    }
+                  }
+                  setCpStatus(`Shared project & deliverable with ${cpContactEmail.trim()} in Client Portal.`);
+                  setCpDeliverableTitle('');
+                  setCpDeliverableNotes('');
+                } catch (err: any) {
+                  setCpStatus(err?.message || 'Could not publish to Client Portal.');
+                } finally {
+                  setCpBusy(false);
+                }
+              }}
+              className="space-y-3 text-xs"
+            >
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Project</label>
+                <select
+                  value={cpProjectId || projectId || projects[0]?.id || ''}
+                  onChange={(e) => setCpProjectId(e.target.value)}
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white"
+                >
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Client Company</label>
+                  <input
+                    type="text"
+                    value={cpClientName}
+                    onChange={(e) => setCpClientName(e.target.value)}
+                    placeholder="e.g. Horizon Retail"
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Client Name</label>
+                  <input
+                    type="text"
+                    value={cpContactName}
+                    onChange={(e) => setCpContactName(e.target.value)}
+                    placeholder="e.g. Alex Rivera"
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Client Email *</label>
+                <input
+                  type="email"
+                  required
+                  value={cpContactEmail}
+                  onChange={(e) => setCpContactEmail(e.target.value)}
+                  placeholder="client@company.com"
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Deliverable Title (Optional)</label>
+                <input
+                  type="text"
+                  value={cpDeliverableTitle}
+                  onChange={(e) => setCpDeliverableTitle(e.target.value)}
+                  placeholder="e.g. Brand Strategy Deck v1"
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Release Notes</label>
+                <input
+                  type="text"
+                  value={cpDeliverableNotes}
+                  onChange={(e) => setCpDeliverableNotes(e.target.value)}
+                  placeholder="Ready for client review"
+                  className="w-full border border-slate-200 rounded-xl px-3 py-2"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowClientPortalModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={cpBusy || projects.length === 0}
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold"
+                >
+                  {cpBusy ? 'Publishing...' : 'Share & Publish'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

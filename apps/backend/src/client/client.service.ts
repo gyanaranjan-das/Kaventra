@@ -3,7 +3,9 @@ import { PrismaService } from '../common/prisma.service';
 import { OutboxDispatcherService } from '../audit/outbox-dispatcher.service';
 
 export interface CreateClientContactDto {
-  clientId: string;
+  clientId?: string;
+  clientName?: string;
+  projectId?: string;
   email: string;
   fullName: string;
   role: 'CLIENT_ADMIN' | 'REVIEWER' | 'VIEWER';
@@ -37,34 +39,78 @@ export class ClientService {
    */
   async inviteClientContact(workspaceId: string, actorUserId: string, dto: CreateClientContactDto) {
     return this.prisma.withTenantContext(workspaceId, async (tx) => {
-      // 1. Verify client exists in this workspace
-      const client = await tx.client.findFirst({
-        where: { id: dto.clientId, workspaceId },
-      });
+      // 1. Resolve or create client organization in this workspace
+      let client = dto.clientId
+        ? await tx.client.findFirst({ where: { id: dto.clientId, workspaceId } })
+        : await tx.client.findFirst({
+            where: { workspaceId, name: (dto.clientName || 'Client Organization').trim() },
+          });
+
       if (!client) {
-        throw new NotFoundException(`Client organization ${dto.clientId} not found in workspace`);
+        if (dto.clientId) {
+          throw new NotFoundException(`Client organization ${dto.clientId} not found in workspace`);
+        }
+        client = await tx.client.create({
+          data: {
+            workspaceId,
+            name: (dto.clientName || 'Client Organization').trim(),
+          },
+        });
       }
 
-      // 2. Check if contact email already exists for this client
-      const existing = await tx.clientContact.findFirst({
-        where: { clientId: dto.clientId, email: dto.email.toLowerCase().trim() },
+      // 2. Find or create contact record
+      const normalizedEmail = dto.email.toLowerCase().trim();
+      let contact = await tx.clientContact.findFirst({
+        where: { clientId: client.id, email: normalizedEmail },
       });
-      if (existing) {
-        throw new BadRequestException(`Client contact with email ${dto.email} already exists for this client`);
+
+      if (!contact) {
+        contact = await tx.clientContact.create({
+          data: {
+            clientId: client.id,
+            email: normalizedEmail,
+            fullName: dto.fullName.trim() || normalizedEmail.split('@')[0],
+            portalRole: dto.role || 'REVIEWER',
+            invitationStatus: 'INVITED',
+            invitedAt: new Date(),
+            invitedByUserId: actorUserId,
+          },
+        });
       }
 
-      // 3. Create client contact record
-      const contact = await tx.clientContact.create({
-        data: {
-          clientId: dto.clientId,
-          email: dto.email.toLowerCase().trim(),
-          fullName: dto.fullName,
-          portalRole: dto.role,
-          invitationStatus: 'INVITED',
-          invitedAt: new Date(),
-          invitedByUserId: actorUserId,
-        },
-      });
+      // 3. Grant project access + portal visibility if projectId is provided
+      if (dto.projectId) {
+        const existingLink = await tx.clientProject.findUnique({
+          where: { clientId_projectId: { clientId: client.id, projectId: dto.projectId } },
+        });
+        const clientProject = existingLink
+          ? await tx.clientProject.update({
+              where: { id: existingLink.id },
+              data: { accessStatus: 'ACTIVE' },
+            })
+          : await tx.clientProject.create({
+              data: {
+                clientId: client.id,
+                projectId: dto.projectId,
+                accessStatus: 'ACTIVE',
+              },
+            });
+
+        await tx.clientProjectVisibility.upsert({
+          where: { clientProjectId: clientProject.id },
+          create: {
+            clientProjectId: clientProject.id,
+            isMilestonesVisible: true,
+            isTasksVisible: true,
+            isDeliverablesVisible: true,
+          },
+          update: {
+            isMilestonesVisible: true,
+            isTasksVisible: true,
+            isDeliverablesVisible: true,
+          },
+        });
+      }
 
       // 4. Outbox event for invitation email delivery
       await this.outbox.recordOutboxEvent(
@@ -74,7 +120,7 @@ export class ClientService {
         contact.id,
         workspaceId,
         {
-          clientId: dto.clientId,
+          clientId: client.id,
           contactId: contact.id,
           email: contact.email,
           role: contact.portalRole,
@@ -83,7 +129,7 @@ export class ClientService {
         { actorUserId },
       );
 
-      return contact;
+      return { ...contact, clientId: client.id, clientName: client.name };
     });
   }
 

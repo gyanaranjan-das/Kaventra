@@ -21,13 +21,27 @@ export class OrganizationService {
   /**
    * Creates a new multi-user Organization along with its primary Organization Workspace.
    */
-  async createOrganization(userId: string, name: string, slug: string, description?: string) {
+  async createOrganization(
+    userId: string,
+    name: string,
+    slug?: string,
+    description?: string,
+    workspaceName?: string,
+  ) {
+    const baseSlug = (slug || name)
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'org';
+    const existingSlug = await this.prisma.organization.findUnique({ where: { slug: baseSlug } });
+    const finalSlug = existingSlug ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
+
     return this.prisma.$transaction(async (tx) => {
       // 1. Create Organization
       const org = await tx.organization.create({
         data: {
-          name,
-          slug: slug.toLowerCase().trim(),
+          name: name.trim(),
+          slug: finalSlug,
           description,
           createdByUserId: userId,
           organizationStatus: 'ACTIVE',
@@ -47,7 +61,7 @@ export class OrganizationService {
       const workspace = await tx.workspace.create({
         data: {
           organizationId: org.id,
-          name: `${name} General`,
+          name: (workspaceName || `${name.trim()} Workspace`).trim(),
           workspaceType: 'ORGANIZATION',
           createdByUserId: userId,
           workspaceStatus: 'ACTIVE',
