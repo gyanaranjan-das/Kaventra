@@ -9,19 +9,20 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@tavryqo/contracts": "workspace:*",
+    "@tanstack/react-query": "^5.108.4",
     "@tavryqo/api-client": "workspace:*",
+    "@tavryqo/contracts": "workspace:*",
     "@tavryqo/query-core": "workspace:*",
     "@tavryqo/ui": "workspace:*",
-    "@tanstack/react-query": "^5.108.4",
-    "zustand": "^5.1.0",
     "clsx": "^2.1.0",
+    "emoji-picker-react": "^5.1.4",
     "lucide-react": "^0.344.0",
     "motion": "^14.14.0",
     "next": "^14.1.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "tailwind-merge": "^2.2.1"
+    "tailwind-merge": "^2.2.1",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@types/node": "^20.11.20",

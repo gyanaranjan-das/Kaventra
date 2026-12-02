@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Check,
   Download,
@@ -12,10 +13,13 @@ import {
   Reply,
   Search,
   Send,
+  Smile,
   SmilePlus,
   Trash2,
   X,
 } from 'lucide-react';
+
+const EmojiPicker = dynamic(() => import('emoji-picker-react'), { ssr: false });
 
 export interface BackendChatAttachment {
   name: string;
@@ -78,8 +82,6 @@ interface TeamChatViewProps {
   onTogglePin?: (messageId: string) => Promise<void> | void;
   onDeleteMessage?: (messageId: string) => Promise<void> | void;
 }
-
-const QUICK_EMOJIS = ['👍', '✅', '👀', '🔥'];
 
 const getInitials = (name: string) =>
   name
@@ -154,6 +156,7 @@ export function TeamChatView({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
   const [emojiPickerForId, setEmojiPickerForId] = useState<string | null>(null);
+  const [showComposerEmoji, setShowComposerEmoji] = useState(false);
   const [pendingAttachment, setPendingAttachment] = useState<BackendChatAttachment | null>(null);
 
   const [showNewChannelForm, setShowNewChannelForm] = useState(false);
@@ -192,6 +195,19 @@ export function TeamChatView({
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [formattedMessages.length, activeChannelId]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setEmojiPickerForId(null);
+        setShowComposerEmoji(false);
+        setShowMentionMenu(false);
+        setShowDmPicker(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const pinnedMessages = formattedMessages.filter((m) => m.pinned);
 
@@ -636,22 +652,18 @@ export function TeamChatView({
                       </div>
                     </div>
 
-                    {/* Quick Emoji Picker */}
+                    {/* Full Emoji Picker for Message Reactions */}
                     {emojiPickerForId === m.id && onToggleReaction && (
-                      <div className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2 py-1 shadow-sm">
-                        {QUICK_EMOJIS.map((emoji) => (
-                          <button
-                            key={emoji}
-                            type="button"
-                            onClick={() => {
-                              onToggleReaction(m.id, emoji);
-                              setEmojiPickerForId(null);
-                            }}
-                            className="hover:scale-125 transition text-sm px-1"
-                          >
-                            {emoji}
-                          </button>
-                        ))}
+                      <div className="relative z-30 mt-1 shadow-xl rounded-xl overflow-hidden border border-slate-200 bg-white">
+                        <EmojiPicker
+                          reactionsDefaultOpen={true}
+                          width={320}
+                          height={360}
+                          onEmojiClick={(emojiData) => {
+                            onToggleReaction(m.id, emojiData.emoji);
+                            setEmojiPickerForId(null);
+                          }}
+                        />
                       </div>
                     )}
 
@@ -825,6 +837,22 @@ export function TeamChatView({
           </div>
         )}
 
+        {/* Composer Emoji Picker */}
+        {showComposerEmoji && (
+          <div className="relative z-30 mx-4 mb-1">
+            <div className="absolute bottom-2 left-0 shadow-2xl rounded-xl overflow-hidden border border-slate-200 bg-white">
+              <EmojiPicker
+                width={320}
+                height={380}
+                onEmojiClick={(emojiData) => {
+                  setComposerText((prev) => `${prev}${emojiData.emoji}`);
+                  setShowComposerEmoji(false);
+                }}
+              />
+            </div>
+          </div>
+        )}
+
         {/* Message Composer */}
         <form onSubmit={handleSend} className="p-3.5 border-t border-slate-200/80 bg-white flex items-center gap-2">
           <input ref={fileInputRef} type="file" className="hidden" onChange={handleFilePick} />
@@ -835,6 +863,18 @@ export function TeamChatView({
             className="p-2.5 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-[#7042F5] transition"
           >
             <Paperclip className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowComposerEmoji((v) => !v)}
+            title="Insert emoji"
+            className={`p-2.5 rounded-xl border transition ${
+              showComposerEmoji
+                ? 'border-[#7042F5]/40 bg-[#EDE7FF]/60 text-[#7042F5]'
+                : 'border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-[#7042F5]'
+            }`}
+          >
+            <Smile className="w-4 h-4" />
           </button>
           <input
             type="text"
