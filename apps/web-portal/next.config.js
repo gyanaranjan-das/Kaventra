@@ -9,7 +9,12 @@ const nextConfig = {
     remotePatterns: [{ protocol: 'https', hostname: '**' }],
   },
   async rewrites() {
-    const apiTarget = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+    const raw = (process.env.NEXT_PUBLIC_API_URL || '').trim().replace(/\/+$/, '');
+    if (!raw) {
+      if (process.env.NODE_ENV === 'production') return [];
+      return [{ source: '/api/:path*', destination: 'http://localhost:4000/api/:path*' }];
+    }
+    const apiTarget = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
     return [
       {
         source: '/api/:path*',
