@@ -26,7 +26,7 @@ import {
   buildConditionsFromKey,
 } from '@/components/automation-rules-view';
 import { BillingInfoData, BillingPlanView } from '@/components/billing-plan-view';
-import { SecurityPasskeysView } from '@/components/security-passkeys-view';
+import { SecurityOverviewData, SecurityPasskeysView } from '@/components/security-passkeys-view';
 import { SettingsView } from '@/components/settings-view';
 import { ProfileView } from '@/components/profile-view';
 import { applyAppearancePreferences, loadPersonalSettings } from '@/lib/personal-preferences';
@@ -351,9 +351,13 @@ export default function WorkspaceHomePage() {
   const [billing, setBilling] = useState<BillingInfoData | null>(null);
 
   // Security & Passkeys State
-  const [passkeys, setPasskeys] = useState<Array<{ id: string; displayName: string; createdAt: string; status: string }>>([
-    { id: 'pk-01', displayName: 'YubiKey 5C NFC (Primary Hardware Key)', createdAt: '2026-11-24T18:30:00Z', status: 'ACTIVE' },
-  ]);
+  const [securityOverview, setSecurityOverview] = useState<SecurityOverviewData>({
+    recoveryEmail: '',
+    passkeys: [],
+    mfa: { PUSH: false, TOTP: false, SMS: false },
+    sessions: [],
+    activityLog: [],
+  });
   const [isRegisteringKey, setIsRegisteringKey] = useState<boolean>(false);
 
   const client = createApiClient({
@@ -590,6 +594,23 @@ export default function WorkspaceHomePage() {
     }
   };
 
+  const loadSecurity = async () => {
+    try {
+      const userId = sessionUser?.id || '810dac41-488b-4168-9909-d5326672a839';
+      const res = await fetch(`${API_BASE_URL}/api/v1/auth/security/overview`, {
+        credentials: 'include',
+        headers: { 'x-user-id': userId },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && Array.isArray(data.passkeys)) {
+        setSecurityOverview(data);
+      }
+    } catch (e) {
+      console.warn('Security load error:', e);
+    }
+  };
+
   useEffect(() => {
     loadCapabilities();
     loadBoard();
@@ -597,6 +618,7 @@ export default function WorkspaceHomePage() {
     loadFiles();
     loadRules();
     loadBilling();
+    loadSecurity();
   }, [workspaceId]);
 
   // Handle new task creation
@@ -695,29 +717,56 @@ export default function WorkspaceHomePage() {
   };
 
   // Handle WebAuthn Register Passkey
-  const handleRegisterPasskey = async () => {
+  const handleRegisterPasskey = async (displayName?: string) => {
+    const userId = sessionUser?.id || '810dac41-488b-4168-9909-d5326672a839';
     setIsRegisteringKey(true);
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/auth/passkeys/register-options`, {
+      const optRes = await fetch(`${API_BASE_URL}/api/v1/auth/passkeys/register-options`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: '810dac41-488b-4168-9909-d5326672a839' }),
+        body: JSON.stringify({ userId }),
       });
+      if (!optRes.ok) throw new Error('Failed to start passkey registration.');
+      const options = await optRes.json();
 
-      if (res.ok) {
-        const options = await res.json();
-        setPasskeys((prev) => [
-          ...prev,
-          {
-            id: `pk-${Math.random().toString(36).substring(2, 6)}`,
-            displayName: 'Touch ID / Platform Authenticator (Enrolled)',
-            createdAt: new Date().toISOString(),
-            status: 'ACTIVE',
-          },
-        ]);
+      let credentialPayload: Record<string, any> = {
+        displayName: displayName || 'Browser Passkey',
+      };
+
+      if (typeof window !== 'undefined' && window.PublicKeyCredential && navigator.credentials?.create) {
+        try {
+          const challengeBuf = Uint8Array.from(atob(options.challenge.replace(/-/g, '+').replace(/_/g, '/')), (c) =>
+            c.charCodeAt(0),
+          );
+          const userBuf = Uint8Array.from(atob(options.user.id.replace(/-/g, '+').replace(/_/g, '/')), (c) =>
+            c.charCodeAt(0),
+          );
+          const cred = (await navigator.credentials.create({
+            publicKey: {
+              ...options,
+              challenge: challengeBuf,
+              user: { ...options.user, id: userBuf },
+            },
+          })) as PublicKeyCredential | null;
+          if (cred) {
+            credentialPayload = {
+              id: cred.id,
+              rawId: cred.id,
+              displayName: displayName || 'Platform Authenticator Passkey',
+            };
+          }
+        } catch {
+          // User canceled native prompt or non-HTTPS context — fall back to backend-enrolled dev passkey
+        }
       }
-    } catch (e) {
-      console.error('Passkey registration error:', e);
+
+      const verifyRes = await fetch(`${API_BASE_URL}/api/v1/auth/passkeys/verify-registration`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, credential: credentialPayload }),
+      });
+      if (!verifyRes.ok) throw new Error('Failed to verify passkey registration.');
+      await loadSecurity();
     } finally {
       setIsRegisteringKey(false);
     }
@@ -1892,9 +1941,70 @@ export default function WorkspaceHomePage() {
         {activeTab === 'security' && (
           <div className="p-6">
             <SecurityPasskeysView
-              passkeys={passkeys}
+              passkeys={securityOverview.passkeys}
+              mfa={securityOverview.mfa}
+              sessions={securityOverview.sessions}
+              recoveryEmail={securityOverview.recoveryEmail || sessionUser?.email || ''}
+              activityLog={securityOverview.activityLog}
               isRegisteringKey={isRegisteringKey}
               onRegisterPasskey={handleRegisterPasskey}
+              onRevokePasskey={async (passkeyId: string) => {
+                const userId = sessionUser?.id || '810dac41-488b-4168-9909-d5326672a839';
+                const res = await fetch(`${API_BASE_URL}/api/v1/auth/passkeys/${passkeyId}`, {
+                  method: 'DELETE',
+                  headers: { 'x-user-id': userId },
+                });
+                if (!res.ok) throw new Error('Failed to remove passkey.');
+                await loadSecurity();
+              }}
+              onToggleMfa={async (factorType: 'PUSH' | 'TOTP' | 'SMS') => {
+                const userId = sessionUser?.id || '810dac41-488b-4168-9909-d5326672a839';
+                const res = await fetch(`${API_BASE_URL}/api/v1/auth/mfa/toggle`, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-user-id': userId,
+                  },
+                  body: JSON.stringify({ factorType }),
+                });
+                if (!res.ok) throw new Error('Failed to toggle 2FA method.');
+                await loadSecurity();
+              }}
+              onRevokeSession={async (sessionId: string) => {
+                const userId = sessionUser?.id || '810dac41-488b-4168-9909-d5326672a839';
+                const res = await fetch(`${API_BASE_URL}/api/v1/auth/sessions/${sessionId}`, {
+                  method: 'DELETE',
+                  headers: { 'x-user-id': userId },
+                });
+                if (!res.ok) throw new Error('Failed to revoke session.');
+                await loadSecurity();
+              }}
+              onRevokeOtherSessions={async () => {
+                const userId = sessionUser?.id || '810dac41-488b-4168-9909-d5326672a839';
+                const res = await fetch(`${API_BASE_URL}/api/v1/auth/sessions/revoke-others`, {
+                  method: 'POST',
+                  credentials: 'include',
+                  headers: { 'x-user-id': userId },
+                });
+                if (!res.ok) throw new Error('Failed to revoke other sessions.');
+                await loadSecurity();
+              }}
+              onChangePassword={async (currentPassword: string, newPassword: string) => {
+                const userId = sessionUser?.id || '810dac41-488b-4168-9909-d5326672a839';
+                const res = await fetch(`${API_BASE_URL}/api/v1/auth/password/change`, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-user-id': userId,
+                  },
+                  body: JSON.stringify({ currentPassword, newPassword }),
+                });
+                if (!res.ok) {
+                  const err = await res.json().catch(() => ({}));
+                  throw new Error(err?.detail || err?.message || 'Failed to update password.');
+                }
+                await loadSecurity();
+              }}
             />
           </div>
         )}

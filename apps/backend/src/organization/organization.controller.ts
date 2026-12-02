@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, Req, Param, UseGuards, UnauthorizedException } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Body, Req, Res, Param, UnauthorizedException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { OrganizationService } from './organization.service';
 import { AuthenticatedTenantRequest } from '../common/tenant-context.middleware';
@@ -43,6 +43,34 @@ export class OrganizationController {
   @ApiResponse({ status: 200, description: 'Organization details retrieved' })
   async getOrganization(@Param('id') id: string) {
     return this.organizationService.getOrganization(id);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Update organization details' })
+  async updateOrganization(
+    @Param('id') id: string,
+    @Body() body: { name?: string; description?: string; organizationStatus?: string },
+  ) {
+    return this.organizationService.updateOrganization(id, body);
+  }
+
+  @Patch(':id/workspaces/:workspaceId')
+  @ApiOperation({ summary: 'Update workspace details' })
+  async updateWorkspace(
+    @Param('id') id: string,
+    @Param('workspaceId') workspaceId: string,
+    @Body() body: { name?: string; workspaceStatus?: string },
+  ) {
+    return this.organizationService.updateWorkspace(id, workspaceId, body);
+  }
+
+  @Get(':id/export')
+  @ApiOperation({ summary: 'Export organization data as JSON' })
+  async exportOrganization(@Param('id') id: string, @Res() res: any) {
+    const payload = await this.organizationService.exportOrganizationData(id);
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', `attachment; filename="kaventra-org-${id.slice(0, 8)}-export.json"`);
+    res.send(JSON.stringify(payload, null, 2));
   }
 
   @Post(':id/invitations')

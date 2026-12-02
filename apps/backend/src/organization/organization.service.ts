@@ -156,4 +156,63 @@ export class OrganizationService {
     });
     return { data: orgs };
   }
+
+  async updateOrganization(
+    organizationId: string,
+    data: { name?: string; description?: string; organizationStatus?: string },
+  ) {
+    const existing = await this.prisma.organization.findUnique({ where: { id: organizationId } });
+    if (!existing) throw new NotFoundException(`Organization ${organizationId} not found.`);
+
+    const updated = await this.prisma.organization.update({
+      where: { id: organizationId },
+      data: {
+        ...(data.name !== undefined && data.name.trim() ? { name: data.name.trim() } : {}),
+        ...(data.description !== undefined ? { description: data.description } : {}),
+        ...(data.organizationStatus !== undefined ? { organizationStatus: data.organizationStatus } : {}),
+      },
+    });
+    return { data: updated };
+  }
+
+  async updateWorkspace(
+    organizationId: string,
+    workspaceId: string,
+    data: { name?: string; workspaceStatus?: string },
+  ) {
+    const existing = await this.prisma.workspace.findFirst({
+      where: { id: workspaceId, organizationId },
+    });
+    if (!existing) throw new NotFoundException(`Workspace ${workspaceId} not found.`);
+
+    const updated = await this.prisma.workspace.update({
+      where: { id: workspaceId },
+      data: {
+        ...(data.name !== undefined && data.name.trim() ? { name: data.name.trim() } : {}),
+        ...(data.workspaceStatus !== undefined ? { workspaceStatus: data.workspaceStatus } : {}),
+      },
+    });
+    return { data: updated };
+  }
+
+  async exportOrganizationData(organizationId: string) {
+    const org = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      include: {
+        workspaces: true,
+        memberships: true,
+      },
+    });
+    if (!org) throw new NotFoundException(`Organization ${organizationId} not found.`);
+
+    const projects = await this.prisma.project.findMany({
+      where: { organizationId },
+    });
+
+    return {
+      exportedAt: new Date().toISOString(),
+      organization: org,
+      projects,
+    };
+  }
 }

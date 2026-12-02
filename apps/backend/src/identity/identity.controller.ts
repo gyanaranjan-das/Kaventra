@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, Req, Res, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Post, Get, Delete, Body, Param, Headers, Req, Res, HttpCode, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { IdentityService } from './identity.service';
 import { RegisterUserDto, LoginUserDto, RegisterUserSchema, LoginUserSchema } from '@tavryqo/contracts';
@@ -141,6 +141,70 @@ export class IdentityController {
         ? `If an account exists for ${email}, recovery instructions have been queued.`
         : 'Recovery request accepted.',
     };
+  }
+
+  @Get('security/overview')
+  @ApiOperation({ summary: 'Get security overview: passkeys, MFA, active sessions, and activity' })
+  async getSecurityOverview(
+    @Headers('x-user-id') headerUserId: string,
+    @Req() req: Request,
+  ) {
+    const userId = headerUserId || '810dac41-488b-4168-9909-d5326672a839';
+    const cookieToken = req.cookies?.tavryqo_session;
+    return this.identityService.getSecurityOverview(userId, cookieToken);
+  }
+
+  @Delete('passkeys/:id')
+  @ApiOperation({ summary: 'Revoke an enrolled passkey' })
+  async revokePasskey(
+    @Param('id') passkeyId: string,
+    @Headers('x-user-id') headerUserId: string,
+  ) {
+    const userId = headerUserId || '810dac41-488b-4168-9909-d5326672a839';
+    return this.identityService.revokePasskey(userId, passkeyId);
+  }
+
+  @Post('mfa/toggle')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Toggle an MFA factor (PUSH, TOTP, SMS)' })
+  async toggleMfa(
+    @Headers('x-user-id') headerUserId: string,
+    @Body() body: { factorType: 'PUSH' | 'TOTP' | 'SMS' },
+  ) {
+    const userId = headerUserId || '810dac41-488b-4168-9909-d5326672a839';
+    return this.identityService.toggleMfaFactor(userId, body.factorType);
+  }
+
+  @Delete('sessions/:id')
+  @ApiOperation({ summary: 'Revoke a specific active session' })
+  async revokeSession(
+    @Param('id') sessionId: string,
+    @Headers('x-user-id') headerUserId: string,
+  ) {
+    const userId = headerUserId || '810dac41-488b-4168-9909-d5326672a839';
+    return this.identityService.revokeSession(userId, sessionId);
+  }
+
+  @Post('sessions/revoke-others')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Sign out all other active sessions' })
+  async revokeOtherSessions(
+    @Headers('x-user-id') headerUserId: string,
+    @Req() req: Request,
+  ) {
+    const userId = headerUserId || '810dac41-488b-4168-9909-d5326672a839';
+    return this.identityService.revokeOtherSessions(userId, req.cookies?.tavryqo_session);
+  }
+
+  @Post('password/change')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify current password and update to a new password' })
+  async changePassword(
+    @Headers('x-user-id') headerUserId: string,
+    @Body() body: { currentPassword: string; newPassword: string },
+  ) {
+    const userId = headerUserId || '810dac41-488b-4168-9909-d5326672a839';
+    return this.identityService.changePassword(userId, body.currentPassword, body.newPassword);
   }
 
   @Post('verify-email')

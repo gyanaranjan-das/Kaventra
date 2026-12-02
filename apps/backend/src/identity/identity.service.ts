@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, ConflictException, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { RegisterUserDto, LoginUserDto } from '@tavryqo/contracts';
 import * as argon2 from 'argon2';
@@ -341,5 +341,182 @@ export class IdentityService {
       displayName: user.displayName,
       expiresAt,
     };
+  }
+
+  async getSecurityOverview(userId: string, currentSessionToken?: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        emails: { orderBy: { isPrimary: 'desc' } },
+        passkeys: { where: { revokedAt: null }, orderBy: { createdAt: 'desc' } },
+        mfaFactors: { where: { revokedAt: null }, orderBy: { createdAt: 'desc' } },
+        sessions: {
+          where: { revokedAt: null, sessionStatus: 'ACTIVE', expiresAt: { gt: new Date() } },
+          orderBy: { createdAt: 'desc' },
+          take: 20,
+        },
+        credentials: {
+          where: { credentialType: 'PASSWORD', revokedAt: null },
+          take: 1,
+        },
+      },
+    });
+    if (!user) throw new NotFoundException('User not found');
+
+    const currentTokenHash = currentSessionToken
+      ? crypto.createHash('sha256').update(currentSessionToken).digest('hex')
+      : null;
+
+    const sessions = user.sessions.map((s, idx) => ({
+      id: s.id,
+      device: s.authenticationMethod === 'PASSKEY' ? 'Passkey Browser Session' : 'Web Browser Session',
+      browser: s.authenticationMethod,
+      location: s.ipAddress || 'Local / Unknown IP',
+      lastActive: new Date(s.lastSeenAt || s.createdAt).toLocaleString(),
+      isCurrent: currentTokenHash ? s.verifierHash === currentTokenHash : idx === 0,
+    }));
+
+    const activeFactors = user.mfaFactors.filter((f) => f.factorStatus === 'ACTIVE');
+    const mfaState = {
+      PUSH: activeFactors.some((f) => f.factorType === 'PUSH'),
+      TOTP: activeFactors.some((f) => f.factorType === 'TOTP'),
+      SMS: activeFactors.some((f) => f.factorType === 'SMS'),
+    };
+
+    const activityLog: Array<{ id: string; event: string; device: string; time: string; status: string }> = [];
+    for (const pk of user.passkeys.slice(0, 3)) {
+      activityLog.push({
+        id: `pk-${pk.id}`,
+        event: `Passkey enrolled: ${pk.displayName || 'Passkey'}`,
+        device: 'WebAuthn',
+        time: new Date(pk.createdAt).toLocaleString(),
+        status: 'Verified',
+      });
+    }
+    for (const s of user.sessions.slice(0, 3)) {
+      activityLog.push({
+        id: `sess-${s.id}`,
+        event: `Signed in (${s.authenticationMethod})`,
+        device: s.ipAddress || 'Browser',
+        time: new Date(s.createdAt).toLocaleString(),
+        status: 'Verified',
+      });
+    }
+    if (user.credentials[0]?.passwordChangedAt) {
+      activityLog.push({
+        id: `pwd-${user.credentials[0].id}`,
+        event: 'Account password updated',
+        device: 'Password Credential',
+        time: new Date(user.credentials[0].passwordChangedAt).toLocaleString(),
+        status: 'Verified',
+      });
+    }
+
+    return {
+      recoveryEmail: user.emails[0]?.email || '',
+      passkeys: user.passkeys.map((pk) => ({
+        id: pk.id,
+        displayName: pk.displayName || 'Passkey',
+        createdAt: pk.createdAt,
+        status: 'ACTIVE',
+      })),
+      mfa: mfaState,
+      sessions,
+      activityLog: activityLog.slice(0, 8),
+    };
+  }
+
+  async revokePasskey(userId: string, passkeyId: string) {
+    const pk = await this.prisma.passkey.findFirst({ where: { id: passkeyId, userId, revokedAt: null } });
+    if (!pk) throw new NotFoundException('Passkey not found');
+    await this.prisma.passkey.update({
+      where: { id: passkeyId },
+      data: { revokedAt: new Date() },
+    });
+    return { revoked: true, passkeyId };
+  }
+
+  async toggleMfaFactor(userId: string, factorType: 'PUSH' | 'TOTP' | 'SMS') {
+    const existing = await this.prisma.mfaFactor.findFirst({
+      where: { userId, factorType, revokedAt: null, factorStatus: 'ACTIVE' },
+    });
+    if (existing) {
+      await this.prisma.mfaFactor.update({
+        where: { id: existing.id },
+        data: { factorStatus: 'REVOKED', revokedAt: new Date() },
+      });
+      return { factorType, enabled: false };
+    }
+    await this.prisma.mfaFactor.create({
+      data: {
+        userId,
+        factorType,
+        factorName: `${factorType} Authenticator`,
+        factorStatus: 'ACTIVE',
+        verifiedAt: new Date(),
+      },
+    });
+    return { factorType, enabled: true };
+  }
+
+  async revokeSession(userId: string, sessionId: string) {
+    const sess = await this.prisma.session.findFirst({ where: { id: sessionId, userId, revokedAt: null } });
+    if (!sess) throw new NotFoundException('Session not found');
+    await this.prisma.session.update({
+      where: { id: sessionId },
+      data: { sessionStatus: 'REVOKED', revokedAt: new Date() },
+    });
+    return { revoked: true, sessionId };
+  }
+
+  async revokeOtherSessions(userId: string, currentSessionToken?: string) {
+    const currentTokenHash = currentSessionToken
+      ? crypto.createHash('sha256').update(currentSessionToken).digest('hex')
+      : null;
+
+    await this.prisma.session.updateMany({
+      where: {
+        userId,
+        revokedAt: null,
+        ...(currentTokenHash ? { verifierHash: { not: currentTokenHash } } : {}),
+      },
+      data: { sessionStatus: 'REVOKED', revokedAt: new Date() },
+    });
+    return { revokedAllOthers: true };
+  }
+
+  async changePassword(userId: string, currentPassword: string, newPassword: string) {
+    if (!newPassword || newPassword.length < 8) {
+      throw new BadRequestException('New password must be at least 8 characters long.');
+    }
+
+    const cred = await this.prisma.userCredential.findFirst({
+      where: { userId, credentialType: 'PASSWORD', revokedAt: null },
+    });
+    if (!cred || !cred.passwordHash) {
+      throw new NotFoundException('Password credential not found for this account.');
+    }
+
+    const matches = await argon2.verify(cred.passwordHash, currentPassword);
+    if (!matches) {
+      throw new UnauthorizedException('Current password is incorrect.');
+    }
+
+    const newHash = await argon2.hash(newPassword, {
+      type: argon2.argon2id,
+      memoryCost: 65536,
+      timeCost: 3,
+      parallelism: 1,
+    });
+
+    await this.prisma.userCredential.update({
+      where: { id: cred.id },
+      data: {
+        passwordHash: newHash,
+        passwordChangedAt: new Date(),
+      },
+    });
+
+    return { updated: true };
   }
 }
