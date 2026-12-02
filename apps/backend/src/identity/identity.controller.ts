@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Delete, Body, Param, Headers, Req, Res, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Delete, Body, Param, Headers, Req, Res, HttpCode, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { IdentityService } from './identity.service';
 import { RegisterUserDto, LoginUserDto, RegisterUserSchema, LoginUserSchema } from '@tavryqo/contracts';
@@ -141,6 +141,24 @@ export class IdentityController {
         ? `If an account exists for ${email}, recovery instructions have been queued.`
         : 'Recovery request accepted.',
     };
+  }
+
+  @Get('profile')
+  @ApiOperation({ summary: 'Get current user profile and regional preferences' })
+  async getProfile(@Headers('x-user-id') headerUserId: string) {
+    const userId = headerUserId || '810dac41-488b-4168-9909-d5326672a839';
+    return this.identityService.getUserProfile(userId);
+  }
+
+  @Patch('profile')
+  @ApiOperation({ summary: 'Update current user profile and regional preferences' })
+  async updateProfile(
+    @Headers('x-user-id') headerUserId: string,
+    @Body()
+    body: { displayName?: string; firstName?: string; lastName?: string; locale?: string; timezone?: string },
+  ) {
+    const userId = headerUserId || '810dac41-488b-4168-9909-d5326672a839';
+    return this.identityService.updateUserProfile(userId, body);
   }
 
   @Get('security/overview')

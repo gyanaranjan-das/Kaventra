@@ -519,4 +519,46 @@ export class IdentityService {
 
     return { updated: true };
   }
+
+  async getUserProfile(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { emails: { orderBy: { isPrimary: 'desc' }, take: 1 } },
+    });
+    if (!user) throw new NotFoundException('User not found');
+
+    return {
+      id: user.id,
+      displayName: user.displayName,
+      firstName: user.firstName || '',
+      lastName: user.lastName || '',
+      locale: user.locale || 'en-US',
+      timezone: user.timezone || 'UTC',
+      email: user.emails[0]?.email || '',
+      emailVerified: Boolean(user.emails[0]?.verifiedAt),
+    };
+  }
+
+  async updateUserProfile(
+    userId: string,
+    data: { displayName?: string; firstName?: string; lastName?: string; locale?: string; timezone?: string },
+  ) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        ...(data.displayName !== undefined && data.displayName.trim()
+          ? { displayName: data.displayName.trim() }
+          : {}),
+        ...(data.firstName !== undefined ? { firstName: data.firstName.trim() } : {}),
+        ...(data.lastName !== undefined ? { lastName: data.lastName.trim() } : {}),
+        ...(data.locale !== undefined ? { locale: data.locale } : {}),
+        ...(data.timezone !== undefined ? { timezone: data.timezone } : {}),
+      },
+    });
+
+    return this.getUserProfile(updated.id);
+  }
 }
