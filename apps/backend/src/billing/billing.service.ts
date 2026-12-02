@@ -96,11 +96,26 @@ export class BillingService {
     const tier = subscription?.planTier || 'FREE';
     const limits = PLAN_CONFIG[tier] || PLAN_CONFIG.FREE;
 
+    const workspaceIds = org.workspaces.map((w) => w.id);
+
+    const billingAccount = await this.prisma.billingAccount.findFirst({
+      where: { ownerType: 'ORGANIZATION', organizationId },
+      include: {
+        invoices: { orderBy: { createdAt: 'desc' }, take: 20 },
+      },
+    });
+
     // Aggregate real usage metrics
-    const [projectCount, memberCount, fileCount] = await Promise.all([
+    const [projectCount, memberCount, fileCount, storageAgg] = await Promise.all([
       this.prisma.project.count({ where: { organizationId } }),
       this.prisma.organizationMembership.count({ where: { organizationId, membershipStatus: 'ACTIVE' } }),
-      this.prisma.storedFile.count({ where: { workspaceId: { in: org.workspaces.map((w) => w.id) } } }),
+      this.prisma.storedFile.count({
+        where: { workspaceId: { in: workspaceIds }, status: 'AVAILABLE', isArchived: false },
+      }),
+      this.prisma.storedFile.aggregate({
+        where: { workspaceId: { in: workspaceIds }, status: 'AVAILABLE', isArchived: false },
+        _sum: { fileSizeBytes: true },
+      }),
     ]);
 
     return {
@@ -108,13 +123,130 @@ export class BillingService {
       tier,
       status: subscription?.status || 'FREE_TIER',
       currentPeriodEnd: subscription?.currentPeriodEnd || null,
+      billingEmail: billingAccount?.billingEmail || null,
       limits,
       usage: {
         projects: projectCount,
         members: memberCount,
         files: fileCount,
+        storageBytes: Number(storageAgg._sum.fileSizeBytes || 0),
       },
+      invoices: (billingAccount?.invoices || []).map((inv) => ({
+        id: inv.id,
+        invoiceNumber: inv.invoiceNumber,
+        amountDue: Number(inv.amountDue),
+        amountPaid: Number(inv.amountPaid),
+        currency: inv.currency,
+        status: inv.status,
+        paidAt: inv.paidAt,
+        createdAt: inv.createdAt,
+        lineItems: inv.lineItems,
+      })),
     };
+  }
+
+  private getTierPrice(tier: string): number {
+    if (tier === 'STARTER') return 10;
+    if (tier === 'PRO') return 20;
+    if (tier === 'ENTERPRISE') return 49;
+    return 0;
+  }
+
+  async ensureBillingAccount(organizationId: string, billingEmail?: string) {
+    const existing = await this.prisma.billingAccount.findFirst({
+      where: { ownerType: 'ORGANIZATION', organizationId },
+    });
+    if (existing) return existing;
+
+    return this.prisma.billingAccount.create({
+      data: {
+        ownerType: 'ORGANIZATION',
+        organizationId,
+        billingEmail: billingEmail || null,
+        status: 'ACTIVE',
+        currency: 'USD',
+      },
+    });
+  }
+
+  async upgradePlan(
+    organizationId: string,
+    targetTier: 'FREE' | 'STARTER' | 'PRO' | 'ENTERPRISE',
+  ) {
+    if (!PLAN_CONFIG[targetTier]) {
+      throw new BadRequestException(`Invalid plan tier: ${targetTier}`);
+    }
+
+    const org = await this.prisma.organization.findUnique({ where: { id: organizationId } });
+    if (!org) throw new NotFoundException('Organization not found');
+
+    const account = await this.ensureBillingAccount(organizationId);
+    const now = new Date();
+    const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.subscription.updateMany({
+        where: { organizationId, status: { in: ['ACTIVE', 'TRIALING'] } },
+        data: { status: 'SUPERSEDED' },
+      });
+
+      await tx.subscription.create({
+        data: {
+          organizationId,
+          billingAccountId: account.id,
+          stripeSubscriptionId: `sub_kaventra_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          stripeCustomerId: account.stripeCustomerId || `cus_kaventra_${organizationId.slice(0, 8)}`,
+          planTier: targetTier,
+          status: 'ACTIVE',
+          currentPeriodStart: now,
+          currentPeriodEnd: periodEnd,
+        },
+      });
+
+      const price = this.getTierPrice(targetTier);
+      if (price > 0) {
+        await tx.invoice.create({
+          data: {
+            billingAccountId: account.id,
+            invoiceNumber: `INV-${Date.now().toString().slice(-6)}`,
+            amountDue: price,
+            amountPaid: price,
+            currency: 'USD',
+            status: 'PAID',
+            paidAt: now,
+            lineItems: [{ description: `${targetTier} Plan (Monthly)`, amount: price }],
+          },
+        });
+      }
+    });
+
+    return this.getEntitlements(organizationId);
+  }
+
+  async cancelSubscription(organizationId: string) {
+    await this.prisma.subscription.updateMany({
+      where: { organizationId, status: { in: ['ACTIVE', 'TRIALING'] } },
+      data: { status: 'CANCELED' },
+    });
+    return this.getEntitlements(organizationId);
+  }
+
+  async updateBillingAccount(organizationId: string, billingEmail: string) {
+    const account = await this.ensureBillingAccount(organizationId, billingEmail);
+    const updated = await this.prisma.billingAccount.update({
+      where: { id: account.id },
+      data: { billingEmail: billingEmail.trim() },
+    });
+    return { billingEmail: updated.billingEmail };
+  }
+
+  async getInvoiceReceipt(invoiceId: string) {
+    const invoice = await this.prisma.invoice.findUnique({
+      where: { id: invoiceId },
+      include: { billingAccount: true },
+    });
+    if (!invoice) throw new NotFoundException('Invoice not found');
+    return invoice;
   }
 
   /**

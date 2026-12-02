@@ -23,6 +23,20 @@ export class AutomationController {
     return this.automationService.createRule(workspaceId, body);
   }
 
+  @Get('logs')
+  async listLogs(@Headers('x-workspace-id') workspaceId: string) {
+    if (!workspaceId) throw new BadRequestException('x-workspace-id header required');
+    return this.automationService.listLogs(workspaceId);
+  }
+
+  @Patch('rules/:id')
+  async updateRule(
+    @Param('id') ruleId: string,
+    @Body() body: { triggerEvent?: string; conditions?: any; actions?: any; status?: string },
+  ) {
+    return this.automationService.updateRule(ruleId, body);
+  }
+
   @Patch('rules/:id/toggle')
   async toggleRule(@Param('id') ruleId: string) {
     return this.automationService.toggleRuleStatus(ruleId);
@@ -36,10 +50,10 @@ export class AutomationController {
   @Post('test-trigger')
   async triggerTestEvent(
     @Headers('x-workspace-id') workspaceId: string,
-    @Body() body: { eventName: string; payload: Record<string, any> },
+    @Body() body: { eventName: string; payload?: Record<string, any> },
   ) {
     if (!workspaceId) throw new BadRequestException('x-workspace-id header required');
-    await this.automationService.evaluateEvent(workspaceId, body.eventName, body.payload);
-    return { status: 'EVALUATED', event: body.eventName };
+    const logs = await this.automationService.evaluateEvent(workspaceId, body.eventName, body.payload || {});
+    return { status: 'EVALUATED', event: body.eventName, matchedCount: logs.length, logs };
   }
 }

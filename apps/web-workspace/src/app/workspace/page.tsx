@@ -17,8 +17,15 @@ import {
   FilesVaultView,
   VaultFolder,
 } from '@/components/files-vault-view';
-import { AutomationRulesView } from '@/components/automation-rules-view';
-import { BillingPlanView } from '@/components/billing-plan-view';
+import {
+  AutomationExecutionLog,
+  AutomationRulePayload,
+  AutomationRulesView,
+  BackendAutomationRule,
+  buildActionsFromPayload,
+  buildConditionsFromKey,
+} from '@/components/automation-rules-view';
+import { BillingInfoData, BillingPlanView } from '@/components/billing-plan-view';
 import { SecurityPasskeysView } from '@/components/security-passkeys-view';
 import { SettingsView } from '@/components/settings-view';
 import { ProfileView } from '@/components/profile-view';
@@ -337,10 +344,11 @@ export default function WorkspaceHomePage() {
   const [vaultFolders, setVaultFolders] = useState<VaultFolder[]>([]);
 
   // Automations State
-  const [rules, setRules] = useState<AutomationRuleItem[]>([]);
+  const [rules, setRules] = useState<BackendAutomationRule[]>([]);
+  const [automationLogs, setAutomationLogs] = useState<AutomationExecutionLog[]>([]);
 
   // Billing State
-  const [billing, setBilling] = useState<BillingInfo | null>(null);
+  const [billing, setBilling] = useState<BillingInfoData | null>(null);
 
   // Security & Passkeys State
   const [passkeys, setPasskeys] = useState<Array<{ id: string; displayName: string; createdAt: string; status: string }>>([
@@ -547,15 +555,22 @@ export default function WorkspaceHomePage() {
     }
   };
 
-  // Hydrate Automation Rules
+  // Hydrate Automation Rules & Logs
   const loadRules = async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/automation/rules`, {
-        headers: { 'x-workspace-id': workspaceId },
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (Array.isArray(data)) setRules(data);
+      const headers = { 'x-workspace-id': workspaceId };
+      const [rulesRes, logsRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/api/v1/automation/rules`, { headers }),
+        fetch(`${API_BASE_URL}/api/v1/automation/logs`, { headers }),
+      ]);
+      if (rulesRes.ok) {
+        const data = await rulesRes.json();
+        if (Array.isArray(data)) setRules(data);
+      }
+      if (logsRes.ok) {
+        const logData = await logsRes.json();
+        if (Array.isArray(logData)) setAutomationLogs(logData);
+      }
     } catch (e) {
       console.warn('Rules load error:', e);
     }
@@ -663,22 +678,20 @@ export default function WorkspaceHomePage() {
 
   // Handle Billing Upgrade Action
   const handleUpgradePlan = async (targetTier: string) => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/billing/upgrade`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-organization-id': orgId,
-        },
-        body: JSON.stringify({ targetTier }),
-      });
-
-      if (res.ok) {
-        loadBilling();
-      }
-    } catch (e) {
-      console.error('Billing upgrade error:', e);
+    const res = await fetch(`${API_BASE_URL}/api/v1/billing/upgrade`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-organization-id': orgId,
+      },
+      body: JSON.stringify({ targetTier }),
+    });
+    if (!res.ok) {
+      throw new Error('Failed to update subscription plan.');
     }
+    const updated = await res.json();
+    if (updated?.tier) setBilling(updated);
+    else await loadBilling();
   };
 
   // Handle WebAuthn Register Passkey
@@ -1102,7 +1115,6 @@ export default function WorkspaceHomePage() {
                   {activeTab === 'settings' && 'Workspace Settings'}
                   {activeTab === 'profile' && 'User Preferences'}
                 </span>
-                <Badge status={billing?.tier === 'PRO' ? 'APPROVED' : 'ACTIVE'} />
               </div>
             </div>
           </div>
@@ -1763,26 +1775,68 @@ export default function WorkspaceHomePage() {
           <div className="p-6">
             <AutomationRulesView
               backendRules={rules}
-              onCreateBackendRule={async (triggerEvent: string, webhookUrl: string) => {
-                try {
-                  const res = await fetch(`${API_BASE_URL}/api/v1/automation/rules`, {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
-                      'x-workspace-id': workspaceId,
-                    },
-                    body: JSON.stringify({
-                      triggerEvent,
-                      conditions: [],
-                      actions: [{ type: 'WEBHOOK', config: { url: webhookUrl } }],
-                    }),
-                  });
-                  if (res.ok) {
-                    await loadRules();
-                  }
-                } catch (e) {
-                  console.error('Rule create error:', e);
-                }
+              logs={automationLogs}
+              onCreateRule={async (payload: AutomationRulePayload) => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/automation/rules`, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-workspace-id': workspaceId,
+                  },
+                  body: JSON.stringify({
+                    triggerEvent: payload.triggerEvent,
+                    conditions: buildConditionsFromKey(payload.conditionKey),
+                    actions: buildActionsFromPayload(payload),
+                  }),
+                });
+                if (!res.ok) throw new Error('Failed to create automation rule.');
+                await loadRules();
+              }}
+              onUpdateRule={async (ruleId: string, payload: AutomationRulePayload) => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/automation/rules/${ruleId}`, {
+                  method: 'PATCH',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-workspace-id': workspaceId,
+                  },
+                  body: JSON.stringify({
+                    triggerEvent: payload.triggerEvent,
+                    conditions: buildConditionsFromKey(payload.conditionKey),
+                    actions: buildActionsFromPayload(payload),
+                  }),
+                });
+                if (!res.ok) throw new Error('Failed to update automation rule.');
+                await loadRules();
+              }}
+              onToggleRule={async (ruleId: string) => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/automation/rules/${ruleId}/toggle`, {
+                  method: 'PATCH',
+                  headers: { 'x-workspace-id': workspaceId },
+                });
+                if (!res.ok) throw new Error('Failed to toggle automation rule.');
+                await loadRules();
+              }}
+              onDeleteRule={async (ruleId: string) => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/automation/rules/${ruleId}`, {
+                  method: 'DELETE',
+                  headers: { 'x-workspace-id': workspaceId },
+                });
+                if (!res.ok) throw new Error('Failed to delete automation rule.');
+                await loadRules();
+              }}
+              onTestTrigger={async (eventName: string, payload?: Record<string, any>) => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/automation/test-trigger`, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-workspace-id': workspaceId,
+                  },
+                  body: JSON.stringify({ eventName, payload: payload || {} }),
+                });
+                if (!res.ok) throw new Error('Failed to evaluate test trigger.');
+                const data = await res.json();
+                await loadRules();
+                return data;
               }}
             />
           </div>
@@ -1795,6 +1849,41 @@ export default function WorkspaceHomePage() {
               billing={billing}
               canManageBilling={Boolean(capabilities['billing.manage'])}
               onUpgradePlan={handleUpgradePlan}
+              onCancelSubscription={async () => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/billing/cancel`, {
+                  method: 'POST',
+                  headers: { 'x-organization-id': orgId },
+                });
+                if (!res.ok) throw new Error('Failed to cancel subscription.');
+                const updated = await res.json();
+                if (updated?.tier) setBilling(updated);
+                else await loadBilling();
+              }}
+              onUpdateBillingEmail={async (billingEmail: string) => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/billing/account`, {
+                  method: 'PATCH',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-organization-id': orgId,
+                  },
+                  body: JSON.stringify({ billingEmail }),
+                });
+                if (!res.ok) throw new Error('Failed to update billing email.');
+                await loadBilling();
+              }}
+              onDownloadInvoice={async (invoiceId: string, invoiceNumber: string) => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/billing/invoices/${invoiceId}/receipt`);
+                if (!res.ok) throw new Error('Failed to download invoice receipt.');
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const anchor = document.createElement('a');
+                anchor.href = url;
+                anchor.download = `${invoiceNumber}.txt`;
+                document.body.appendChild(anchor);
+                anchor.click();
+                anchor.remove();
+                URL.revokeObjectURL(url);
+              }}
             />
           </div>
         )}

@@ -1,6 +1,18 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import * as crypto from 'crypto';
+
+export interface AutomationExecutionLog {
+  id: string;
+  workspaceId: string;
+  ruleId: string;
+  ruleName: string;
+  triggeredBy: string;
+  time: string;
+  duration: string;
+  status: 'SUCCESS' | 'FAILED';
+  errorDetail?: string;
+}
 
 export interface AutomationRule {
   id: string;
@@ -27,8 +39,18 @@ export interface WebhookDeliveryPayload {
 @Injectable()
 export class AutomationEngineService {
   private readonly logger = new Logger(AutomationEngineService.name);
+  private readonly executionLogs = new Map<string, AutomationExecutionLog[]>();
 
   constructor(private readonly prisma: PrismaService) {}
+
+  private appendExecutionLog(log: AutomationExecutionLog) {
+    const existing = this.executionLogs.get(log.workspaceId) || [];
+    this.executionLogs.set(log.workspaceId, [log, ...existing].slice(0, 100));
+  }
+
+  async listLogs(workspaceId: string): Promise<AutomationExecutionLog[]> {
+    return this.executionLogs.get(workspaceId) || [];
+  }
 
   /**
    * Create an automation rule for workspace
@@ -41,6 +63,27 @@ export class AutomationEngineService {
         status: 'ACTIVE',
         conditions: data.conditions || [],
         actions: data.actions || [],
+      },
+    });
+  }
+
+  /**
+   * Update an existing automation rule
+   */
+  async updateRule(
+    ruleId: string,
+    data: { triggerEvent?: string; conditions?: any; actions?: any; status?: string },
+  ) {
+    const existing = await this.prisma.automationRule.findUnique({ where: { id: ruleId } });
+    if (!existing) throw new NotFoundException('Automation rule not found');
+
+    return this.prisma.automationRule.update({
+      where: { id: ruleId },
+      data: {
+        ...(data.triggerEvent !== undefined ? { triggerEvent: data.triggerEvent } : {}),
+        ...(data.conditions !== undefined ? { conditions: data.conditions } : {}),
+        ...(data.actions !== undefined ? { actions: data.actions } : {}),
+        ...(data.status !== undefined ? { status: data.status } : {}),
       },
     });
   }
@@ -62,7 +105,7 @@ export class AutomationEngineService {
     const rule = await this.prisma.automationRule.findUnique({
       where: { id: ruleId },
     });
-    if (!rule) throw new Error('Automation rule not found');
+    if (!rule) throw new NotFoundException('Automation rule not found');
 
     const nextStatus = rule.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
     return this.prisma.automationRule.update({
@@ -75,6 +118,8 @@ export class AutomationEngineService {
    * Delete automation rule
    */
   async deleteRule(ruleId: string) {
+    const existing = await this.prisma.automationRule.findUnique({ where: { id: ruleId } });
+    if (!existing) throw new NotFoundException('Automation rule not found');
     return this.prisma.automationRule.delete({
       where: { id: ruleId },
     });
@@ -85,9 +130,9 @@ export class AutomationEngineService {
    */
   async evaluateEvent(workspaceId: string, eventName: string, eventData: Record<string, any>) {
     this.logger.debug(`Evaluating event '${eventName}' for workspace: ${workspaceId}`);
+    const matchedLogs: AutomationExecutionLog[] = [];
 
     try {
-      // Find active automation rules matching the trigger event
       const rules = await this.prisma.automationRule.findMany({
         where: {
           workspaceId,
@@ -100,12 +145,36 @@ export class AutomationEngineService {
         const matches = this.evaluateConditions(rule.conditions as any, eventData);
         if (matches) {
           this.logger.log(`Automation Rule [${rule.id}] triggered for event '${eventName}'`);
-          await this.executeActions(workspaceId, rule.actions as any, eventData);
+          const start = Date.now();
+          const actions = (rule.actions as Array<{ type: string; config?: Record<string, any> }>) || [];
+          const ruleName =
+            actions[0]?.config?.ruleName ||
+            rule.triggerEvent.split('.').slice(-2).join(' ');
+          const result = await this.executeActions(workspaceId, actions, {
+            ...eventData,
+            event: eventName,
+          });
+          const elapsed = `${Math.max(1, Date.now() - start)} ms`;
+          const log: AutomationExecutionLog = {
+            id: crypto.randomUUID(),
+            workspaceId,
+            ruleId: rule.id,
+            ruleName,
+            triggeredBy: eventData?.source || `Event: ${eventName}`,
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+            duration: elapsed,
+            status: result.success ? 'SUCCESS' : 'FAILED',
+            ...(result.error ? { errorDetail: result.error } : {}),
+          };
+          this.appendExecutionLog(log);
+          matchedLogs.push(log);
         }
       }
     } catch (error: any) {
       this.logger.warn(`Automation evaluation error: ${error.message}`);
     }
+
+    return matchedLogs;
   }
 
   private evaluateConditions(
@@ -133,14 +202,30 @@ export class AutomationEngineService {
 
   private async executeActions(
     workspaceId: string,
-    actions: Array<{ type: string; config: Record<string, any> }>,
+    actions: Array<{ type: string; config?: Record<string, any> }>,
     eventData: Record<string, any>,
-  ) {
+  ): Promise<{ success: boolean; error?: string }> {
     for (const action of actions) {
-      if (action.type === 'WEBHOOK_DISPATCH') {
-        await this.dispatchWebhook(workspaceId, action.config.targetUrl, action.config.secretKey, eventData);
+      if (action.type === 'WEBHOOK_DISPATCH' || action.type === 'WEBHOOK') {
+        const targetUrl = action.config?.targetUrl || action.config?.url;
+        if (!targetUrl) {
+          return { success: false, error: 'Missing webhook targetUrl.' };
+        }
+        const res = await this.dispatchWebhook(
+          workspaceId,
+          targetUrl,
+          action.config?.secretKey || '',
+          eventData,
+        );
+        if (!res.success) {
+          return {
+            success: false,
+            error: res.error || `Webhook returned HTTP ${res.statusCode}`,
+          };
+        }
       }
     }
+    return { success: true };
   }
 
   /**

@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, Headers, BadRequestException } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Body, Param, Res, Headers, BadRequestException } from '@nestjs/common';
 import { BillingService } from './billing.service';
 
 @Controller('api/v1/billing')
@@ -9,6 +9,48 @@ export class BillingController {
   async getEntitlements(@Headers('x-organization-id') organizationId: string) {
     if (!organizationId) throw new BadRequestException('x-organization-id header required');
     return this.billingService.getEntitlements(organizationId);
+  }
+
+  @Post('upgrade')
+  async upgradePlan(
+    @Headers('x-organization-id') organizationId: string,
+    @Body() body: { targetTier: 'FREE' | 'STARTER' | 'PRO' | 'ENTERPRISE' },
+  ) {
+    if (!organizationId) throw new BadRequestException('x-organization-id header required');
+    return this.billingService.upgradePlan(organizationId, body.targetTier || 'PRO');
+  }
+
+  @Post('cancel')
+  async cancelSubscription(@Headers('x-organization-id') organizationId: string) {
+    if (!organizationId) throw new BadRequestException('x-organization-id header required');
+    return this.billingService.cancelSubscription(organizationId);
+  }
+
+  @Patch('account')
+  async updateAccount(
+    @Headers('x-organization-id') organizationId: string,
+    @Body() body: { billingEmail: string },
+  ) {
+    if (!organizationId) throw new BadRequestException('x-organization-id header required');
+    if (!body.billingEmail?.trim()) throw new BadRequestException('billingEmail is required');
+    return this.billingService.updateBillingAccount(organizationId, body.billingEmail);
+  }
+
+  @Get('invoices/:id/receipt')
+  async downloadInvoiceReceipt(@Param('id') invoiceId: string, @Res() res: any) {
+    const inv = await this.billingService.getInvoiceReceipt(invoiceId);
+    const lines = [
+      `KAVENTRA INVOICE RECEIPT`,
+      `========================`,
+      `Invoice Number : ${inv.invoiceNumber}`,
+      `Status         : ${inv.status}`,
+      `Amount Paid    : ${inv.currency} ${Number(inv.amountPaid).toFixed(2)}`,
+      `Billing Email  : ${inv.billingAccount?.billingEmail || 'N/A'}`,
+      `Date           : ${new Date(inv.paidAt || inv.createdAt).toISOString().split('T')[0]}`,
+    ].join('\n');
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${inv.invoiceNumber}.txt"`);
+    res.send(lines);
   }
 
   @Post('checkout')
