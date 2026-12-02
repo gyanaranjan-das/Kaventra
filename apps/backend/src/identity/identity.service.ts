@@ -195,6 +195,36 @@ export class IdentityService {
   }
 
   /**
+   * Resolves a raw session token to an active user session.
+   */
+  async resolveSession(rawToken?: string) {
+    if (!rawToken) return { authenticated: false, session: null, user: null };
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const session = await this.prisma.session.findFirst({
+      where: { verifierHash: tokenHash },
+    });
+    if (!session || session.revokedAt || session.expiresAt < new Date()) {
+      return { authenticated: false, session: null, user: null };
+    }
+    const user = await this.prisma.user.findUnique({
+      where: { id: session.userId },
+      include: { emails: { where: { isPrimary: true }, take: 1 } },
+    });
+    if (!user) {
+      return { authenticated: false, session: null, user: null };
+    }
+    return {
+      authenticated: true,
+      session: { id: session.id, expiresAt: session.expiresAt },
+      user: {
+        id: user.id,
+        displayName: user.displayName,
+        email: user.emails[0]?.email || '',
+      },
+    };
+  }
+
+  /**
    * Flow 1: Generate WebAuthn passkey registration challenge
    */
   async generatePasskeyRegisterOptions(userId: string) {

@@ -19,7 +19,7 @@ import { SettingsView } from '@/components/settings-view';
 import { ProfileView } from '@/components/profile-view';
 import { applyAppearancePreferences, loadPersonalSettings } from '@/lib/personal-preferences';
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '${API_BASE_URL}';
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const PORTAL_URL = process.env.NEXT_PUBLIC_PORTAL_URL || 'http://localhost:3001';
 const ADMIN_URL = process.env.NEXT_PUBLIC_ADMIN_URL || 'http://localhost:3002';
 

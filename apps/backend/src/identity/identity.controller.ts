@@ -13,11 +13,15 @@ export class IdentityController {
   @ApiOperation({ summary: 'Resolve the current authenticated session' })
   @ApiResponse({ status: 200, description: 'Session resolved' })
   async getCurrentSession(@Req() req: Request) {
-    const sessionToken = req.cookies?.['tavryqo_session'] || (req.headers['authorization'] as string)?.replace('Bearer ', '');
-    return {
-      authenticated: !!sessionToken,
-      session: sessionToken ? { valid: true } : null,
-    };
+    let sessionToken: string | undefined = req.cookies?.['tavryqo_session'];
+    if (!sessionToken && req.headers.cookie) {
+      const match = req.headers.cookie.match(/tavryqo_session=([^;]+)/);
+      if (match) sessionToken = decodeURIComponent(match[1]);
+    }
+    if (!sessionToken && req.headers['authorization']) {
+      sessionToken = (req.headers['authorization'] as string).replace(/^Bearer\s+/i, '');
+    }
+    return this.identityService.resolveSession(sessionToken);
   }
 
   @Post('register')
