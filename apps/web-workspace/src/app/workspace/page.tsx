@@ -45,6 +45,7 @@ interface ChatMessage {
   id: string;
   senderUserId: string;
   content: string;
+  attachments?: any[];
   createdAt: string;
 }
 
@@ -313,6 +314,7 @@ export default function WorkspaceHomePage() {
 
   // Chat State
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [chatChannels, setChatChannels] = useState<Array<{ id: string; name: string; topic?: string | null; isPrivate?: boolean }>>([]);
   const [defaultChannelId, setDefaultChannelId] = useState<string>('');
 
   // Vault State
@@ -364,10 +366,25 @@ export default function WorkspaceHomePage() {
     }
   };
 
+  const loadChannelMessages = async (channelId: string) => {
+    if (!channelId) return;
+    try {
+      const msgRes = await fetch(`${API_BASE_URL}/api/v1/collaboration/channels/${channelId}/messages`, {
+        credentials: 'include',
+      });
+      if (!msgRes.ok) return;
+      const msgData = await msgRes.json();
+      if (Array.isArray(msgData)) setMessages(msgData);
+    } catch (e) {
+      console.warn('Message load error:', e);
+    }
+  };
+
   // Hydrate chat channels
   const loadChat = async () => {
     try {
       const chRes = await fetch(`${API_BASE_URL}/api/v1/collaboration/channels`, {
+        credentials: 'include',
         headers: { 'x-workspace-id': workspaceId },
       });
       if (!chRes.ok) return;
@@ -375,8 +392,9 @@ export default function WorkspaceHomePage() {
       if (!Array.isArray(channels) || channels.length === 0) {
         const createRes = await fetch(`${API_BASE_URL}/api/v1/collaboration/channels`, {
           method: 'POST',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json', 'x-workspace-id': workspaceId },
-          body: JSON.stringify({ name: 'general', topic: 'Main engineering coordination' }),
+          body: JSON.stringify({ name: 'general', topic: 'Main workspace coordination' }),
         });
         if (!createRes.ok) return;
         const newCh = await createRes.json();
@@ -384,16 +402,24 @@ export default function WorkspaceHomePage() {
       }
 
       if (channels.length > 0) {
-        setDefaultChannelId(channels[0].id);
-        const msgRes = await fetch(`${API_BASE_URL}/api/v1/collaboration/channels/${channels[0].id}/messages`);
-        if (!msgRes.ok) return;
-        const msgData = await msgRes.json();
-        if (Array.isArray(msgData)) setMessages(msgData);
+        setChatChannels(channels);
+        const targetId = defaultChannelId || channels[0].id;
+        setDefaultChannelId(targetId);
+        await loadChannelMessages(targetId);
       }
     } catch (e) {
       console.warn('Chat load error:', e);
     }
   };
+
+  useEffect(() => {
+    if (activeTab !== 'chat' || !defaultChannelId) return;
+    loadChannelMessages(defaultChannelId);
+    const id = window.setInterval(() => {
+      loadChannelMessages(defaultChannelId);
+    }, 4000);
+    return () => window.clearInterval(id);
+  }, [activeTab, defaultChannelId]);
 
   // Hydrate Vault Files
   const loadFiles = async () => {

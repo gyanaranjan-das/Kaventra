@@ -1,7 +1,20 @@
-import { Controller, Get, Post, Body, Param, Headers, Query, BadRequestException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Headers,
+  Query,
+  Req,
+  BadRequestException,
+  UseGuards,
+} from '@nestjs/common';
 import { CollaborationService, CreateChannelDto, PostMessageDto } from './collaboration.service';
+import { SessionAuthGuard } from '../common/guards/session-auth.guard';
 
 @Controller('api/v1/collaboration')
+@UseGuards(SessionAuthGuard)
 export class CollaborationController {
   constructor(private readonly collaborationService: CollaborationService) {}
 
@@ -34,9 +47,9 @@ export class CollaborationController {
   @Post('channels/:id/messages')
   async postMessage(
     @Param('id') channelId: string,
-    @Headers('x-user-id') userId: string,
+    @Req() req: any,
     @Body() dto: PostMessageDto,
   ) {
-    return this.collaborationService.postMessage(channelId, userId || '810dac41-488b-4168-9909-d5326672a839', dto);
+    return this.collaborationService.postMessage(channelId, req.user.id, dto);
   }
 }
