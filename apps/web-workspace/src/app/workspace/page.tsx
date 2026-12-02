@@ -2013,8 +2013,13 @@ export default function WorkspaceHomePage() {
         {activeTab === 'settings' && (
           <div className="p-6">
             <SettingsView
-              workspaceId={`ws-${activeWorkspaceName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+              organizationId={orgId}
+              workspaceId={workspaceId}
               workspaceName={activeWorkspaceName}
+              apiBaseUrl={API_BASE_URL}
+              onOrganizationUpdated={(_orgName, wsName) => {
+                if (wsName) setActiveWorkspaceName(wsName);
+              }}
               isAdmin={
                 userRoles.includes('ORGANIZATION_OWNER') ||
                 userRoles.includes('WORKSPACE_ADMIN')

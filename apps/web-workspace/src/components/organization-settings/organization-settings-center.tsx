@@ -45,8 +45,11 @@ import {
 
 interface OrganizationSettingsCenterProps {
   isAdmin?: boolean;
+  organizationId?: string;
   workspaceId?: string;
   workspaceName?: string;
+  apiBaseUrl?: string;
+  onOrganizationUpdated?: (orgName: string, wsName: string) => void;
   onNavigateTab?: (tab: 'team' | 'security') => void;
 }
 
@@ -183,8 +186,11 @@ function computeWorkingHoursLabel(start: string, end: string, daysCount: number)
 
 export function OrganizationSettingsCenter({
   isAdmin = true,
+  organizationId,
   workspaceId = 'ws-acme-core',
   workspaceName = 'Acme Core Studio',
+  apiBaseUrl = 'http://localhost:4000',
+  onOrganizationUpdated,
   onNavigateTab,
 }: OrganizationSettingsCenterProps) {
   const [savedState, setSavedState] = useState<OrganizationSettingsState>(
@@ -223,6 +229,47 @@ export function OrganizationSettingsCenter({
     setSavedState(loaded);
     setDraft(loaded);
 
+    if (!organizationId) return;
+    let active = true;
+    fetch(`${apiBaseUrl}/api/v1/organizations/${organizationId}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json?.data) return;
+        const org = json.data;
+        const matchedWs = (org.workspaces || []).find((w: any) => w.id === workspaceId) || org.workspaces?.[0];
+        setSavedState((prev) => {
+          const next: OrganizationSettingsState = {
+            ...prev,
+            general: {
+              ...prev.general,
+              name: org.name || prev.general.name,
+              description: org.description ?? prev.general.description,
+              organizationId: org.id || prev.general.organizationId,
+              createdAt: org.createdAt ? String(org.createdAt).slice(0, 10) : prev.general.createdAt,
+              status: org.organizationStatus === 'ACTIVE' ? 'Active' : prev.general.status,
+            },
+            workspaces: matchedWs
+              ? {
+                  ...prev.workspaces,
+                  [workspaceId]: {
+                    ...(prev.workspaces[workspaceId] || createDefaultWorkspaceConfig(workspaceId, matchedWs.name)),
+                    details: {
+                      ...(prev.workspaces[workspaceId]?.details ||
+                        createDefaultWorkspaceConfig(workspaceId, matchedWs.name).details),
+                      id: matchedWs.id,
+                      name: matchedWs.name || workspaceName,
+                      status: matchedWs.workspaceStatus === 'ARCHIVED' ? 'Archived' : 'Active',
+                    },
+                  },
+                }
+              : prev.workspaces,
+          };
+          setDraft(next);
+          return next;
+        });
+      })
+      .catch(() => {});
+
     const params = new URLSearchParams(window.location.search);
     const sectionParam = params.get('section');
     if (isValidCategory(sectionParam)) {
@@ -236,8 +283,11 @@ export function OrganizationSettingsCenter({
     };
 
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, [workspaceId, workspaceName]);
+    return () => {
+      active = false;
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [organizationId, workspaceId, workspaceName, apiBaseUrl]);
 
   const activeWorkspace = useMemo(() => {
     return (
@@ -322,7 +372,7 @@ export function OrganizationSettingsCenter({
     setDeleteConfirmOpen(false);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setValidationError(null);
     if (activeCategory === 'general') {
       if (!draft.general.name.trim()) {
@@ -356,6 +406,28 @@ export function OrganizationSettingsCenter({
     setSaveStatus('saving');
     try {
       saveOrganizationSettings(draft);
+      if (organizationId) {
+        await fetch(`${apiBaseUrl}/api/v1/organizations/${organizationId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: draft.general.name,
+            description: draft.general.description,
+          }),
+        });
+        const wsDetails = draft.workspaces[workspaceId]?.details;
+        if (wsDetails && workspaceId && !workspaceId.startsWith('ws-')) {
+          await fetch(`${apiBaseUrl}/api/v1/organizations/${organizationId}/workspaces/${workspaceId}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: wsDetails.name,
+              workspaceStatus: wsDetails.status === 'Archived' ? 'ARCHIVED' : 'ACTIVE',
+            }),
+          });
+        }
+        onOrganizationUpdated?.(draft.general.name, wsDetails?.name || workspaceName);
+      }
       setSavedState(draft);
       setSaveStatus('saved');
       window.setTimeout(() => {
@@ -2225,9 +2297,23 @@ export function OrganizationSettingsCenter({
                     </select>
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
+                        if (organizationId) {
+                          const res = await fetch(`${apiBaseUrl}/api/v1/organizations/${organizationId}/export`);
+                          if (res.ok) {
+                            const blob = await res.blob();
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = `kaventra-org-${organizationId.slice(0, 8)}-export.json`;
+                            document.body.appendChild(a);
+                            a.click();
+                            a.remove();
+                            URL.revokeObjectURL(url);
+                          }
+                        }
                         setExportNotice(
-                          `Prepared ${draft.dataGovernance.exportFormat} export bundle for ${draft.general.name}.`
+                          `Exported ${draft.dataGovernance.exportFormat} bundle for ${draft.general.name}.`
                         );
                         setExportHistory((prev) => [
                           {
@@ -2235,7 +2321,7 @@ export function OrganizationSettingsCenter({
                             type: draft.dataGovernance.exportFormat,
                             requestedAt: new Date().toISOString().slice(0, 10),
                             status: 'Completed',
-                            requestedBy: 'Gyanaranjan Das',
+                            requestedBy: 'Workspace Admin',
                             expiresAt: '30 days',
                           },
                           ...prev,
