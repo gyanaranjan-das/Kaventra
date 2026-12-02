@@ -1318,15 +1318,17 @@ export default function WorkspaceHomePage() {
           <div className="p-6">
             <TeamChatView
               backendMessages={messages}
+              currentUser={sessionUser}
               onSendBackendMessage={async (content: string) => {
                 if (!defaultChannelId) return;
                 try {
                   const res = await fetch(`${API_BASE_URL}/api/v1/collaboration/channels/${defaultChannelId}/messages`, {
                     method: 'POST',
+                    credentials: 'include',
                     headers: {
                       'Content-Type': 'application/json',
                       'x-workspace-id': workspaceId,
-                      'x-user-id': '810dac41-488b-4168-9909-d5326672a839',
+                      ...(sessionUser?.id ? { 'x-user-id': sessionUser.id } : {}),
                     },
                     body: JSON.stringify({ content }),
                   });

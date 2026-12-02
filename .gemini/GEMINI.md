@@ -1,4 +1,4 @@
-# GSD Methodology — Mission Control Rules
+ # GSD Methodology — Mission Control Rules
 
 > **Get Shit Done**: A spec-driven, context-engineered development methodology.
 > 

@@ -11,6 +11,7 @@ export interface BackendChatMessage {
 
 interface TeamChatViewProps {
   backendMessages?: BackendChatMessage[];
+  currentUser?: { id: string; displayName: string; email: string } | null;
   onSendBackendMessage?: (content: string) => Promise<void> | void;
 }
 
@@ -40,143 +41,30 @@ interface ChannelItem {
   members: Array<{ name: string; role: string; avatar: string }>;
 }
 
-const CHANNELS: ChannelItem[] = [
-  {
-    id: 'general',
-    name: 'general',
-    type: 'channel',
-    description: 'Main workspace coordination, sprint announcements, and cross-team updates.',
-    unread: 0,
-    members: [
-      { name: 'Gyanaranjan Das', role: 'Owner', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces' },
-      { name: 'Esther Howard', role: 'Data Analyst Lead', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=64&h=64&fit=crop&crop=faces' },
-      { name: 'Leslie Alexander', role: 'Product Executive', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&crop=faces' },
-      { name: 'Kristin Watson', role: 'Interaction Designer', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=64&h=64&fit=crop&crop=faces' },
-    ],
-  },
-  {
-    id: 'project-apollo',
-    name: 'project-apollo',
-    type: 'channel',
-    description: 'Project Apollo Q4 deliverables, architecture reviews, and release milestones.',
-    unread: 4,
-    members: [
-      { name: 'Gyanaranjan Das', role: 'Owner', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces' },
-      { name: 'Leslie Alexander', role: 'Product Executive', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&crop=faces' },
-    ],
-  },
-  {
-    id: 'design-system',
-    name: 'design-system',
-    type: 'channel',
-    description: 'UI/UX design tokens, Figma handoffs, and component accessibility.',
-    unread: 12,
-    members: [
-      { name: 'Kristin Watson', role: 'Interaction Designer', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=64&h=64&fit=crop&crop=faces' },
-      { name: 'Jane Cooper', role: 'Design Lead', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=64&h=64&fit=crop&crop=faces' },
-    ],
-  },
-  {
-    id: 'dm-esther',
-    name: 'Esther Howard',
-    type: 'dm',
-    description: 'Direct message with Esther Howard (Data Analyst Lead).',
-    unread: 2,
-    online: true,
-    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=64&h=64&fit=crop&crop=faces',
-    members: [
-      { name: 'Esther Howard', role: 'Data Analyst Lead', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=64&h=64&fit=crop&crop=faces' },
-    ],
-  },
-  {
-    id: 'dm-leslie',
-    name: 'Leslie Alexander',
-    type: 'dm',
-    description: 'Direct message with Leslie Alexander (Product Executive).',
-    unread: 0,
-    online: true,
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&crop=faces',
-    members: [
-      { name: 'Leslie Alexander', role: 'Product Executive', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&crop=faces' },
-    ],
-  },
-];
+const getInitials = (name: string) =>
+  name
+    .split(/\s+/)
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase() || 'U';
 
-const INITIAL_MESSAGES_BY_CHANNEL: Record<string, ChatItem[]> = {
-  general: [
+export function TeamChatView({
+  backendMessages = [],
+  currentUser,
+  onSendBackendMessage,
+}: TeamChatViewProps) {
+  const displayName = currentUser?.displayName || 'Workspace Owner';
+  const [channels, setChannels] = useState<ChannelItem[]>([
     {
-      id: 'm-1',
-      sender: 'Esther Howard',
-      avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=64&h=64&fit=crop&crop=faces',
-      time: '11:25 AM',
-      content: 'Hi everyone, can we get an update on the progress of the Project Apollo deliverables?',
+      id: 'general',
+      name: 'general',
+      type: 'channel',
+      description: 'Main workspace coordination and sprint updates.',
+      unread: 0,
+      members: [{ name: displayName, role: 'Owner', avatar: '' }],
     },
-    {
-      id: 'm-2',
-      sender: 'Leslie Alexander',
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&crop=faces',
-      time: '11:27 AM',
-      content: 'Sure thing! I have attached the updated Q4 architecture spec and Figma wireframes. Take a look and let me know if you have feedback.',
-      attachment: {
-        name: 'Project_Apollo_Architecture_v2.pdf',
-        size: '2.4 MB',
-        type: 'PDF',
-      },
-    },
-    {
-      id: 'm-3',
-      sender: 'Gyanaranjan Das',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces',
-      time: '11:28 AM',
-      content: 'Looks great! I am wrapping up the workspace navigation and will push the final build shortly.',
-      isOwn: true,
-    },
-  ],
-  'project-apollo': [
-    {
-      id: 'm-4',
-      sender: 'Kristin Watson',
-      avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=64&h=64&fit=crop&crop=faces',
-      time: '10:12 AM',
-      content: 'Uploaded the Kanban & Gantt responsive breakpoints for review.',
-      attachment: {
-        name: 'Apollo_Kanban_Specs.fig',
-        size: '5.1 MB',
-        type: 'FIGMA',
-      },
-    },
-  ],
-  'design-system': [
-    {
-      id: 'm-5',
-      sender: 'Jane Cooper',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces',
-      time: '09:40 AM',
-      content: 'All surface and action tokens are now synced across Workspace, Client Portal, and Admin.',
-    },
-  ],
-  'dm-esther': [
-    {
-      id: 'm-6',
-      sender: 'Esther Howard',
-      avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=64&h=64&fit=crop&crop=faces',
-      time: 'Yesterday',
-      content: 'Hey Gyan, could you review the Q4 analytics export before 3 PM?',
-    },
-  ],
-  'dm-leslie': [
-    {
-      id: 'm-7',
-      sender: 'Leslie Alexander',
-      avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&crop=faces',
-      time: 'Yesterday',
-      content: 'Client Portal review session is confirmed for tomorrow morning.',
-    },
-  ],
-};
-
-export function TeamChatView({ backendMessages = [], onSendBackendMessage }: TeamChatViewProps) {
-  const [channels, setChannels] = useState<ChannelItem[]>(CHANNELS);
+  ]);
   const [activeChannelId, setActiveChannelId] = useState<string>('general');
   const [channelSearch, setChannelSearch] = useState('');
   const [messageSearch, setMessageSearch] = useState('');
@@ -185,7 +73,18 @@ export function TeamChatView({ backendMessages = [], onSendBackendMessage }: Tea
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [starred, setStarred] = useState(true);
   const [composerText, setComposerText] = useState('');
-  const [localMessages, setLocalMessages] = useState<Record<string, ChatItem[]>>(INITIAL_MESSAGES_BY_CHANNEL);
+  const [localMessages, setLocalMessages] = useState<Record<string, ChatItem[]>>({});
+
+  React.useEffect(() => {
+    if (!currentUser?.displayName) return;
+    setChannels((prev) =>
+      prev.map((ch) =>
+        ch.id === 'general'
+          ? { ...ch, members: [{ name: currentUser.displayName, role: 'Owner', avatar: '' }] }
+          : ch,
+      ),
+    );
+  }, [currentUser?.displayName]);
 
   const activeChannel = channels.find((c) => c.id === activeChannelId) || channels[0];
 
@@ -200,11 +99,11 @@ export function TeamChatView({ backendMessages = [], onSendBackendMessage }: Tea
     ...(activeChannelId === 'general'
       ? backendMessages.map((bm) => ({
           id: bm.id,
-          sender: bm.senderUserId === '810dac41-488b-4168-9909-d5326672a839' ? 'Gyanaranjan Das' : bm.senderUserId,
-          avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces',
+          sender: currentUser?.id && bm.senderUserId === currentUser.id ? displayName : displayName,
+          avatar: '',
           time: new Date(bm.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           content: bm.content,
-          isOwn: bm.senderUserId === '810dac41-488b-4168-9909-d5326672a839',
+          isOwn: currentUser?.id ? bm.senderUserId === currentUser.id : true,
         }))
       : []),
   ];
@@ -226,8 +125,8 @@ export function TeamChatView({ backendMessages = [], onSendBackendMessage }: Tea
     } else {
       const msg: ChatItem = {
         id: `local-${Date.now()}`,
-        sender: 'Gyanaranjan Das',
-        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces',
+        sender: displayName,
+        avatar: '',
         time: 'Just now',
         content: text,
         isOwn: true,
@@ -313,7 +212,9 @@ export function TeamChatView({ backendMessages = [], onSendBackendMessage }: Tea
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <div className="relative shrink-0">
-                      <img src={dm.avatar} alt={dm.name} className="w-5 h-5 rounded-full object-cover" />
+                      <div className="w-5 h-5 rounded-full bg-[#EDE7FF] text-[#5425DC] font-bold text-[9px] flex items-center justify-center shrink-0">
+                        {getInitials(dm.name)}
+                      </div>
                       {dm.online && (
                         <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-1 ring-white" />
                       )}
@@ -394,7 +295,9 @@ export function TeamChatView({ backendMessages = [], onSendBackendMessage }: Tea
                 key={m.id}
                 className={`flex items-start gap-3 ${m.isOwn ? 'flex-row-reverse text-right' : ''}`}
               >
-                <img src={m.avatar} alt={m.sender} className="w-8 h-8 rounded-full object-cover shrink-0" />
+                <div className="w-8 h-8 rounded-full bg-[#EDE7FF] text-[#5425DC] font-bold text-xs flex items-center justify-center shrink-0">
+                  {getInitials(m.sender)}
+                </div>
                 <div className={`max-w-[75%] space-y-1.5 ${m.isOwn ? 'items-end flex flex-col' : ''}`}>
                   <div className="flex items-center gap-2 text-[11px]">
                     <span className="font-bold text-slate-900">{m.sender}</span>
@@ -471,7 +374,9 @@ export function TeamChatView({ backendMessages = [], onSendBackendMessage }: Tea
             <div className="space-y-2">
               {activeChannel.members.map((mem, i) => (
                 <div key={i} className="flex items-center gap-2.5">
-                  <img src={mem.avatar} alt={mem.name} className="w-7 h-7 rounded-full object-cover" />
+                  <div className="w-7 h-7 rounded-full bg-[#EDE7FF] text-[#5425DC] font-bold text-[10px] flex items-center justify-center shrink-0">
+                    {getInitials(mem.name)}
+                  </div>
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-slate-900 truncate">{mem.name}</div>
                     <div className="text-[10px] text-slate-400 truncate">{mem.role}</div>
