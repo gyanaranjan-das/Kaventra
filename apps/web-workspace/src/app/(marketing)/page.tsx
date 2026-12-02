@@ -4,6 +4,10 @@ import { ArrowRight } from 'lucide-react';
 import { DeliveryThreadHero } from '@/components/delivery-thread-hero';
 import { EditorialMotionSections } from '@/components/editorial-motion-sections';
 import {
+  ScrollytellingLifecycleSection,
+  TelemetryNumberBand,
+} from '@/components/scrollytelling-lifecycle';
+import {
   CompetitiveComparisonSection,
   HomepagePricingSection,
   MidPageConversionHook,
@@ -18,6 +22,8 @@ export default function HomePage() {
     <div className="bg-white">
       <DeliveryThreadHero />
       <EditorialMotionSections />
+      <TelemetryNumberBand />
+      <ScrollytellingLifecycleSection />
       <ObsidianEngineeringBand />
       <CompetitiveComparisonSection />
       <TemplatesShowcaseSection />

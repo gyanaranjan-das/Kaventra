@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
-  ArrowRight,
   Check,
   Command,
   Eye,
@@ -12,9 +11,8 @@ import {
   FileCheck2,
   Lock,
   ShieldCheck,
-  Terminal,
 } from 'lucide-react';
-import { CONNECTED_APPS } from '@/content/site';
+import { MaskedTextReveal, ScrollFadeBand } from './motion-primitives';
 
 const ARCHITECTURE_SPECS = [
   'PostgreSQL RLS Tenancy',
@@ -66,6 +64,8 @@ const SURFACE_PREVIEWS = [
     label: 'Organization Workspace',
     url: 'app.kaventra.com/workspace',
     badge: 'Internal Execution',
+    description:
+      'Manage projects, workspaces, teams, tasks, automations, and internal delivery workflows.',
     rows: [
       { title: 'Sprint Board · Kanban & DAG Subtasks', tag: 'Realtime' },
       { title: 'Resource Capacity · Workload Heatmaps', tag: 'Live' },
@@ -77,21 +77,12 @@ const SURFACE_PREVIEWS = [
     label: 'Client Portal',
     url: 'portal.kaventra.com/acme-co',
     badge: 'External Reviewers',
+    description:
+      'Give external clients an organization-branded view of approved projects, milestones, and deliverables.',
     rows: [
       { title: 'Deliverable Snapshot · Ready for Client Approval', tag: 'Immutable' },
       { title: 'Milestone Progress · Client-Safe Projection', tag: 'Zero-Leak' },
       { title: 'Portal Discussion · Scoped Stakeholder Threads', tag: 'Isolated' },
-    ],
-  },
-  {
-    id: 'admin',
-    label: 'Platform Administration',
-    url: 'admin.kaventra.com',
-    badge: 'Operator Plane',
-    rows: [
-      { title: 'Tenant Directory · Organization Plan Governance', tag: 'Active' },
-      { title: 'Support Grant · Time-Bounded Dual-Custody Access', tag: '120m Max' },
-      { title: 'Audit Trail · Immutable Compliance Event Log', tag: 'Verified' },
     ],
   },
 ];
@@ -137,15 +128,18 @@ export function EditorialMotionSections() {
       </section>
 
       {/* Asymmetric Hairline Bento — Product as the Graphic */}
-      <section id="platform-overview" className="border-b border-[#E6E8EF] bg-[#FCFBFA] py-20">
-        <div className="mx-auto w-full max-w-[1640px] px-4 sm:px-8 lg:px-[4.2vw]">
+      <section id="platform-overview" className="border-b border-[#E6E8EF] bg-[#FCFBFA] py-24">
+        <ScrollFadeBand className="mx-auto w-full max-w-[1640px] px-4 sm:px-8 lg:px-[4.2vw]">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div className="max-w-2xl">
               <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#7042F5]">
                 Unified Data Model
               </p>
               <h2 className="mt-2 text-3xl font-bold tracking-[-0.03em] text-[#17192B] sm:text-4xl">
-                Internal execution and client delivery, separated by policy—not spreadsheets.
+                <MaskedTextReveal
+                  text="Internal execution and client delivery, separated by policy—not spreadsheets."
+                  highlightWords={['policy—not', 'client']}
+                />
               </h2>
             </div>
             <Link href="/features" className="text-sm font-semibold text-[#7042F5] hover:underline">
@@ -304,29 +298,29 @@ export function EditorialMotionSections() {
               </div>
             </div>
           </div>
-        </div>
+        </ScrollFadeBand>
       </section>
 
-      {/* Three Connected Surfaces — Browser-Framed Stage */}
+      {/* Two Customer Surfaces — Browser-Framed Stage */}
       <section className="border-b border-[#E6E8EF] bg-white py-20">
         <div className="mx-auto w-full max-w-[1640px] px-4 sm:px-8 lg:px-[4.2vw]">
           <div className="max-w-2xl">
             <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#7042F5]">
-              Three Isolated Surfaces
+              Workspace & Client Portal
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-[-0.03em] text-[#17192B] sm:text-4xl">
-              One backend. Zero cross-surface leakage.
+              Internal execution and client review, cleanly separated.
             </h2>
           </div>
 
           <div className="mt-10 grid items-start gap-8 lg:grid-cols-12">
             {/* Selectable Surface List */}
             <div className="divide-y divide-[#E6E8EF] border border-[#E6E8EF] bg-white lg:col-span-5">
-              {CONNECTED_APPS.map((app, index) => {
+              {SURFACE_PREVIEWS.map((app, index) => {
                 const isSelected = selectedSurface === index;
                 return (
                   <button
-                    key={app.title}
+                    key={app.id}
                     type="button"
                     onClick={() => setSelectedSurface(index)}
                     className={`relative w-full p-5 text-left transition ${
@@ -344,7 +338,7 @@ export function EditorialMotionSections() {
                       <span className="font-mono font-semibold text-[#7042F5]">0{index + 1}</span>
                       <span className="font-mono text-[11px] text-[#667085]">{app.badge}</span>
                     </div>
-                    <h3 className="mt-1.5 text-base font-bold text-[#17192B]">{app.title}</h3>
+                    <h3 className="mt-1.5 text-base font-bold text-[#17192B]">{app.label}</h3>
                     <p className="mt-1 text-sm text-[#667085]">{app.description}</p>
                   </button>
                 );
@@ -540,18 +534,6 @@ export function EditorialMotionSections() {
                           >
                             Request Changes
                           </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {activePreview.id === 'admin' && (
-                      <div className="border border-[#E6E8EF] bg-[#17192B] p-4 font-mono text-xs text-slate-200">
-                        <div className="flex items-center gap-2 text-[#A78BFA]">
-                          <Terminal className="h-3.5 w-3.5" />
-                          <span>support_grant_issued · dual-custody · ttl=120m</span>
-                        </div>
-                        <div className="mt-2 text-[11px] text-slate-400">
-                          Every operator action is scoped to an explicit tenant grant and logged immutably.
                         </div>
                       </div>
                     )}

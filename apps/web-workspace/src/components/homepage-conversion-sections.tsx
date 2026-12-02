@@ -16,6 +16,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { SITE_CONFIG, TEMPLATES_CATALOG } from '@/content/site';
+import { AnimatedCounter, MaskedTextReveal, ScrollFadeBand } from './motion-primitives';
 
 interface AutomationPreset {
   id: string;
@@ -167,14 +168,14 @@ export function ObsidianEngineeringBand() {
 
   return (
     <section className="border-b border-white/10 bg-[#0B0D17] py-24 text-white">
-      <div className="mx-auto w-full max-w-[1640px] px-4 sm:px-8 lg:px-[4.2vw]">
+      <ScrollFadeBand className="mx-auto w-full max-w-[1640px] px-4 sm:px-8 lg:px-[4.2vw]">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <div className="max-w-2xl">
             <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#A78BFA]">
               Engineered For Isolation & Reliability
             </p>
             <h2 className="mt-2 text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">
-              Transactional automation and database-enforced tenancy.
+              <MaskedTextReveal text="Transactional automation and database-enforced tenancy." />
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-slate-400">
               Every status transition runs through a transactional outbox with HMAC-SHA256 webhooks,
@@ -289,7 +290,7 @@ export function ObsidianEngineeringBand() {
             </div>
           </div>
         </div>
-      </div>
+      </ScrollFadeBand>
     </section>
   );
 }
@@ -320,13 +321,16 @@ export function CompetitiveComparisonSection() {
 
   return (
     <section className="border-b border-[#E6E8EF] bg-[#FCFBFA] py-20">
-      <div className="mx-auto w-full max-w-[1640px] px-4 sm:px-8 lg:px-[4.2vw]">
+      <ScrollFadeBand className="mx-auto w-full max-w-[1640px] px-4 sm:px-8 lg:px-[4.2vw]">
         <div className="max-w-2xl">
           <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#7042F5]">
             Architecture Comparison
           </p>
           <h2 className="mt-2 text-3xl font-bold tracking-[-0.03em] text-[#17192B] sm:text-4xl">
-            Why delivery teams replace stitched-together stacks.
+            <MaskedTextReveal
+              text="Why delivery teams replace stitched-together stacks."
+              highlightWords={['stitched-together']}
+            />
           </h2>
         </div>
 
@@ -362,7 +366,7 @@ export function CompetitiveComparisonSection() {
             </table>
           </div>
         </div>
-      </div>
+      </ScrollFadeBand>
     </section>
   );
 }
@@ -502,7 +506,7 @@ export function RoiCalculatorSection() {
                   Hours Reclaimed / mo
                 </div>
                 <div className="mt-2 font-mono text-3xl font-bold text-[#17192B]">
-                  {monthlyHoursSaved}h
+                  <AnimatedCounter value={monthlyHoursSaved} suffix="h" />
                 </div>
               </div>
               <div className="p-5">
@@ -510,7 +514,7 @@ export function RoiCalculatorSection() {
                   Check-ins Avoided
                 </div>
                 <div className="mt-2 font-mono text-3xl font-bold text-[#17192B]">
-                  {meetingsAvoidedMonthly}/mo
+                  <AnimatedCounter value={meetingsAvoidedMonthly} suffix="/mo" />
                 </div>
               </div>
               <div className="p-5">
@@ -518,7 +522,7 @@ export function RoiCalculatorSection() {
                   Capacity Unlocked
                 </div>
                 <div className="mt-2 font-mono text-3xl font-bold text-[#7042F5]">
-                  +{capacityUnlockedPct}%
+                  <AnimatedCounter value={capacityUnlockedPct} prefix="+" suffix="%" />
                 </div>
               </div>
             </div>

@@ -257,7 +257,7 @@ export function MarketingFooter() {
 
         <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-[#E7E9F0] pt-8 text-xs text-[#667085] sm:flex-row sm:items-center">
           <p>© 2026 KAVENTRA. All rights reserved.</p>
-          <p>Organization Workspace · Client Portal · Platform Administration</p>
+          <p>Organization Workspace · Branded Client Portal</p>
         </div>
       </div>
     </footer>

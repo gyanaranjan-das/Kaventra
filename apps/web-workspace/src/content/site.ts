@@ -89,7 +89,7 @@ export const CONNECTED_APPS = [
 export const FAQ_ITEMS = [
   {
     q: 'What is KAVENTRA?',
-    a: 'KAVENTRA is a multi-tenant SaaS project management platform combining an internal Organization Workspace, an organization-branded Client Portal, and Platform Administration.',
+    a: 'KAVENTRA is a multi-tenant SaaS project management platform combining an internal Organization Workspace and an organization-branded Client Portal.',
   },
   {
     q: 'Who can use KAVENTRA?',
