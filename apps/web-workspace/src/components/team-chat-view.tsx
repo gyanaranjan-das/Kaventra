@@ -12,6 +12,7 @@ export interface BackendChatAttachment {
 export interface BackendChatMessage {
   id: string;
   senderUserId: string;
+  senderName?: string;
   content: string;
   attachments?: BackendChatAttachment[];
   createdAt: string;
@@ -29,12 +30,15 @@ interface TeamChatViewProps {
   activeChannelId?: string;
   onSelectChannel?: (channelId: string) => void;
   onCreateChannel?: (name: string, topic?: string) => Promise<void> | void;
+  onDeleteChannel?: (channelId: string) => Promise<void> | void;
   backendMessages?: BackendChatMessage[];
   currentUser?: { id: string; displayName: string; email: string } | null;
+  canModerateChat?: boolean;
   onSendBackendMessage?: (
     content: string,
     attachments?: BackendChatAttachment[],
   ) => Promise<void> | void;
+  onDeleteMessage?: (messageId: string) => Promise<void> | void;
 }
 
 interface ChatItem {
@@ -59,9 +63,12 @@ export function TeamChatView({
   activeChannelId: controlledChannelId,
   onSelectChannel,
   onCreateChannel,
+  onDeleteChannel,
   backendMessages = [],
   currentUser,
+  canModerateChat = false,
   onSendBackendMessage,
+  onDeleteMessage,
 }: TeamChatViewProps) {
   const displayName = currentUser?.displayName || 'Workspace Owner';
 
@@ -112,10 +119,10 @@ export function TeamChatView({
 
   const combinedMessages: ChatItem[] = backendMessages.map((bm) => ({
     id: bm.id,
-    sender: displayName,
+    sender: bm.senderName || displayName,
     time: new Date(bm.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     content: bm.content,
-    isOwn: currentUser?.id ? bm.senderUserId === currentUser.id : true,
+    isOwn: currentUser?.id ? bm.senderUserId === currentUser.id : false,
     attachment: Array.isArray(bm.attachments) && bm.attachments.length > 0 ? bm.attachments[0] : undefined,
   }));
 
@@ -326,7 +333,7 @@ export function TeamChatView({
             visibleMessages.map((m) => (
               <div
                 key={m.id}
-                className={`flex items-start gap-3 ${m.isOwn ? 'flex-row-reverse text-right' : ''}`}
+                className={`group flex items-start gap-3 ${m.isOwn ? 'flex-row-reverse text-right' : ''}`}
               >
                 <div className="w-8 h-8 rounded-full bg-[#EDE7FF] text-[#5425DC] font-bold text-xs flex items-center justify-center shrink-0">
                   {getInitials(m.sender)}
@@ -335,6 +342,16 @@ export function TeamChatView({
                   <div className="flex items-center gap-2 text-[11px]">
                     <span className="font-bold text-slate-900">{m.sender}</span>
                     <span className="text-slate-400">{m.time}</span>
+                    {onDeleteMessage && (canModerateChat || m.isOwn) && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteMessage(m.id)}
+                        title="Delete message"
+                        className="opacity-0 group-hover:opacity-100 text-[10px] font-semibold text-rose-600 hover:underline transition"
+                      >
+                        Delete
+                      </button>
+                    )}
                   </div>
                   <div
                     className={`p-3 rounded-2xl text-xs leading-relaxed ${

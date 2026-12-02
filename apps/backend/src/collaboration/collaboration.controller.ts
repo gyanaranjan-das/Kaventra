@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Delete,
   Body,
   Param,
   Headers,
@@ -51,5 +52,15 @@ export class CollaborationController {
     @Body() dto: PostMessageDto,
   ) {
     return this.collaborationService.postMessage(channelId, req.user.id, dto);
+  }
+
+  @Delete('messages/:messageId')
+  async deleteMessage(@Param('messageId') messageId: string, @Req() req: any) {
+    return this.collaborationService.deleteMessage(messageId, req.user.id);
+  }
+
+  @Delete('channels/:channelId')
+  async deleteChannel(@Param('channelId') channelId: string, @Req() req: any) {
+    return this.collaborationService.deleteChannel(channelId, req.user.id);
   }
 }

@@ -1343,9 +1343,32 @@ export default function WorkspaceHomePage() {
         {activeTab === 'chat' && (
           <div className="p-6">
             <TeamChatView
+              backendChannels={chatChannels}
+              activeChannelId={defaultChannelId}
+              onSelectChannel={(channelId) => {
+                setDefaultChannelId(channelId);
+                loadChannelMessages(channelId);
+              }}
+              onCreateChannel={async (name, topic) => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/collaboration/channels`, {
+                  method: 'POST',
+                  credentials: 'include',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-workspace-id': workspaceId,
+                  },
+                  body: JSON.stringify({ name, topic }),
+                });
+                if (res.ok) {
+                  const created = await res.json();
+                  setChatChannels((prev) => [...prev, created]);
+                  setDefaultChannelId(created.id);
+                  setMessages([]);
+                }
+              }}
               backendMessages={messages}
               currentUser={sessionUser}
-              onSendBackendMessage={async (content: string) => {
+              onSendBackendMessage={async (content: string, attachments?: any[]) => {
                 if (!defaultChannelId) return;
                 try {
                   const res = await fetch(`${API_BASE_URL}/api/v1/collaboration/channels/${defaultChannelId}/messages`, {
@@ -1356,7 +1379,7 @@ export default function WorkspaceHomePage() {
                       'x-workspace-id': workspaceId,
                       ...(sessionUser?.id ? { 'x-user-id': sessionUser.id } : {}),
                     },
-                    body: JSON.stringify({ content }),
+                    body: JSON.stringify({ content, attachments }),
                   });
                   if (res.ok) {
                     const newMsg = await res.json();
