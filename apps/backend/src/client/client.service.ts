@@ -281,10 +281,46 @@ export class ClientService {
     });
   }
 
+  private async assertProjectAccessForUser(userId: string, projectId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { emails: true },
+    });
+    if (!user) throw new NotFoundException('User not found');
+
+    const normalizedEmails = user.emails.map((e) => e.normalizedEmail.toLowerCase());
+    if (normalizedEmails.length > 0) {
+      const contact = await this.prisma.clientContact.findFirst({
+        where: {
+          email: { in: normalizedEmails },
+          client: {
+            clientProjects: {
+              some: { projectId, accessStatus: 'ACTIVE' },
+            },
+          },
+        },
+      });
+      if (contact) return contact;
+    }
+
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      select: { workspaceId: true },
+    });
+    if (project) {
+      const wsMember = await this.prisma.workspaceMembership.findFirst({
+        where: { workspaceId: project.workspaceId, userId, membershipStatus: 'ACTIVE' },
+      });
+      if (wsMember) return null;
+    }
+
+    throw new ForbiddenException('You do not have access to this project in the Client Portal');
+  }
+
   /**
    * Retrieves deliverable with complete version history and review decisions
    */
-  async getDeliverableDetails(deliverableId: string) {
+  async getDeliverableDetails(deliverableId: string, userId?: string) {
     const deliverable = await this.prisma.deliverable.findUnique({
       where: { id: deliverableId },
       include: {
@@ -304,7 +340,30 @@ export class ClientService {
     });
 
     if (!deliverable) throw new NotFoundException('Deliverable not found');
+    if (userId) {
+      await this.assertProjectAccessForUser(userId, deliverable.projectId);
+    }
     return deliverable;
+  }
+
+  async getDeliverableDownload(deliverableId: string, userId: string) {
+    const deliverable = await this.getDeliverableDetails(deliverableId, userId);
+    const latestVersion = deliverable.versions[0];
+    const summaryLines = [
+      `KAVENTRA CLIENT DELIVERABLE`,
+      `===========================`,
+      `Title       : ${deliverable.title}`,
+      `Status      : ${latestVersion?.reviewCycles?.[0]?.status || 'PUBLISHED'}`,
+      `Version     : v${latestVersion?.versionNumber || 1}`,
+      `Description : ${deliverable.description || 'N/A'}`,
+      `Release Note: ${latestVersion?.notes || 'Published to Client Portal'}`,
+      `Exported At : ${new Date().toISOString()}`,
+    ].join('\n');
+
+    return {
+      fileName: `${deliverable.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-v${latestVersion?.versionNumber || 1}.txt`,
+      content: summaryLines,
+    };
   }
 
   /**
@@ -647,6 +706,31 @@ export class ClientService {
       throw new ForbiddenException('Channel is not accessible from the Client Portal');
     }
 
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { emails: true },
+    });
+    if (!user) throw new NotFoundException('User not found');
+
+    const normalizedEmails = user.emails.map((e) => e.normalizedEmail.toLowerCase());
+    const [authorizedContact, wsMember] = await Promise.all([
+      normalizedEmails.length
+        ? this.prisma.clientContact.findFirst({
+            where: {
+              email: { in: normalizedEmails },
+              client: { workspaceId: channel.workspaceId },
+            },
+          })
+        : Promise.resolve(null),
+      this.prisma.workspaceMembership.findFirst({
+        where: { workspaceId: channel.workspaceId, userId, membershipStatus: 'ACTIVE' },
+      }),
+    ]);
+
+    if (!authorizedContact && !wsMember) {
+      throw new ForbiddenException('You are not authorized to post in this workspace discussion');
+    }
+
     return this.prisma.message.create({
       data: {
         channelId,
@@ -657,21 +741,25 @@ export class ClientService {
   }
 
   /**
-   * Record review decision using the authenticated user's ClientContact record.
+   * Record review decision using the authenticated user's ClientContact record scoped to the deliverable's project.
    */
   async recordAuthenticatedReviewDecision(userId: string, dto: ReviewDecisionDto) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      include: { emails: true },
+    const cycle = await this.prisma.reviewCycle.findUnique({
+      where: { id: dto.reviewCycleId },
+      include: {
+        deliverableVersion: {
+          include: { deliverable: { select: { projectId: true } } },
+        },
+      },
     });
-    if (!user) throw new NotFoundException('User not found');
+    if (!cycle) {
+      throw new NotFoundException('Review cycle not found');
+    }
 
-    const normalizedEmails = user.emails.map((e) => e.normalizedEmail.toLowerCase());
-    const contact = await this.prisma.clientContact.findFirst({
-      where: { email: { in: normalizedEmails } },
-    });
+    const projectId = cycle.deliverableVersion.deliverable.projectId;
+    const contact = await this.assertProjectAccessForUser(userId, projectId);
     if (!contact) {
-      throw new ForbiddenException('No active client portal contact found for this account');
+      throw new ForbiddenException('No active client portal contact found for this project');
     }
 
     return this.recordReviewDecision(contact.id, dto);

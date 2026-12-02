@@ -7,6 +7,7 @@ import {
   Query,
   Headers,
   Req,
+  Res,
   BadRequestException,
   UseGuards,
 } from '@nestjs/common';
@@ -81,8 +82,21 @@ export class ClientController {
 
   @UseGuards(SessionAuthGuard)
   @Get('deliverables/:id')
-  async getDeliverableDetails(@Param('id') deliverableId: string) {
-    return this.clientService.getDeliverableDetails(deliverableId);
+  async getDeliverableDetails(@Param('id') deliverableId: string, @Req() req: any) {
+    return this.clientService.getDeliverableDetails(deliverableId, req.user.id);
+  }
+
+  @UseGuards(SessionAuthGuard)
+  @Get('deliverables/:id/download')
+  async downloadDeliverable(
+    @Param('id') deliverableId: string,
+    @Req() req: any,
+    @Res() res: any,
+  ) {
+    const file = await this.clientService.getDeliverableDownload(deliverableId, req.user.id);
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${file.fileName}"`);
+    res.send(file.content);
   }
 
   @UseGuards(SessionAuthGuard)

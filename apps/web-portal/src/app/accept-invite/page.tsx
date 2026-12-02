@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import { Button, Badge, Card } from '@tavryqo/ui';
 
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+
 interface InviteDetails {
   contactId: string;
   fullName: string;
@@ -44,7 +46,7 @@ export default function AcceptInvitePage() {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch(`http://localhost:4000/api/v1/client/contacts/validate-invite?contactId=${id}`);
+      const res = await fetch(`${API_BASE_URL}/api/v1/client/contacts/validate-invite?contactId=${id}`);
       if (res.ok) {
         const data = await res.json();
         setInvite(data);
@@ -56,18 +58,9 @@ export default function AcceptInvitePage() {
         setError(errJson.message || 'Invitation not found or invalid.');
         setInvite(null);
       }
-    } catch (err: any) {
-      // Offline fallback state for demonstration
-      setInvite({
-        contactId: id,
-        fullName: 'Sarah Jenkins',
-        email: 'sarah.jenkins@acme.com',
-        portalRole: 'REVIEWER',
-        invitationStatus: 'INVITED',
-        invitedAt: new Date().toISOString(),
-        clientId: 'c1111111-1111-1111-1111-111111111111',
-        clientName: 'Acme Corp Delivery & Strategy',
-      });
+    } catch {
+      setError('Unable to reach invitation verification service.');
+      setInvite(null);
     } finally {
       setIsLoading(false);
     }
@@ -78,7 +71,7 @@ export default function AcceptInvitePage() {
     setIsAccepting(true);
     setError(null);
     try {
-      const res = await fetch('http://localhost:4000/api/v1/client/contacts/accept-invite', {
+      const res = await fetch(`${API_BASE_URL}/api/v1/client/contacts/accept-invite`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contactId }),

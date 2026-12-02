@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
+  API_BASE_URL,
   resolvePortalOrg,
   usePortalBootstrap,
 } from '../../../../lib/portal-data';
@@ -12,7 +13,7 @@ export default function ClientProfilePage({
 }: {
   params: { organizationSlug: string };
 }) {
-  const { data } = usePortalBootstrap();
+  const { data, refetch } = usePortalBootstrap();
   const organizations = data?.organizations || [];
   const org = resolvePortalOrg(organizations, params.organizationSlug);
   const accent = org.branding.accentColor || '#7042F5';
@@ -26,15 +27,43 @@ export default function ClientProfilePage({
       setEmail(data.user.email);
     }
   }, [data?.user]);
-  const [timezone, setTimezone] = useState('UTC+05:30 (Asia/Kolkata)');
-  const [language, setLanguage] = useState('English (US)');
+  const [timezone, setTimezone] = useState('Asia/Kolkata');
+  const [language, setLanguage] = useState('en-US');
   const [emailAlerts, setEmailAlerts] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState('');
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSavedNotice('Account profile and preferences saved.');
-    setTimeout(() => setSavedNotice(''), 3000);
+    if (!data?.user?.id || !fullName.trim()) return;
+    setSaving(true);
+    setSavedNotice('');
+    try {
+      const parts = fullName.trim().split(/\s+/);
+      const res = await fetch(`${API_BASE_URL}/api/v1/auth/profile`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-id': data.user.id,
+        },
+        body: JSON.stringify({
+          displayName: fullName.trim(),
+          firstName: parts[0] || '',
+          lastName: parts.slice(1).join(' '),
+          timezone,
+          locale: language,
+        }),
+      });
+      if (!res.ok) throw new Error('Failed to save profile.');
+      await refetch();
+      setSavedNotice('Account profile and preferences saved.');
+      setTimeout(() => setSavedNotice(''), 3000);
+    } catch {
+      setSavedNotice('Failed to save profile.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -79,9 +108,10 @@ export default function ClientProfilePage({
               onChange={(e) => setTimezone(e.target.value)}
               className="w-full px-3.5 py-2 rounded-xl border border-[#D7DDD7] bg-white text-[#202522]"
             >
-              <option value="UTC+05:30 (Asia/Kolkata)">UTC+05:30 (Asia/Kolkata)</option>
-              <option value="UTC+00:00 (Europe/London)">UTC+00:00 (Europe/London)</option>
-              <option value="UTC-05:00 (America/New_York)">UTC-05:00 (America/New_York)</option>
+              <option value="Asia/Kolkata">UTC+05:30 (Asia/Kolkata)</option>
+              <option value="Europe/London">UTC+00:00 (Europe/London)</option>
+              <option value="America/New_York">UTC-05:00 (America/New_York)</option>
+              <option value="UTC">UTC</option>
             </select>
           </div>
           <div>
@@ -91,8 +121,8 @@ export default function ClientProfilePage({
               onChange={(e) => setLanguage(e.target.value)}
               className="w-full px-3.5 py-2 rounded-xl border border-[#D7DDD7] bg-white text-[#202522]"
             >
-              <option value="English (US)">English (US)</option>
-              <option value="English (UK)">English (UK)</option>
+              <option value="en-US">English (US)</option>
+              <option value="en-GB">English (UK)</option>
             </select>
           </div>
         </div>

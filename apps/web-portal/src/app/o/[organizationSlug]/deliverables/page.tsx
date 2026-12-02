@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import {
+  API_BASE_URL,
   resolvePortalOrg,
   usePortalBootstrap,
 } from '../../../../lib/portal-data';
@@ -123,9 +124,29 @@ export default function ClientDeliverablesPage({
 
               <div className="pt-3 border-t border-[#E7EAE6] flex items-center justify-between text-xs">
                 <button
-                  onClick={() => {
-                    setNotice(`Downloading ${d.title} (${d.fileSize})...`);
-                    setTimeout(() => setNotice(''), 3000);
+                  onClick={async () => {
+                    try {
+                      const res = await fetch(`${API_BASE_URL}/api/v1/client/deliverables/${d.id}/download`, {
+                        credentials: 'include',
+                      });
+                      if (!res.ok) {
+                        setNotice('Unable to download this deliverable.');
+                        return;
+                      }
+                      const blob = await res.blob();
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `${d.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.txt`;
+                      document.body.appendChild(a);
+                      a.click();
+                      a.remove();
+                      URL.revokeObjectURL(url);
+                      setNotice(`Downloaded ${d.title}`);
+                      setTimeout(() => setNotice(''), 3000);
+                    } catch {
+                      setNotice('Download failed.');
+                    }
                   }}
                   className="font-semibold text-[#59615C] hover:text-[#202522]"
                 >

@@ -17,7 +17,16 @@ export default function ClientNotificationsPage({
   const org = resolvePortalOrg(data?.organizations, params.organizationSlug);
   const accent = org.branding.accentColor || '#7042F5';
 
+  const storageKey = `kaventra_portal_read_${org.organizationSlug}`;
   const [readIds, setReadIds] = useState<Record<string, boolean>>({});
+
+  React.useEffect(() => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) setReadIds(JSON.parse(raw));
+    } catch {}
+  }, [storageKey]);
+
   const items: ClientNotification[] = (data?.notifications || [])
     .filter((n) => n.organizationSlug === org.organizationSlug)
     .map((n) => (readIds[n.id] ? { ...n, read: true } : n));
@@ -27,16 +36,23 @@ export default function ClientNotificationsPage({
     filter === 'all' ? true : filter === 'unread' ? !n.read : n.read
   );
 
+  const persistRead = (next: Record<string, boolean>) => {
+    setReadIds(next);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+    } catch {}
+  };
+
   const markRead = (id: string) => {
-    setReadIds((prev) => ({ ...prev, [id]: true }));
+    persistRead({ ...readIds, [id]: true });
   };
 
   const markAllRead = () => {
-    const next: Record<string, boolean> = {};
+    const next: Record<string, boolean> = { ...readIds };
     items.forEach((n) => {
       next[n.id] = true;
     });
-    setReadIds(next);
+    persistRead(next);
   };
 
   return (
