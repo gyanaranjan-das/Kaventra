@@ -313,6 +313,11 @@ export function TeamChatView({
     (c) => c.isDm && c.name.toLowerCase().includes(channelSearch.toLowerCase()),
   );
   const otherMembers = chatMembers.filter((m) => m.id !== currentUser?.id);
+  const channelMembers = activeChannel.isDm
+    ? chatMembers.filter((m) =>
+        activeChannel.rawName.replace('dm:', '').split(':').includes(m.id),
+      )
+    : chatMembers;
 
   return (
     <div className="bg-white border border-slate-200/80 rounded-2xl shadow-sm overflow-hidden flex h-[calc(100vh-140px)] min-h-[600px]">
@@ -913,10 +918,10 @@ export function TeamChatView({
 
           <div className="space-y-2.5">
             <div className="text-[11px] font-bold text-slate-700">
-              Members ({Math.max(1, chatMembers.length)})
+              Members ({Math.max(1, channelMembers.length)})
             </div>
             <div className="space-y-2">
-              {(chatMembers.length > 0 ? chatMembers : [{ id: 'self', displayName, email: '' }]).map((mem) => (
+              {(channelMembers.length > 0 ? channelMembers : [{ id: 'self', displayName, email: '' }]).map((mem) => (
                 <div key={mem.id} className="flex items-center gap-2.5">
                   <div className="w-7 h-7 rounded-full bg-[#EDE7FF] text-[#5425DC] font-bold text-[10px] flex items-center justify-center shrink-0">
                     {getInitials(mem.displayName)}

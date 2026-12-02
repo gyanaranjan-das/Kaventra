@@ -105,6 +105,9 @@ export class CollaborationService {
 
   async createOrGetDmChannel(workspaceId: string, actorUserId: string, targetUserId: string) {
     if (!targetUserId) throw new BadRequestException('targetUserId is required');
+    if (targetUserId === actorUserId) {
+      throw new BadRequestException('Cannot start a direct message with yourself');
+    }
     const pair = [actorUserId, targetUserId].sort();
     const dmKey = `dm:${pair[0]}:${pair[1]}`;
 
