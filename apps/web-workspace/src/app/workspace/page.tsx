@@ -1368,6 +1368,38 @@ export default function WorkspaceHomePage() {
               }}
               backendMessages={messages}
               currentUser={sessionUser}
+              canModerateChat={userRoles.some((r) =>
+                ['ORGANIZATION_OWNER', 'WORKSPACE_ADMIN', 'PROJECT_MANAGER'].includes(r),
+              )}
+              onDeleteChannel={async (channelId) => {
+                const res = await fetch(
+                  `${API_BASE_URL}/api/v1/collaboration/channels/${channelId}`,
+                  {
+                    method: 'DELETE',
+                    credentials: 'include',
+                  },
+                );
+                if (res.ok) {
+                  const remaining = chatChannels.filter((c) => c.id !== channelId);
+                  setChatChannels(remaining);
+                  const fallbackId = remaining[0]?.id || '';
+                  setDefaultChannelId(fallbackId);
+                  if (fallbackId) loadChannelMessages(fallbackId);
+                  else setMessages([]);
+                }
+              }}
+              onDeleteMessage={async (messageId) => {
+                const res = await fetch(
+                  `${API_BASE_URL}/api/v1/collaboration/messages/${messageId}`,
+                  {
+                    method: 'DELETE',
+                    credentials: 'include',
+                  },
+                );
+                if (res.ok) {
+                  setMessages((prev) => prev.filter((m) => m.id !== messageId));
+                }
+              }}
               onSendBackendMessage={async (content: string, attachments?: any[]) => {
                 if (!defaultChannelId) return;
                 try {

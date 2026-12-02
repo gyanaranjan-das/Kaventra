@@ -504,6 +504,16 @@ export function TeamChatView({
                 className="rounded accent-[#7042F5]"
               />
             </label>
+
+            {canModerateChat && onDeleteChannel && activeChannel.name.toLowerCase() !== 'general' && (
+              <button
+                type="button"
+                onClick={() => onDeleteChannel(activeChannel.id)}
+                className="w-full mt-2 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-600 font-semibold text-xs hover:bg-rose-100 transition"
+              >
+                Delete Channel
+              </button>
+            )}
           </div>
         </div>
       )}
