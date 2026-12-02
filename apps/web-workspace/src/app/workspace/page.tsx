@@ -44,8 +44,14 @@ interface ProjectSection {
 interface ChatMessage {
   id: string;
   senderUserId: string;
+  senderName?: string;
   content: string;
   attachments?: any[];
+  replyTo?: { id: string; senderName: string; content: string } | null;
+  parentMessageId?: string | null;
+  editedAt?: string | null;
+  pinned?: boolean;
+  reactions?: Record<string, string[]>;
   createdAt: string;
 }
 
@@ -315,7 +321,11 @@ export default function WorkspaceHomePage() {
   // Chat State
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [chatChannels, setChatChannels] = useState<Array<{ id: string; name: string; topic?: string | null; isPrivate?: boolean }>>([]);
+  const [chatMembers, setChatMembers] = useState<Array<{ id: string; displayName: string; email: string }>>([]);
+  const [unreadByChannel, setUnreadByChannel] = useState<Record<string, number>>({});
+  const [typingUserName, setTypingUserName] = useState<string | null>(null);
   const [defaultChannelId, setDefaultChannelId] = useState<string>('');
+  const wsRef = React.useRef<WebSocket | null>(null);
 
   // Vault State
   const [files, setFiles] = useState<VaultFile[]>([]);
@@ -380,13 +390,22 @@ export default function WorkspaceHomePage() {
     }
   };
 
-  // Hydrate chat channels
+  // Hydrate chat channels & members
   const loadChat = async () => {
     try {
-      const chRes = await fetch(`${API_BASE_URL}/api/v1/collaboration/channels`, {
-        credentials: 'include',
-        headers: { 'x-workspace-id': workspaceId },
-      });
+      const [chRes, memRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/api/v1/collaboration/channels`, {
+          credentials: 'include',
+          headers: { 'x-workspace-id': workspaceId },
+        }),
+        fetch(`${API_BASE_URL}/api/v1/collaboration/members`, {
+          credentials: 'include',
+        }),
+      ]);
+      if (memRes.ok) {
+        const members = await memRes.json();
+        if (Array.isArray(members)) setChatMembers(members);
+      }
       if (!chRes.ok) return;
       let channels = await chRes.json();
       if (!Array.isArray(channels) || channels.length === 0) {
@@ -412,12 +431,89 @@ export default function WorkspaceHomePage() {
     }
   };
 
+  // Live Engine.IO / Socket.IO WebSocket connection to /realtime namespace
+  useEffect(() => {
+    if (!authChecked || !workspaceId) return;
+    const wsBase = API_BASE_URL.replace(/^http/, 'ws');
+    const url = `${wsBase}/socket.io/?EIO=4&transport=websocket&workspaceId=${encodeURIComponent(workspaceId)}&userId=${encodeURIComponent(sessionUser?.id || '')}`;
+    const ws = new WebSocket(url);
+    wsRef.current = ws;
+
+    ws.onmessage = (event) => {
+      const raw = String(event.data || '');
+      if (raw === '2') {
+        ws.send('3');
+        return;
+      }
+      if (raw.startsWith('0')) {
+        ws.send('40/realtime,');
+        return;
+      }
+      if (raw.startsWith('40/realtime')) {
+        if (defaultChannelId) {
+          ws.send(`42/realtime,${JSON.stringify(['join:channel', { channelId: defaultChannelId }])}`);
+        }
+        return;
+      }
+      if (raw.startsWith('42/realtime,')) {
+        try {
+          const [evt, payload] = JSON.parse(raw.slice('42/realtime,'.length));
+          if (evt === 'chat:message' && payload) {
+            if (payload.channelId === defaultChannelId) {
+              setMessages((prev) =>
+                prev.some((m) => m.id === payload.id) ? prev : [...prev, payload],
+              );
+            }
+          } else if (evt === 'chat:message_updated' && payload) {
+            setMessages((prev) => prev.map((m) => (m.id === payload.id ? payload : m)));
+          } else if (evt === 'chat:message_deleted' && payload?.id) {
+            setMessages((prev) => prev.filter((m) => m.id !== payload.id));
+          } else if (evt === 'chat:typing' && payload) {
+            if (payload.userId !== sessionUser?.id) {
+              setTypingUserName(payload.isTyping ? payload.userName : null);
+            }
+          } else if (evt === 'chat:activity' && payload) {
+            if (payload.senderUserId !== sessionUser?.id) {
+              if (payload.channelId !== defaultChannelId || activeTab !== 'chat') {
+                setUnreadByChannel((prev) => ({
+                  ...prev,
+                  [payload.channelId]: (prev[payload.channelId] || 0) + 1,
+                }));
+                setNotifications((prev) => [
+                  {
+                    id: `chat-${payload.messageId}`,
+                    title: `${payload.senderName || 'Teammate'} in #${payload.channelName || 'chat'}: ${payload.content}`,
+                    target: 'chat' as WorkspaceTab,
+                    time: 'Just now',
+                    unread: true,
+                  },
+                  ...prev.slice(0, 9),
+                ]);
+              }
+            }
+          }
+        } catch {
+          // Ignore malformed frame
+        }
+      }
+    };
+
+    return () => {
+      ws.close();
+      wsRef.current = null;
+    };
+  }, [authChecked, workspaceId, sessionUser?.id, defaultChannelId, activeTab]);
+
   useEffect(() => {
     if (activeTab !== 'chat' || !defaultChannelId) return;
+    setUnreadByChannel((prev) => ({ ...prev, [defaultChannelId]: 0 }));
     loadChannelMessages(defaultChannelId);
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(`42/realtime,${JSON.stringify(['join:channel', { channelId: defaultChannelId }])}`);
+    }
     const id = window.setInterval(() => {
       loadChannelMessages(defaultChannelId);
-    }, 4000);
+    }, 5000);
     return () => window.clearInterval(id);
   }, [activeTab, defaultChannelId]);
 
@@ -1345,11 +1441,15 @@ export default function WorkspaceHomePage() {
             <TeamChatView
               backendChannels={chatChannels}
               activeChannelId={defaultChannelId}
+              unreadByChannel={unreadByChannel}
+              chatMembers={chatMembers}
+              typingUserName={typingUserName}
               onSelectChannel={(channelId) => {
                 setDefaultChannelId(channelId);
+                setUnreadByChannel((prev) => ({ ...prev, [channelId]: 0 }));
                 loadChannelMessages(channelId);
               }}
-              onCreateChannel={async (name, topic) => {
+              onCreateChannel={async (name, topic, isPrivate) => {
                 const res = await fetch(`${API_BASE_URL}/api/v1/collaboration/channels`, {
                   method: 'POST',
                   credentials: 'include',
@@ -1357,7 +1457,7 @@ export default function WorkspaceHomePage() {
                     'Content-Type': 'application/json',
                     'x-workspace-id': workspaceId,
                   },
-                  body: JSON.stringify({ name, topic }),
+                  body: JSON.stringify({ name, topic, isPrivate }),
                 });
                 if (res.ok) {
                   const created = await res.json();
@@ -1366,11 +1466,43 @@ export default function WorkspaceHomePage() {
                   setMessages([]);
                 }
               }}
+              onStartDm={async (targetUserId) => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/collaboration/dm`, {
+                  method: 'POST',
+                  credentials: 'include',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-workspace-id': workspaceId,
+                  },
+                  body: JSON.stringify({ targetUserId }),
+                });
+                if (res.ok) {
+                  const dm = await res.json();
+                  setChatChannels((prev) => (prev.some((c) => c.id === dm.id) ? prev : [...prev, dm]));
+                  setDefaultChannelId(dm.id);
+                  loadChannelMessages(dm.id);
+                }
+              }}
               backendMessages={messages}
               currentUser={sessionUser}
               canModerateChat={userRoles.some((r) =>
                 ['ORGANIZATION_OWNER', 'WORKSPACE_ADMIN', 'PROJECT_MANAGER'].includes(r),
               )}
+              onTyping={(isTyping) => {
+                if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN && defaultChannelId) {
+                  wsRef.current.send(
+                    `42/realtime,${JSON.stringify([
+                      'chat:typing',
+                      {
+                        channelId: defaultChannelId,
+                        userId: sessionUser?.id || '',
+                        userName: sessionUser?.displayName || 'Teammate',
+                        isTyping,
+                      },
+                    ])}`,
+                  );
+                }
+              }}
               onDeleteChannel={async (channelId) => {
                 const res = await fetch(
                   `${API_BASE_URL}/api/v1/collaboration/channels/${channelId}`,
@@ -1388,6 +1520,49 @@ export default function WorkspaceHomePage() {
                   else setMessages([]);
                 }
               }}
+              onEditMessage={async (messageId, content) => {
+                const res = await fetch(
+                  `${API_BASE_URL}/api/v1/collaboration/messages/${messageId}`,
+                  {
+                    method: 'PATCH',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ content }),
+                  },
+                );
+                if (res.ok) {
+                  const updated = await res.json();
+                  setMessages((prev) => prev.map((m) => (m.id === messageId ? updated : m)));
+                }
+              }}
+              onToggleReaction={async (messageId, emoji) => {
+                const res = await fetch(
+                  `${API_BASE_URL}/api/v1/collaboration/messages/${messageId}/reactions`,
+                  {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ emoji }),
+                  },
+                );
+                if (res.ok) {
+                  const updated = await res.json();
+                  setMessages((prev) => prev.map((m) => (m.id === messageId ? updated : m)));
+                }
+              }}
+              onTogglePin={async (messageId) => {
+                const res = await fetch(
+                  `${API_BASE_URL}/api/v1/collaboration/messages/${messageId}/pin`,
+                  {
+                    method: 'POST',
+                    credentials: 'include',
+                  },
+                );
+                if (res.ok) {
+                  const updated = await res.json();
+                  setMessages((prev) => prev.map((m) => (m.id === messageId ? updated : m)));
+                }
+              }}
               onDeleteMessage={async (messageId) => {
                 const res = await fetch(
                   `${API_BASE_URL}/api/v1/collaboration/messages/${messageId}`,
@@ -1400,7 +1575,7 @@ export default function WorkspaceHomePage() {
                   setMessages((prev) => prev.filter((m) => m.id !== messageId));
                 }
               }}
-              onSendBackendMessage={async (content: string, attachments?: any[]) => {
+              onSendBackendMessage={async (content: string, options) => {
                 if (!defaultChannelId) return;
                 try {
                   const res = await fetch(`${API_BASE_URL}/api/v1/collaboration/channels/${defaultChannelId}/messages`, {
@@ -1411,11 +1586,17 @@ export default function WorkspaceHomePage() {
                       'x-workspace-id': workspaceId,
                       ...(sessionUser?.id ? { 'x-user-id': sessionUser.id } : {}),
                     },
-                    body: JSON.stringify({ content, attachments }),
+                    body: JSON.stringify({
+                      content,
+                      attachments: options?.attachments,
+                      replyTo: options?.replyTo,
+                    }),
                   });
                   if (res.ok) {
                     const newMsg = await res.json();
-                    setMessages((prev) => [...prev, newMsg]);
+                    setMessages((prev) =>
+                      prev.some((m) => m.id === newMsg.id) ? prev : [...prev, newMsg],
+                    );
                   }
                 } catch (e) {
                   console.error('Chat send error:', e);

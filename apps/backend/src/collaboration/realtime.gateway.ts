@@ -91,6 +91,31 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     return { status: 'LEFT', room: `project:${data.projectId}` };
   }
 
+  @SubscribeMessage('join:channel')
+  handleJoinChannel(@ConnectedSocket() client: Socket, @MessageBody() data: { channelId: string }) {
+    if (data?.channelId) {
+      client.join(`channel:${data.channelId}`);
+    }
+    return { status: 'JOINED', channelId: data?.channelId };
+  }
+
+  @SubscribeMessage('leave:channel')
+  handleLeaveChannel(@ConnectedSocket() client: Socket, @MessageBody() data: { channelId: string }) {
+    if (data?.channelId) {
+      client.leave(`channel:${data.channelId}`);
+    }
+  }
+
+  @SubscribeMessage('chat:typing')
+  handleTyping(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { channelId: string; userId: string; userName: string; isTyping: boolean },
+  ) {
+    if (data?.channelId) {
+      client.to(`channel:${data.channelId}`).emit('chat:typing', data);
+    }
+  }
+
   /**
    * Broadcast task mutation across workspace/project collaborators
    */

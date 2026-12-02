@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Patch,
   Delete,
   Body,
   Param,
@@ -18,6 +19,11 @@ import { SessionAuthGuard } from '../common/guards/session-auth.guard';
 @UseGuards(SessionAuthGuard)
 export class CollaborationController {
   constructor(private readonly collaborationService: CollaborationService) {}
+
+  @Get('members')
+  async listMembers() {
+    return this.collaborationService.listChatMembers();
+  }
 
   @Get('channels')
   async listChannels(
@@ -37,12 +43,26 @@ export class CollaborationController {
     return this.collaborationService.createChannel(workspaceId, dto);
   }
 
+  @Post('dm')
+  async createOrGetDm(
+    @Headers('x-workspace-id') workspaceId: string,
+    @Req() req: any,
+    @Body() body: { targetUserId: string },
+  ) {
+    if (!workspaceId) throw new BadRequestException('x-workspace-id header required');
+    return this.collaborationService.createOrGetDmChannel(
+      workspaceId,
+      req.user.id,
+      body.targetUserId,
+    );
+  }
+
   @Get('channels/:id/messages')
   async listMessages(
     @Param('id') channelId: string,
     @Query('limit') limit?: number,
   ) {
-    return this.collaborationService.listMessages(channelId, limit ? Number(limit) : 50);
+    return this.collaborationService.listMessages(channelId, limit ? Number(limit) : 100);
   }
 
   @Post('channels/:id/messages')
@@ -52,6 +72,30 @@ export class CollaborationController {
     @Body() dto: PostMessageDto,
   ) {
     return this.collaborationService.postMessage(channelId, req.user.id, dto);
+  }
+
+  @Patch('messages/:messageId')
+  async editMessage(
+    @Param('messageId') messageId: string,
+    @Req() req: any,
+    @Body() body: { content: string },
+  ) {
+    return this.collaborationService.editMessage(messageId, req.user.id, body.content);
+  }
+
+  @Post('messages/:messageId/reactions')
+  async toggleReaction(
+    @Param('messageId') messageId: string,
+    @Req() req: any,
+    @Body() body: { emoji: string },
+  ) {
+    if (!body?.emoji) throw new BadRequestException('emoji is required');
+    return this.collaborationService.toggleReaction(messageId, req.user.id, body.emoji);
+  }
+
+  @Post('messages/:messageId/pin')
+  async togglePin(@Param('messageId') messageId: string, @Req() req: any) {
+    return this.collaborationService.togglePinMessage(messageId, req.user.id);
   }
 
   @Delete('messages/:messageId')
