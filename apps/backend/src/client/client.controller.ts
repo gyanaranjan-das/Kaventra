@@ -1,5 +1,22 @@
-import { Controller, Post, Get, Body, Param, Query, Headers, BadRequestException } from '@nestjs/common';
-import { ClientService, CreateClientContactDto, SubmitDeliverableVersionDto, ReviewDecisionDto } from './client.service';
+import {
+  Controller,
+  Post,
+  Get,
+  Body,
+  Param,
+  Query,
+  Headers,
+  Req,
+  BadRequestException,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ClientService,
+  CreateClientContactDto,
+  SubmitDeliverableVersionDto,
+  ReviewDecisionDto,
+} from './client.service';
+import { SessionAuthGuard } from '../common/guards/session-auth.guard';
 
 @Controller('api/v1/client')
 export class ClientController {
@@ -17,22 +34,42 @@ export class ClientController {
     return this.clientService.acceptInvite(body.contactId);
   }
 
+  @UseGuards(SessionAuthGuard)
   @Post('contacts/invite')
   async inviteClientContact(
     @Headers('x-workspace-id') workspaceId: string,
-    @Headers('x-user-id') actorUserId: string,
+    @Req() req: any,
     @Body() dto: CreateClientContactDto,
   ) {
     if (!workspaceId) throw new BadRequestException('x-workspace-id header is required');
-    return this.clientService.inviteClientContact(workspaceId, actorUserId || '00000000-0000-0000-0000-000000000000', dto);
+    return this.clientService.inviteClientContact(workspaceId, req.user.id, dto);
   }
 
+  @UseGuards(SessionAuthGuard)
+  @Get('portal/bootstrap')
+  async getPortalBootstrap(@Req() req: any) {
+    return this.clientService.getAuthenticatedPortalBootstrap(req.user.id);
+  }
+
+  @UseGuards(SessionAuthGuard)
   @Get('portal/projects')
   async getClientPortalProjects(@Headers('x-client-contact-id') clientContactId: string) {
     if (!clientContactId) throw new BadRequestException('x-client-contact-id header is required');
     return this.clientService.getClientPortalProjects(clientContactId);
   }
 
+  @UseGuards(SessionAuthGuard)
+  @Post('portal/discussions/:channelId/messages')
+  async postDiscussionMessage(
+    @Req() req: any,
+    @Param('channelId') channelId: string,
+    @Body() body: { content: string },
+  ) {
+    if (!body?.content?.trim()) throw new BadRequestException('Message content is required');
+    return this.clientService.postClientDiscussionMessage(req.user.id, channelId, body.content);
+  }
+
+  @UseGuards(SessionAuthGuard)
   @Post('deliverables')
   async createDeliverable(
     @Headers('x-workspace-id') workspaceId: string,
@@ -42,27 +79,34 @@ export class ClientController {
     return this.clientService.createDeliverable(workspaceId, body.projectId, body.title, body.description);
   }
 
+  @UseGuards(SessionAuthGuard)
   @Get('deliverables/:id')
   async getDeliverableDetails(@Param('id') deliverableId: string) {
     return this.clientService.getDeliverableDetails(deliverableId);
   }
 
+  @UseGuards(SessionAuthGuard)
   @Post('deliverables/submit-version')
   async submitDeliverableVersion(
     @Headers('x-workspace-id') workspaceId: string,
-    @Headers('x-user-id') actorUserId: string,
+    @Req() req: any,
     @Body() dto: SubmitDeliverableVersionDto,
   ) {
     if (!workspaceId) throw new BadRequestException('x-workspace-id header is required');
-    return this.clientService.submitDeliverableVersion(workspaceId, actorUserId || '00000000-0000-0000-0000-000000000000', dto);
+    return this.clientService.submitDeliverableVersion(workspaceId, req.user.id, dto);
   }
 
+  @UseGuards(SessionAuthGuard)
   @Post('reviews/decision')
   async recordReviewDecision(
+    @Req() req: any,
     @Headers('x-client-contact-id') clientContactId: string,
     @Body() dto: ReviewDecisionDto,
   ) {
-    if (!clientContactId) throw new BadRequestException('x-client-contact-id header is required');
+    if (req.user?.id) {
+      return this.clientService.recordAuthenticatedReviewDecision(req.user.id, dto);
+    }
+    if (!clientContactId) throw new BadRequestException('Client session required');
     return this.clientService.recordReviewDecision(clientContactId, dto);
   }
 }

@@ -2,21 +2,22 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { CLIENT_PROJECTS, getOrganizationBySlug } from '../../../../lib/portal-data';
+import { resolvePortalOrg, usePortalBootstrap } from '../../../../lib/portal-data';
 
 export default function ClientProjectsPage({
   params,
 }: {
   params: { organizationSlug: string };
 }) {
-  const org = getOrganizationBySlug(params.organizationSlug);
-  const accent = org.branding.accentColor || '#345CF5';
+  const { data } = usePortalBootstrap();
+  const org = resolvePortalOrg(data?.organizations, params.organizationSlug);
+  const accent = org.branding.accentColor || '#7042F5';
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | 'In Progress' | 'In Review' | 'Completed'>('All');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
-  const projects = CLIENT_PROJECTS.filter((p) => p.organizationSlug === org.organizationSlug);
+  const projects = (data?.projects || []).filter((p) => p.organizationSlug === org.organizationSlug);
   const filtered = projects.filter((p) => {
     const matchesSearch =
       search === '' ||

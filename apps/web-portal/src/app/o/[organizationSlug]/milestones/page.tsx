@@ -2,18 +2,19 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { CLIENT_MILESTONES, getOrganizationBySlug } from '../../../../lib/portal-data';
+import { resolvePortalOrg, usePortalBootstrap } from '../../../../lib/portal-data';
 
 export default function ClientMilestonesPage({
   params,
 }: {
   params: { organizationSlug: string };
 }) {
-  const org = getOrganizationBySlug(params.organizationSlug);
-  const accent = org.branding.accentColor || '#345CF5';
+  const { data } = usePortalBootstrap();
+  const org = resolvePortalOrg(data?.organizations, params.organizationSlug);
+  const accent = org.branding.accentColor || '#7042F5';
   const [filter, setFilter] = useState<'All' | 'Upcoming' | 'Awaiting Approval' | 'Completed'>('All');
 
-  const milestones = CLIENT_MILESTONES.filter((m) => m.organizationSlug === org.organizationSlug);
+  const milestones = (data?.milestones || []).filter((m) => m.organizationSlug === org.organizationSlug);
   const visible = milestones.filter((m) => filter === 'All' || m.status === filter);
 
   return (

@@ -3,12 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  CLIENT_DELIVERABLES,
-  CLIENT_DISCUSSIONS,
-  CLIENT_MILESTONES,
-  CLIENT_PROJECTS,
-  CLIENT_USER,
-  getOrganizationBySlug,
+  ClientDeliverable,
+  postClientDiscussionMessage,
+  resolvePortalOrg,
+  submitClientReviewDecision,
+  usePortalBootstrap,
 } from '../../../../../lib/portal-data';
 
 type ProjectTab = 'overview' | 'timeline' | 'deliverables' | 'discussions' | 'updates';
@@ -18,26 +17,43 @@ export default function ClientProjectDetailsPage({
 }: {
   params: { organizationSlug: string; projectId: string };
 }) {
-  const org = getOrganizationBySlug(params.organizationSlug);
-  const accent = org.branding.accentColor || '#345CF5';
+  const { data, refetch } = usePortalBootstrap();
+  const org = resolvePortalOrg(data?.organizations, params.organizationSlug);
+  const currentUser = data?.user || { fullName: 'Client Reviewer', clientAccount: org.clientAccountName };
+  const accent = org.branding.accentColor || '#7042F5';
 
+  const orgProjects = (data?.projects || []).filter((p) => p.organizationSlug === org.organizationSlug);
   const project =
-    CLIENT_PROJECTS.find(
-      (p) => p.id === params.projectId && p.organizationSlug === org.organizationSlug
-    ) || CLIENT_PROJECTS.find((p) => p.organizationSlug === org.organizationSlug) || CLIENT_PROJECTS[0];
+    orgProjects.find((p) => p.id === params.projectId) ||
+    orgProjects[0] || {
+      id: params.projectId,
+      organizationSlug: org.organizationSlug,
+      name: 'Project',
+      description: 'No active client-visible project details found yet.',
+      status: 'In Progress' as const,
+      progress: 0,
+      startDate: 'TBD',
+      dueDate: 'TBD',
+      nextMilestone: 'TBD',
+      nextMilestoneDue: 'TBD',
+      lastUpdated: '',
+      projectContact: org.organizationName,
+    };
 
   const [activeTab, setActiveTab] = useState<ProjectTab>('overview');
-  const [deliverables, setDeliverables] = useState(
-    CLIENT_DELIVERABLES.filter((d) => d.projectId === project.id)
-  );
+  const [deliverables, setDeliverables] = useState<ClientDeliverable[]>([]);
   const [feedbackNote, setFeedbackNote] = useState('');
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [decisionMessage, setDecisionMessage] = useState('');
 
-  const [messages, setMessages] = useState(
-    CLIENT_DISCUSSIONS.find((d) => d.projectId === project.id)?.messages || []
-  );
+  const projectDiscussion = (data?.discussions || []).find((d) => d.projectId === project.id);
+  const [messages, setMessages] = useState(projectDiscussion?.messages || []);
   const [replyText, setReplyText] = useState('');
+
+  useEffect(() => {
+    setDeliverables((data?.deliverables || []).filter((d) => d.projectId === project.id));
+    setMessages((data?.discussions || []).find((d) => d.projectId === project.id)?.messages || []);
+  }, [data, project.id]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -49,7 +65,7 @@ export default function ClientProjectDetailsPage({
     }
   }, []);
 
-  const milestones = CLIENT_MILESTONES.filter((m) => m.projectId === project.id);
+  const milestones = (data?.milestones || []).filter((m) => m.projectId === project.id);
 
   const handleReviewDecision = async (
     deliverableId: string,
@@ -59,22 +75,14 @@ export default function ClientProjectDetailsPage({
     setSubmittingId(deliverableId);
     try {
       if (reviewCycleId) {
-        await fetch('http://localhost:4000/api/v1/client/reviews/decision', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-client-contact-id': CLIENT_USER.id,
-          },
-          body: JSON.stringify({
-            reviewCycleId,
-            decision,
-            feedbackComment: feedbackNote || (decision === 'APPROVED' ? 'Approved by client reviewer.' : 'Changes requested by client.'),
-          }),
+        await submitClientReviewDecision({
+          reviewCycleId,
+          decision,
+          feedbackComment:
+            feedbackNote ||
+            (decision === 'APPROVED' ? 'Approved by client reviewer.' : 'Changes requested by client.'),
         });
       }
-    } catch {
-      // Fallback gracefully when offline
-    } finally {
       setDeliverables((prev) =>
         prev.map((d) =>
           d.id === deliverableId
@@ -87,27 +95,36 @@ export default function ClientProjectDetailsPage({
           ? 'Deliverable approved. The organization team has been notified.'
           : 'Revision request submitted to the organization team.'
       );
+      refetch();
+    } catch (err) {
+      setDecisionMessage(err instanceof Error ? err.message : 'Unable to submit review decision.');
+    } finally {
       setFeedbackNote('');
       setSubmittingId(null);
       setTimeout(() => setDecisionMessage(''), 3500);
     }
   };
 
-  const handleSendReply = (e: React.FormEvent) => {
+  const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!replyText.trim()) return;
+    const text = replyText.trim();
     setMessages((prev) => [
       ...prev,
       {
         id: `dm-${Date.now()}`,
-        sender: CLIENT_USER.fullName,
-        role: CLIENT_USER.clientAccount,
+        sender: currentUser.fullName,
+        role: currentUser.clientAccount,
         time: 'Just now',
-        text: replyText.trim(),
+        text,
         isClient: true,
       },
     ]);
     setReplyText('');
+    if (projectDiscussion?.id) {
+      await postClientDiscussionMessage(projectDiscussion.id, text).catch(() => {});
+      refetch();
+    }
   };
 
   return (

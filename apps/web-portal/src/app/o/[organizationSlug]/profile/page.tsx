@@ -1,11 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  CLIENT_ORGANIZATIONS,
-  CLIENT_USER,
-  getOrganizationBySlug,
+  resolvePortalOrg,
+  usePortalBootstrap,
 } from '../../../../lib/portal-data';
 
 export default function ClientProfilePage({
@@ -13,11 +12,20 @@ export default function ClientProfilePage({
 }: {
   params: { organizationSlug: string };
 }) {
-  const org = getOrganizationBySlug(params.organizationSlug);
-  const accent = org.branding.accentColor || '#345CF5';
+  const { data } = usePortalBootstrap();
+  const organizations = data?.organizations || [];
+  const org = resolvePortalOrg(organizations, params.organizationSlug);
+  const accent = org.branding.accentColor || '#7042F5';
 
-  const [fullName, setFullName] = useState(CLIENT_USER.fullName);
-  const [email, setEmail] = useState(CLIENT_USER.email);
+  const [fullName, setFullName] = useState(data?.user?.fullName || '');
+  const [email, setEmail] = useState(data?.user?.email || '');
+
+  useEffect(() => {
+    if (data?.user) {
+      setFullName(data.user.fullName);
+      setEmail(data.user.email);
+    }
+  }, [data?.user]);
   const [timezone, setTimezone] = useState('UTC+05:30 (Asia/Kolkata)');
   const [language, setLanguage] = useState('English (US)');
   const [emailAlerts, setEmailAlerts] = useState(true);
@@ -116,7 +124,7 @@ export default function ClientProfilePage({
       <div className="bg-white border border-[#E7EAE6] rounded-2xl p-6 space-y-4">
         <h2 className="text-sm font-bold text-[#202522]">Authorized Organization Memberships</h2>
         <div className="divide-y divide-[#E7EAE6] text-xs">
-          {CLIENT_ORGANIZATIONS.map((item) => (
+          {organizations.map((item) => (
             <div key={item.organizationId} className="py-3 flex items-center justify-between">
               <div>
                 <div className="font-bold text-[#202522]">{item.organizationName}</div>

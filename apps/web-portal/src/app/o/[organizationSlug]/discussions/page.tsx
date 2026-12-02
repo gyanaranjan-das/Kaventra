@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  CLIENT_DISCUSSIONS,
-  CLIENT_USER,
   ClientDiscussion,
-  getOrganizationBySlug,
+  postClientDiscussionMessage,
+  resolvePortalOrg,
+  usePortalBootstrap,
 } from '../../../../lib/portal-data';
 
 export default function ClientDiscussionsPage({
@@ -13,13 +13,22 @@ export default function ClientDiscussionsPage({
 }: {
   params: { organizationSlug: string };
 }) {
-  const org = getOrganizationBySlug(params.organizationSlug);
-  const accent = org.branding.accentColor || '#345CF5';
+  const { data, refetch } = usePortalBootstrap();
+  const org = resolvePortalOrg(data?.organizations, params.organizationSlug);
+  const currentUser = data?.user || { fullName: 'Client Reviewer', clientAccount: org.clientAccountName };
+  const accent = org.branding.accentColor || '#7042F5';
 
-  const initialThreads = CLIENT_DISCUSSIONS.filter((d) => d.organizationSlug === org.organizationSlug);
-  const [threads, setThreads] = useState<ClientDiscussion[]>(initialThreads);
-  const [activeId, setActiveId] = useState<string>(initialThreads[0]?.id || '');
+  const remoteThreads = (data?.discussions || []).filter((d) => d.organizationSlug === org.organizationSlug);
+  const [threads, setThreads] = useState<ClientDiscussion[]>([]);
+  const [activeId, setActiveId] = useState<string>('');
   const [draft, setDraft] = useState('');
+
+  useEffect(() => {
+    setThreads(remoteThreads);
+    if (!activeId && remoteThreads[0]?.id) {
+      setActiveId(remoteThreads[0].id);
+    }
+  }, [data, org.organizationSlug]);
 
   const activeThread = threads.find((t) => t.id === activeId) || threads[0];
 
@@ -28,7 +37,7 @@ export default function ClientDiscussionsPage({
     setThreads((prev) => prev.map((t) => (t.id === id ? { ...t, unreadCount: 0 } : t)));
   };
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.trim() || !activeThread) return;
     const text = draft.trim();
@@ -42,8 +51,8 @@ export default function ClientDiscussionsPage({
                 ...t.messages,
                 {
                   id: `m-${Date.now()}`,
-                  sender: CLIENT_USER.fullName,
-                  role: CLIENT_USER.clientAccount,
+                  sender: currentUser.fullName,
+                  role: currentUser.clientAccount,
                   time: 'Just now',
                   text,
                   isClient: true,
@@ -53,6 +62,8 @@ export default function ClientDiscussionsPage({
           : t
       )
     );
+    await postClientDiscussionMessage(activeThread.id, text).catch(() => {});
+    refetch();
   };
 
   return (

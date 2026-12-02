@@ -2,21 +2,25 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { CLIENT_DELIVERABLES, getOrganizationBySlug } from '../../../../lib/portal-data';
+import {
+  resolvePortalOrg,
+  usePortalBootstrap,
+} from '../../../../lib/portal-data';
 
 export default function ClientDeliverablesPage({
   params,
 }: {
   params: { organizationSlug: string };
 }) {
-  const org = getOrganizationBySlug(params.organizationSlug);
-  const accent = org.branding.accentColor || '#345CF5';
+  const { data } = usePortalBootstrap();
+  const org = resolvePortalOrg(data?.organizations, params.organizationSlug);
+  const accent = org.branding.accentColor || '#7042F5';
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | 'Awaiting Review' | 'Approved' | 'Changes Requested'>('All');
   const [notice, setNotice] = useState('');
 
-  const deliverables = CLIENT_DELIVERABLES.filter((d) => d.organizationSlug === org.organizationSlug);
+  const deliverables = (data?.deliverables || []).filter((d) => d.organizationSlug === org.organizationSlug);
   const filtered = deliverables.filter((d) => {
     const matchesSearch =
       search === '' ||

@@ -376,4 +376,304 @@ export class ClientService {
       fullName: updated.fullName,
     };
   }
+
+  /**
+   * Resolve authenticated user's client portal bootstrap payload across all org memberships.
+   */
+  async getAuthenticatedPortalBootstrap(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { emails: true },
+    });
+    if (!user) {
+      throw new NotFoundException('Authenticated user not found');
+    }
+
+    const normalizedEmails = user.emails.map((e) => e.normalizedEmail.toLowerCase());
+
+    const contacts = normalizedEmails.length
+      ? await this.prisma.clientContact.findMany({
+          where: {
+            email: { in: normalizedEmails },
+          },
+          include: {
+            client: {
+              include: {
+                clientProjects: {
+                  where: { accessStatus: 'ACTIVE' },
+                  include: {
+                    visibility: true,
+                    project: {
+                      select: {
+                        id: true,
+                        workspaceId: true,
+                        name: true,
+                        description: true,
+                        status: true,
+                        startDate: true,
+                        targetDate: true,
+                        createdAt: true,
+                        updatedAt: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        })
+      : [];
+
+    const workspaceIds = Array.from(new Set(contacts.map((c) => c.client.workspaceId)));
+    const workspaces = workspaceIds.length
+      ? await this.prisma.workspace.findMany({
+          where: { id: { in: workspaceIds } },
+          include: { organization: true },
+        })
+      : [];
+
+    const workspaceMap = new Map(workspaces.map((w) => [w.id, w]));
+
+    const organizationsMap = new Map<string, any>();
+    const projects: any[] = [];
+    const milestoneProjectIds = new Set<string>();
+    const deliverableProjectIds = new Set<string>();
+    const discussionProjectIds = new Set<string>();
+    const projectOrgSlugMap = new Map<string, string>();
+
+    for (const contact of contacts) {
+      const ws = workspaceMap.get(contact.client.workspaceId);
+      const org = ws?.organization;
+      const orgSlug = org?.slug || ws?.slug || contact.client.id;
+      const orgName = org?.name || ws?.name || contact.client.name;
+      const orgId = org?.id || ws?.id || contact.client.id;
+
+      if (!organizationsMap.has(orgSlug)) {
+        const initials = orgName
+          .split(/\s+/)
+          .map((p) => p[0])
+          .join('')
+          .slice(0, 2)
+          .toUpperCase();
+
+        organizationsMap.set(orgSlug, {
+          organizationId: orgId,
+          organizationSlug: orgSlug,
+          organizationName: orgName,
+          shortDescription: org?.description || 'Client Delivery Portal',
+          clientAccountName: contact.client.name,
+          contactId: contact.id,
+          portalRole: contact.portalRole,
+          activeProjectsCount: 0,
+          lastUpdatedLabel: 'Live workspace sync',
+          branding: {
+            organizationId: orgId,
+            organizationName: orgName,
+            organizationSlug: orgSlug,
+            shortDescription: org?.description || 'Client Delivery Portal',
+            accentColor: '#7042F5',
+            logoInitials: initials || 'KV',
+            supportEmail: `portal@${orgSlug}.kaventra.com`,
+          },
+        });
+      }
+
+      const orgEntry = organizationsMap.get(orgSlug);
+
+      for (const cp of contact.client.clientProjects) {
+        const proj = cp.project;
+        orgEntry.activeProjectsCount += 1;
+        projectOrgSlugMap.set(proj.id, orgSlug);
+        discussionProjectIds.add(proj.id);
+
+        if (!cp.visibility || cp.visibility.isMilestonesVisible) {
+          milestoneProjectIds.add(proj.id);
+        }
+        if (!cp.visibility || cp.visibility.isDeliverablesVisible) {
+          deliverableProjectIds.add(proj.id);
+        }
+
+        projects.push({
+          id: proj.id,
+          organizationSlug: orgSlug,
+          name: proj.name,
+          description: proj.description || '',
+          status:
+            proj.status === 'COMPLETED'
+              ? 'Completed'
+              : proj.status === 'IN_REVIEW'
+                ? 'In Review'
+                : 'In Progress',
+          progress: proj.status === 'COMPLETED' ? 100 : 50,
+          startDate: proj.startDate ? proj.startDate.toISOString().slice(0, 10) : 'Not set',
+          dueDate: proj.targetDate ? proj.targetDate.toISOString().slice(0, 10) : 'Not set',
+          nextMilestone: 'Active Milestone',
+          nextMilestoneDue: proj.targetDate ? proj.targetDate.toISOString().slice(0, 10) : 'TBD',
+          lastUpdated: proj.updatedAt.toISOString(),
+          projectContact: orgName,
+        });
+      }
+    }
+
+    const projectMap = new Map(projects.map((p) => [p.id, p]));
+
+    const milestoneTasks = milestoneProjectIds.size
+      ? await this.prisma.task.findMany({
+          where: {
+            projectId: { in: Array.from(milestoneProjectIds) },
+            taskType: 'MILESTONE',
+            deletedAt: null,
+          },
+          orderBy: { dueDate: 'asc' },
+        })
+      : [];
+
+    const milestones = milestoneTasks.map((t) => ({
+      id: t.id,
+      organizationSlug: projectOrgSlugMap.get(t.projectId) || '',
+      projectId: t.projectId,
+      projectName: projectMap.get(t.projectId)?.name || 'Project',
+      title: t.title,
+      dueDate: t.dueDate ? t.dueDate.toISOString().slice(0, 10) : 'TBD',
+      status: t.completedAt
+        ? 'Completed'
+        : t.dueDate && t.dueDate < new Date()
+          ? 'Delayed'
+          : 'Upcoming',
+      description: t.description || '',
+    }));
+
+    const rawDeliverables = deliverableProjectIds.size
+      ? await this.prisma.deliverable.findMany({
+          where: { projectId: { in: Array.from(deliverableProjectIds) } },
+          include: {
+            versions: {
+              orderBy: { versionNumber: 'desc' },
+              take: 1,
+              include: {
+                reviewCycles: {
+                  orderBy: { cycleNumber: 'desc' },
+                  take: 1,
+                },
+              },
+            },
+          },
+          orderBy: { updatedAt: 'desc' },
+        })
+      : [];
+
+    const deliverables = rawDeliverables.map((d) => {
+      const latest = d.versions[0];
+      const cycle = latest?.reviewCycles[0];
+      const rawStatus = latest?.status || 'PENDING_REVIEW';
+      const mappedStatus =
+        rawStatus === 'APPROVED'
+          ? 'Approved'
+          : rawStatus === 'REVISION_REQUESTED' || rawStatus === 'REJECTED'
+            ? 'Changes Requested'
+            : 'Awaiting Review';
+
+      return {
+        id: d.id,
+        organizationSlug: projectOrgSlugMap.get(d.projectId) || '',
+        projectId: d.projectId,
+        projectName: projectMap.get(d.projectId)?.name || 'Project',
+        title: d.title,
+        fileType: latest?.fileKey?.split('.').pop()?.toUpperCase() || 'FILE',
+        fileSize: 'Vault',
+        version: latest ? `v${latest.versionNumber}.0` : 'v1.0',
+        submittedAt: latest ? latest.submittedAt.toISOString().slice(0, 10) : d.createdAt.toISOString().slice(0, 10),
+        status: mappedStatus,
+        notes: latest?.notes || d.description || '',
+        reviewCycleId: cycle?.id,
+      };
+    });
+
+    const rawChannels = discussionProjectIds.size
+      ? await this.prisma.channel.findMany({
+          where: {
+            projectId: { in: Array.from(discussionProjectIds) },
+            isPrivate: false,
+          },
+          include: {
+            messages: {
+              orderBy: { createdAt: 'asc' },
+              take: 30,
+            },
+          },
+        })
+      : [];
+
+    const discussions = rawChannels.map((ch) => ({
+      id: ch.id,
+      organizationSlug: ch.projectId ? projectOrgSlugMap.get(ch.projectId) || '' : '',
+      projectId: ch.projectId || '',
+      projectName: ch.projectId ? projectMap.get(ch.projectId)?.name || ch.name : ch.name,
+      unreadCount: 0,
+      participants: ['Delivery Team', user.displayName],
+      messages: ch.messages.map((m) => ({
+        id: m.id,
+        sender: m.senderUserId === user.id ? user.displayName : 'Delivery Team',
+        role: m.senderUserId === user.id ? 'Client Reviewer' : 'Team',
+        time: m.createdAt.toISOString(),
+        text: m.content,
+        isClient: m.senderUserId === user.id,
+      })),
+    }));
+
+    return {
+      user: {
+        id: user.id,
+        fullName: user.displayName,
+        email: normalizedEmails[0] || '',
+        role: contacts[0]?.portalRole || 'REVIEWER',
+        clientAccount: contacts[0]?.client.name || user.displayName,
+      },
+      organizations: Array.from(organizationsMap.values()),
+      projects,
+      milestones,
+      deliverables,
+      discussions,
+      notifications: [],
+    };
+  }
+
+  /**
+   * Post a message into a non-private project discussion channel from the Client Portal.
+   */
+  async postClientDiscussionMessage(userId: string, channelId: string, content: string) {
+    const channel = await this.prisma.channel.findUnique({ where: { id: channelId } });
+    if (!channel || channel.isPrivate) {
+      throw new ForbiddenException('Channel is not accessible from the Client Portal');
+    }
+
+    return this.prisma.message.create({
+      data: {
+        channelId,
+        senderUserId: userId,
+        content: content.trim(),
+      },
+    });
+  }
+
+  /**
+   * Record review decision using the authenticated user's ClientContact record.
+   */
+  async recordAuthenticatedReviewDecision(userId: string, dto: ReviewDecisionDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { emails: true },
+    });
+    if (!user) throw new NotFoundException('User not found');
+
+    const normalizedEmails = user.emails.map((e) => e.normalizedEmail.toLowerCase());
+    const contact = await this.prisma.clientContact.findFirst({
+      where: { email: { in: normalizedEmails } },
+    });
+    if (!contact) {
+      throw new ForbiddenException('No active client portal contact found for this account');
+    }
+
+    return this.recordReviewDecision(contact.id, dto);
+  }
 }

@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { CLIENT_ORGANIZATIONS } from '../../lib/portal-data';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -32,11 +31,7 @@ export default function ClientPortalLoginPage() {
         return;
       }
 
-      if (CLIENT_ORGANIZATIONS.length === 1) {
-        router.push(`/o/${CLIENT_ORGANIZATIONS[0].organizationSlug}/dashboard`);
-      } else {
-        router.push('/select-organization');
-      }
+      router.push('/select-organization');
     } catch {
       setError('Unable to reach authentication service. Please try again.');
     } finally {

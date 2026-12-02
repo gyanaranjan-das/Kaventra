@@ -3,12 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  CLIENT_DELIVERABLES,
-  CLIENT_MILESTONES,
-  CLIENT_NOTIFICATIONS,
-  CLIENT_PROJECTS,
-  CLIENT_USER,
-  getOrganizationBySlug,
+  resolvePortalOrg,
+  usePortalBootstrap,
 } from '../../../../lib/portal-data';
 
 export default function ClientDashboardPage({
@@ -16,8 +12,11 @@ export default function ClientDashboardPage({
 }: {
   params: { organizationSlug: string };
 }) {
-  const org = getOrganizationBySlug(params.organizationSlug);
-  const accent = org.branding.accentColor || '#345CF5';
+  const { data } = usePortalBootstrap();
+  const org = resolvePortalOrg(data?.organizations, params.organizationSlug);
+  const currentUser = data?.user || { fullName: 'Client Reviewer', email: '', role: 'REVIEWER', clientAccount: org.clientAccountName, id: '' };
+  const CLIENT_USER = currentUser;
+  const accent = org.branding.accentColor || '#7042F5';
   const [todayLabel, setTodayLabel] = useState('');
 
   useEffect(() => {
@@ -31,14 +30,14 @@ export default function ClientDashboardPage({
     );
   }, []);
 
-  const projects = CLIENT_PROJECTS.filter((p) => p.organizationSlug === org.organizationSlug);
-  const milestones = CLIENT_MILESTONES.filter(
+  const projects = (data?.projects || []).filter((p) => p.organizationSlug === org.organizationSlug);
+  const milestones = (data?.milestones || []).filter(
     (m) => m.organizationSlug === org.organizationSlug && m.status !== 'Completed'
   );
-  const awaitingReview = CLIENT_DELIVERABLES.filter(
+  const awaitingReview = (data?.deliverables || []).filter(
     (d) => d.organizationSlug === org.organizationSlug && d.status === 'Awaiting Review'
   );
-  const updates = CLIENT_NOTIFICATIONS.filter((n) => n.organizationSlug === org.organizationSlug);
+  const updates = (data?.notifications || []).filter((n) => n.organizationSlug === org.organizationSlug);
 
   return (
     <div className="space-y-8">

@@ -1,18 +1,24 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  CLIENT_ORGANIZATIONS,
-  CLIENT_USER,
-  ClientOrganizationMembership,
+  UnauthorizedPortalError,
+  usePortalBootstrap,
 } from '../lib/portal-data';
 
 export function OrganizationSelectorView() {
   const router = useRouter();
-  const [memberships, setMemberships] = useState<ClientOrganizationMembership[]>(CLIENT_ORGANIZATIONS);
-  const [isLoading] = useState(false);
+  const { data, isLoading, error, refetch } = usePortalBootstrap();
+  const memberships = data?.organizations || [];
+  const userEmail = data?.user?.email || '';
+
+  useEffect(() => {
+    if (error instanceof UnauthorizedPortalError) {
+      router.replace('/login?redirect=%2Fselect-organization');
+    }
+  }, [error, router]);
 
   // Scenario A: If client belongs to exactly 1 organization, auto-enter
   useEffect(() => {
@@ -37,7 +43,7 @@ export function OrganizationSelectorView() {
         </div>
 
         <div className="flex items-center gap-3 text-xs">
-          <span className="text-[#59615C] hidden sm:inline">{CLIENT_USER.email}</span>
+          {userEmail && <span className="text-[#59615C] hidden sm:inline">{userEmail}</span>}
           <Link
             href="/login"
             className="px-3 py-1.5 rounded-xl border border-[#D7DDD7] text-[#59615C] hover:bg-[#F1F3F0] font-semibold"
@@ -74,7 +80,7 @@ export function OrganizationSelectorView() {
                 Check Invitation
               </Link>
               <button
-                onClick={() => setMemberships(CLIENT_ORGANIZATIONS)}
+                onClick={() => refetch()}
                 className="px-4 py-2 rounded-xl border border-[#D7DDD7] text-xs font-semibold text-[#59615C]"
               >
                 Refresh Memberships

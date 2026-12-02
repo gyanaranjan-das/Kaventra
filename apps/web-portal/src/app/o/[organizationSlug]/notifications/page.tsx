@@ -3,9 +3,9 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import {
-  CLIENT_NOTIFICATIONS,
   ClientNotification,
-  getOrganizationBySlug,
+  resolvePortalOrg,
+  usePortalBootstrap,
 } from '../../../../lib/portal-data';
 
 export default function ClientNotificationsPage({
@@ -13,12 +13,14 @@ export default function ClientNotificationsPage({
 }: {
   params: { organizationSlug: string };
 }) {
-  const org = getOrganizationBySlug(params.organizationSlug);
-  const accent = org.branding.accentColor || '#345CF5';
+  const { data } = usePortalBootstrap();
+  const org = resolvePortalOrg(data?.organizations, params.organizationSlug);
+  const accent = org.branding.accentColor || '#7042F5';
 
-  const [items, setItems] = useState<ClientNotification[]>(
-    CLIENT_NOTIFICATIONS.filter((n) => n.organizationSlug === org.organizationSlug)
-  );
+  const [readIds, setReadIds] = useState<Record<string, boolean>>({});
+  const items: ClientNotification[] = (data?.notifications || [])
+    .filter((n) => n.organizationSlug === org.organizationSlug)
+    .map((n) => (readIds[n.id] ? { ...n, read: true } : n));
   const [filter, setFilter] = useState<'all' | 'unread' | 'read'>('all');
 
   const visible = items.filter((n) =>
@@ -26,11 +28,15 @@ export default function ClientNotificationsPage({
   );
 
   const markRead = (id: string) => {
-    setItems((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    setReadIds((prev) => ({ ...prev, [id]: true }));
   };
 
   const markAllRead = () => {
-    setItems((prev) => prev.map((n) => ({ ...n, read: true })));
+    const next: Record<string, boolean> = {};
+    items.forEach((n) => {
+      next[n.id] = true;
+    });
+    setReadIds(next);
   };
 
   return (

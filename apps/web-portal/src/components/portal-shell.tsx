@@ -1,13 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  CLIENT_NOTIFICATIONS,
-  CLIENT_ORGANIZATIONS,
-  CLIENT_USER,
-  getOrganizationBySlug,
+  API_BASE_URL,
+  UnauthorizedPortalError,
+  resolvePortalOrg,
+  usePortalBootstrap,
 } from '../lib/portal-data';
 
 interface PortalShellProps {
@@ -18,8 +18,31 @@ interface PortalShellProps {
 export function PortalShell({ organizationSlug, children }: PortalShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const org = getOrganizationBySlug(organizationSlug);
-  const accent = org.branding.accentColor || '#345CF5';
+  const { data, isLoading, error } = usePortalBootstrap();
+
+  useEffect(() => {
+    if (error instanceof UnauthorizedPortalError) {
+      router.replace(`/login?redirect=${encodeURIComponent(pathname || '/select-organization')}`);
+    }
+  }, [error, pathname, router]);
+
+  const organizations = data?.organizations || [];
+  const org = resolvePortalOrg(organizations, organizationSlug);
+  const currentUser = data?.user || {
+    id: '',
+    fullName: 'Client Reviewer',
+    email: '',
+    role: 'REVIEWER',
+    clientAccount: org.clientAccountName,
+  };
+  const userInitials =
+    currentUser.fullName
+      .split(/\s+/)
+      .map((p) => p[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase() || 'CR';
+  const accent = org.branding.accentColor || '#7042F5';
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -27,9 +50,18 @@ export function PortalShell({ organizationSlug, children }: PortalShellProps) {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const unreadNotifications = CLIENT_NOTIFICATIONS.filter(
-    (n) => n.organizationSlug === org.organizationSlug && !n.read
+  const unreadNotifications = (data?.notifications || []).filter(
+    (n) => n.organizationSlug === org.organizationSlug && !n.read,
   ).length;
+
+  const handleSignOut = async () => {
+    setShowProfileMenu(false);
+    await fetch(`${API_BASE_URL}/api/v1/auth/logout`, {
+      method: 'POST',
+      credentials: 'include',
+    }).catch(() => {});
+    router.replace('/login');
+  };
 
   const base = `/o/${org.organizationSlug}`;
   const navGroups: Array<{
@@ -212,11 +244,11 @@ export function PortalShell({ organizationSlug, children }: PortalShellProps) {
             }`}
           >
             <div className="w-8 h-8 rounded-full bg-[#EEF0EC] text-[#202522] font-bold text-xs flex items-center justify-center shrink-0">
-              SJ
+              {userInitials}
             </div>
             {!sidebarCollapsed && (
               <div className="min-w-0">
-                <div className="text-xs font-bold text-[#202522] truncate">{CLIENT_USER.fullName}</div>
+                <div className="text-xs font-bold text-[#202522] truncate">{currentUser.fullName}</div>
                 <div className="text-[10px] text-[#7C857E] truncate">{org.clientAccountName}</div>
               </div>
             )}
@@ -246,7 +278,7 @@ export function PortalShell({ organizationSlug, children }: PortalShellProps) {
 
             {/* Organization Switcher (shown when user has >1 membership) */}
             <div className="relative">
-              {CLIENT_ORGANIZATIONS.length > 1 ? (
+              {organizations.length > 1 ? (
                 <button
                   onClick={() => setShowOrgSwitcher(!showOrgSwitcher)}
                   className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-[#D7DDD7] bg-white hover:bg-[#F1F3F0] text-xs font-bold text-[#202522] transition"
@@ -270,7 +302,7 @@ export function PortalShell({ organizationSlug, children }: PortalShellProps) {
                   <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#7C857E]">
                     Authorized Organizations
                   </div>
-                  {CLIENT_ORGANIZATIONS.map((item) => (
+                  {organizations.map((item) => (
                     <button
                       key={item.organizationSlug}
                       onClick={() => {
@@ -337,9 +369,9 @@ export function PortalShell({ organizationSlug, children }: PortalShellProps) {
                 className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-[#E7EAE6] hover:bg-[#F1F3F0] text-xs font-semibold"
               >
                 <span className="w-6 h-6 rounded-full bg-[#202522] text-white text-[10px] font-bold flex items-center justify-center">
-                  SJ
+                  {userInitials}
                 </span>
-                <span className="hidden sm:inline">{CLIENT_USER.fullName}</span>
+                <span className="hidden sm:inline">{currentUser.fullName}</span>
               </button>
 
               {showProfileMenu && (
@@ -358,13 +390,13 @@ export function PortalShell({ organizationSlug, children }: PortalShellProps) {
                   >
                     Switch Organization
                   </Link>
-                  <Link
-                    href="/login"
-                    onClick={() => setShowProfileMenu(false)}
-                    className="block px-3 py-2 rounded-xl font-medium text-[#C43D42] hover:bg-[#FFEBEE]"
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    className="w-full text-left block px-3 py-2 rounded-xl font-medium text-[#C43D42] hover:bg-[#FFEBEE]"
                   >
                     Sign Out
-                  </Link>
+                  </button>
                 </div>
               )}
             </div>
@@ -373,7 +405,22 @@ export function PortalShell({ organizationSlug, children }: PortalShellProps) {
 
         {/* Main Content */}
         <main id="main-content" className="flex-1 p-5 sm:p-8 max-w-7xl w-full mx-auto">
-          {children}
+          {isLoading ? (
+            <div className="space-y-4 animate-pulse">
+              <div className="h-24 rounded-2xl bg-white border border-[#E7EAE6]" />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="h-32 rounded-2xl bg-white border border-[#E7EAE6]" />
+                <div className="h-32 rounded-2xl bg-white border border-[#E7EAE6]" />
+                <div className="h-32 rounded-2xl bg-white border border-[#E7EAE6]" />
+              </div>
+            </div>
+          ) : error instanceof UnauthorizedPortalError ? (
+            <div className="rounded-2xl bg-white border border-[#E7EAE6] p-8 text-center text-xs text-[#59615C]">
+              Redirecting to sign in...
+            </div>
+          ) : (
+            children
+          )}
         </main>
       </div>
     </div>
