@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Delete, Body, Req, Headers, Param, BadRequestException } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Put, Delete, Body, Req, Res, Headers, Param, Query } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { ResourcesService } from './resources.service';
 import { AuthenticatedTenantRequest } from '../common/tenant-context.middleware';
@@ -55,6 +55,47 @@ export class ResourcesController {
     return this.resourcesService.initUploadSession(userId, workspaceId, filename, sizeBytes, body.mimeType, body.folderId);
   }
 
+  @Get('folders')
+  @ApiOperation({ summary: 'List workspace vault folders with file counts' })
+  async listFolders(
+    @Headers('x-user-id') headerUserId: string,
+    @Headers('x-workspace-id') headerWorkspaceId: string,
+    @Req() req: AuthenticatedTenantRequest,
+  ) {
+    const userId = req.tenantContext?.userId || headerUserId || '810dac41-488b-4168-9909-d5326672a839';
+    const workspaceId = req.tenantContext?.workspaceId || headerWorkspaceId || '9339a4f0-34b0-4fd6-9e36-2bf5215efa26';
+    return this.resourcesService.listFolders(workspaceId, userId);
+  }
+
+  @Post('folders')
+  @ApiOperation({ summary: 'Create a custom folder in workspace vault' })
+  async createFolder(
+    @Headers('x-user-id') headerUserId: string,
+    @Headers('x-workspace-id') headerWorkspaceId: string,
+    @Body() body: { name: string; parentId?: string },
+    @Req() req: AuthenticatedTenantRequest,
+  ) {
+    const userId = req.tenantContext?.userId || headerUserId || '810dac41-488b-4168-9909-d5326672a839';
+    const workspaceId = req.tenantContext?.workspaceId || headerWorkspaceId || '9339a4f0-34b0-4fd6-9e36-2bf5215efa26';
+    return this.resourcesService.createFolder(workspaceId, userId, body.name, body.parentId);
+  }
+
+  @Put('files/upload-content/:sessionId')
+  @ApiOperation({ summary: 'Upload raw file bytes for an upload session' })
+  async uploadContent(
+    @Param('sessionId') sessionId: string,
+    @Req() req: any,
+  ) {
+    const chunks: Buffer[] = [];
+    await new Promise<void>((resolve, reject) => {
+      req.on('data', (chunk: Buffer) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+      req.on('end', () => resolve());
+      req.on('error', (err: Error) => reject(err));
+    });
+    const buffer = Buffer.concat(chunks);
+    return this.resourcesService.saveUploadContent(sessionId, buffer);
+  }
+
   @Post(['files/complete', 'files/upload-sessions/:sessionId/completion'])
   @ApiOperation({ summary: 'Complete/verify an upload and create stored file version' })
   @ApiResponse({ status: 201, description: 'File finalized and verified' })
@@ -62,12 +103,21 @@ export class ResourcesController {
     @Headers('x-user-id') headerUserId: string,
     @Headers('x-workspace-id') headerWorkspaceId: string,
     @Param('sessionId') pathSessionId: string,
-    @Body() body: { fileName: string; fileKey: string; sizeBytes: number; mimeType?: string; folderId?: string },
+    @Body() body: { fileName: string; fileKey: string; sizeBytes: number; mimeType?: string; folderId?: string; sessionId?: string },
     @Req() req: AuthenticatedTenantRequest,
   ) {
     const userId = req.tenantContext?.userId || headerUserId || '810dac41-488b-4168-9909-d5326672a839';
     const workspaceId = req.tenantContext?.workspaceId || headerWorkspaceId || '9339a4f0-34b0-4fd6-9e36-2bf5215efa26';
-    return this.resourcesService.completeUpload(workspaceId, userId, body.fileName, body.fileKey, body.sizeBytes, body.mimeType, body.folderId);
+    return this.resourcesService.completeUpload(
+      workspaceId,
+      userId,
+      body.fileName,
+      body.fileKey,
+      body.sizeBytes,
+      body.mimeType,
+      body.folderId,
+      body.sessionId || pathSessionId,
+    );
   }
 
   @Post('files/upload-sessions/:sessionId/abort')
@@ -93,6 +143,40 @@ export class ResourcesController {
   @ApiResponse({ status: 200, description: 'File retrieved' })
   async getFile(@Param('id') fileId: string) {
     return this.resourcesService.getFile(fileId);
+  }
+
+  @Patch('files/:id')
+  @ApiOperation({ summary: 'Update file folder, name, access level, or client portal visibility' })
+  async updateFile(
+    @Param('id') fileId: string,
+    @Headers('x-user-id') headerUserId: string,
+    @Headers('x-workspace-id') headerWorkspaceId: string,
+    @Body()
+    body: {
+      fileName?: string;
+      folderId?: string | null;
+      accessLevel?: 'Workspace Team' | 'Project Members' | 'Restricted';
+      clientPortalVisible?: boolean;
+    },
+    @Req() req: AuthenticatedTenantRequest,
+  ) {
+    const userId = req.tenantContext?.userId || headerUserId || '810dac41-488b-4168-9909-d5326672a839';
+    const workspaceId = req.tenantContext?.workspaceId || headerWorkspaceId || '9339a4f0-34b0-4fd6-9e36-2bf5215efa26';
+    return this.resourcesService.updateFile(fileId, userId, workspaceId, body);
+  }
+
+  @Get('files/:id/content')
+  @ApiOperation({ summary: 'Download or preview stored file content' })
+  async getFileContent(
+    @Param('id') fileId: string,
+    @Query('download') download: string,
+    @Res() res: any,
+  ) {
+    const { buffer, fileName, mimeType } = await this.resourcesService.getFileContent(fileId);
+    const disposition = download === '1' ? 'attachment' : 'inline';
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Content-Disposition', `${disposition}; filename="${encodeURIComponent(fileName)}"`);
+    res.send(buffer);
   }
 
   @Post(['files/:id/download-requests', 'files/:id/download-url'])

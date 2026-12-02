@@ -1,6 +1,15 @@
-import { Injectable, ConflictException, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, ConflictException, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import * as crypto from 'crypto';
+import * as fs from 'fs/promises';
+import * as path from 'path';
+
+const DEFAULT_FOLDERS = [
+  'General',
+  'Design Assets',
+  'Client Deliverables',
+  'Contracts & Invoices',
+];
 
 @Injectable()
 export class ResourcesService {
@@ -65,8 +74,102 @@ export class ResourcesService {
     };
   }
 
+  private getStorageRoot(): string {
+    return process.env.VERCEL
+      ? '/tmp/.vault-storage'
+      : path.resolve(process.cwd(), '.vault-storage');
+  }
+
+  private async resolveStoragePath(fileKey: string): Promise<string> {
+    const root = this.getStorageRoot();
+    await fs.mkdir(root, { recursive: true });
+    const sanitized = fileKey.replace(/^\/+/, '');
+    const fullPath = path.resolve(root, sanitized);
+    if (!fullPath.startsWith(root)) {
+      throw new BadRequestException('Invalid file storage key.');
+    }
+    await fs.mkdir(path.dirname(fullPath), { recursive: true });
+    return fullPath;
+  }
+
+  async ensureDefaultFolders(workspaceId: string, userId: string) {
+    const existing = await this.prisma.fileFolder.findMany({
+      where: { workspaceId, parentId: null },
+      select: { name: true },
+    });
+    const existingNames = new Set(existing.map((f) => f.name));
+    const missing = DEFAULT_FOLDERS.filter((name) => !existingNames.has(name));
+    if (missing.length > 0) {
+      await this.prisma.fileFolder.createMany({
+        data: missing.map((name) => ({
+          workspaceId,
+          parentId: null,
+          name,
+          createdBy: userId,
+        })),
+        skipDuplicates: true,
+      });
+    }
+  }
+
+  async listFolders(workspaceId: string, userId: string) {
+    await this.ensureDefaultFolders(workspaceId, userId);
+    const folders = await this.prisma.fileFolder.findMany({
+      where: { workspaceId, parentId: null },
+      include: {
+        _count: {
+          select: {
+            files: {
+              where: { status: 'AVAILABLE', isArchived: false },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    return folders.map((f) => ({
+      id: f.id,
+      name: f.name,
+      parentId: f.parentId,
+      count: f._count.files,
+      createdAt: f.createdAt,
+    }));
+  }
+
+  async createFolder(workspaceId: string, userId: string, name: string, parentId?: string) {
+    const trimmed = (name || '').trim();
+    if (!trimmed) {
+      throw new BadRequestException('Folder name is required.');
+    }
+
+    const existing = await this.prisma.fileFolder.findFirst({
+      where: { workspaceId, parentId: parentId || null, name: trimmed },
+    });
+    if (existing) {
+      throw new ConflictException(`Folder "${trimmed}" already exists.`);
+    }
+
+    const folder = await this.prisma.fileFolder.create({
+      data: {
+        workspaceId,
+        parentId: parentId || null,
+        name: trimmed,
+        createdBy: userId,
+      },
+    });
+
+    return {
+      id: folder.id,
+      name: folder.name,
+      parentId: folder.parentId,
+      count: 0,
+      createdAt: folder.createdAt,
+    };
+  }
+
   /**
-   * Issues presigned S3/R2 upload instructions following TVQ-STO-001 Section 5.4 & 9.3.
+   * Issues upload session and transfer instructions.
    */
   async initUploadSession(
     userId: string,
@@ -74,19 +177,19 @@ export class ResourcesService {
     filename: string,
     sizeBytes: number,
     mimeType?: string,
-    folderId?: string,
+    _folderId?: string,
   ) {
     const env = process.env.NODE_ENV || 'development';
     const randomObjectId = crypto.randomUUID();
-    const s3Key = `${env}/${workspaceId}/files/${randomObjectId}/${crypto.createHash('sha256').update(filename + Date.now()).digest('hex').substring(0, 16)}.bin`;
-    const uploadUrl = `https://vault.tavryqo.internal/quarantine/${s3Key}`; // Presigned upload endpoint
+    const ext = path.extname(filename || '') || '.bin';
+    const fileKey = `${env}/${workspaceId}/files/${randomObjectId}/${crypto.createHash('sha256').update(filename + Date.now()).digest('hex').substring(0, 16)}${ext}`;
     const expiresAt = new Date(Date.now() + 3600 * 1000);
 
     const session = await this.prisma.fileUploadSession.create({
       data: {
         workspaceId,
         userId,
-        fileKey: s3Key,
+        fileKey,
         fileName: filename,
         fileSizeBytes: BigInt(sizeBytes || 1024),
         checksumSha256: crypto.createHash('sha256').update(filename + Date.now()).digest('hex'),
@@ -94,6 +197,7 @@ export class ResourcesService {
       },
     });
 
+    const uploadUrl = `/api/v1/resources/files/upload-content/${session.id}`;
     this.logger.log(`Initiated upload session ${session.id} for ${filename} (${sizeBytes} bytes) in workspace ${workspaceId}`);
 
     return {
@@ -101,7 +205,7 @@ export class ResourcesService {
         uploadSessionId: session.id,
         sessionId: session.id,
         status: 'CREATED',
-        fileKey: s3Key,
+        fileKey,
         transfer: {
           mode: 'SINGLE_PART',
           method: 'PUT',
@@ -118,6 +222,35 @@ export class ResourcesService {
     };
   }
 
+  async saveUploadContent(sessionId: string, buffer: Buffer) {
+    const session = await this.prisma.fileUploadSession.findUnique({
+      where: { id: sessionId },
+    });
+    if (!session || session.status === 'ABORTED') {
+      throw new NotFoundException(`Upload session ${sessionId} not found or aborted.`);
+    }
+
+    const diskPath = await this.resolveStoragePath(session.fileKey);
+    await fs.writeFile(diskPath, buffer);
+    const checksumSha256 = crypto.createHash('sha256').update(buffer).digest('hex');
+
+    await this.prisma.fileUploadSession.update({
+      where: { id: sessionId },
+      data: {
+        fileSizeBytes: BigInt(buffer.length),
+        checksumSha256,
+        status: 'UPLOADED',
+      },
+    });
+
+    return {
+      sessionId,
+      fileKey: session.fileKey,
+      sizeBytes: buffer.length,
+      checksumSha256,
+    };
+  }
+
   /**
    * Completes upload, records initial version, runs verification gate, and creates StoredFile record.
    */
@@ -129,18 +262,40 @@ export class ResourcesService {
     sizeBytes: number,
     mimeType?: string,
     folderId?: string,
+    sessionId?: string,
   ) {
-    const checksumSha256 = crypto.createHash('sha256').update(fileKey + Date.now()).digest('hex');
+    await this.ensureDefaultFolders(workspaceId, userId);
+
+    let resolvedFolderId = folderId || null;
+    if (!resolvedFolderId) {
+      const general = await this.prisma.fileFolder.findFirst({
+        where: { workspaceId, parentId: null, name: 'General' },
+      });
+      resolvedFolderId = general?.id || null;
+    }
+
+    let resolvedKey = fileKey;
+    let resolvedSize = BigInt(sizeBytes || 1024);
+    let checksumSha256 = crypto.createHash('sha256').update(fileKey + Date.now()).digest('hex');
+
+    if (sessionId) {
+      const session = await this.prisma.fileUploadSession.findUnique({ where: { id: sessionId } });
+      if (session) {
+        resolvedKey = session.fileKey;
+        resolvedSize = session.fileSizeBytes;
+        checksumSha256 = session.checksumSha256;
+      }
+    }
 
     const result = await this.prisma.$transaction(async (tx) => {
       const stored = await tx.storedFile.create({
         data: {
           workspaceId,
           userId,
-          folderId: folderId || null,
+          folderId: resolvedFolderId,
           fileName,
-          fileKey,
-          fileSizeBytes: BigInt(sizeBytes || 1024),
+          fileKey: resolvedKey,
+          fileSizeBytes: resolvedSize,
           mimeType: mimeType || 'application/octet-stream',
           status: 'AVAILABLE',
           scanResult: 'CLEAN',
@@ -151,14 +306,31 @@ export class ResourcesService {
         data: {
           fileId: stored.id,
           versionNumber: 1,
-          fileKey,
-          fileSizeBytes: BigInt(sizeBytes || 1024),
+          fileKey: resolvedKey,
+          fileSizeBytes: resolvedSize,
           checksumSha256,
           mimeType: mimeType || 'application/octet-stream',
           scanStatus: 'CLEAN',
           uploadedBy: userId,
         },
       });
+
+      await tx.fileShare.create({
+        data: {
+          fileId: stored.id,
+          granteeType: 'WORKSPACE',
+          granteeId: workspaceId,
+          permission: 'DOWNLOAD',
+          grantedBy: userId,
+        },
+      });
+
+      if (sessionId) {
+        await tx.fileUploadSession.update({
+          where: { id: sessionId },
+          data: { status: 'COMPLETED' },
+        });
+      }
 
       return { stored, version };
     });
@@ -200,6 +372,12 @@ export class ResourcesService {
     return { data: { sessionId, status: 'ABORTED' } };
   }
 
+  private deriveAccessLevel(shares: Array<{ granteeType: string }>): 'Workspace Team' | 'Project Members' | 'Restricted' {
+    if (shares.some((s) => s.granteeType === 'WORKSPACE')) return 'Workspace Team';
+    if (shares.some((s) => s.granteeType === 'PROJECT')) return 'Project Members';
+    return 'Restricted';
+  }
+
   /**
    * Retrieves single file metadata, version count, and processing status.
    */
@@ -227,6 +405,8 @@ export class ResourcesService {
         status: file.status,
         scanResult: file.scanResult,
         folder: file.folder ? { id: file.folder.id, name: file.folder.name } : null,
+        accessLevel: this.deriveAccessLevel(file.shares),
+        clientPortalVisible: file.shares.some((s) => s.granteeType === 'CLIENT'),
         versions: file.versions.map((v) => ({
           id: v.id,
           versionNumber: v.versionNumber,
@@ -240,10 +420,89 @@ export class ResourcesService {
     };
   }
 
+  async updateFile(
+    fileId: string,
+    userId: string,
+    workspaceId: string,
+    updates: {
+      fileName?: string;
+      folderId?: string | null;
+      accessLevel?: 'Workspace Team' | 'Project Members' | 'Restricted';
+      clientPortalVisible?: boolean;
+    },
+  ) {
+    const file = await this.prisma.storedFile.findUnique({
+      where: { id: fileId },
+      include: { shares: true },
+    });
+
+    if (!file || file.status !== 'AVAILABLE' || file.isArchived) {
+      throw new NotFoundException(`File ${fileId} not found.`);
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      if (updates.fileName !== undefined || updates.folderId !== undefined) {
+        await tx.storedFile.update({
+          where: { id: fileId },
+          data: {
+            ...(updates.fileName !== undefined ? { fileName: updates.fileName.trim() } : {}),
+            ...(updates.folderId !== undefined ? { folderId: updates.folderId } : {}),
+          },
+        });
+      }
+
+      if (updates.accessLevel !== undefined) {
+        await tx.fileShare.deleteMany({
+          where: { fileId, granteeType: { in: ['WORKSPACE', 'PROJECT', 'USER'] } },
+        });
+        if (updates.accessLevel === 'Workspace Team') {
+          await tx.fileShare.create({
+            data: {
+              fileId,
+              granteeType: 'WORKSPACE',
+              granteeId: workspaceId,
+              permission: 'DOWNLOAD',
+              grantedBy: userId,
+            },
+          });
+        } else if (updates.accessLevel === 'Project Members') {
+          await tx.fileShare.create({
+            data: {
+              fileId,
+              granteeType: 'PROJECT',
+              granteeId: workspaceId,
+              permission: 'DOWNLOAD',
+              grantedBy: userId,
+            },
+          });
+        }
+      }
+
+      if (updates.clientPortalVisible !== undefined) {
+        await tx.fileShare.deleteMany({
+          where: { fileId, granteeType: 'CLIENT' },
+        });
+        if (updates.clientPortalVisible) {
+          await tx.fileShare.create({
+            data: {
+              fileId,
+              granteeType: 'CLIENT',
+              granteeId: workspaceId,
+              permission: 'READ',
+              grantedBy: userId,
+            },
+          });
+        }
+      }
+    });
+
+    return this.getFile(fileId);
+  }
+
   /**
-   * Generates short-lived, authorized presigned download URL (TVQ-STO-001 Section 16).
+   * Generates short-lived, authorized download URL.
    */
-  async createFileDownloadRequest(fileId: string, userId: string) {
+  async createFileDownloadRequest(fileId: string, _userId: string) {
     const file = await this.prisma.storedFile.findUnique({
       where: { id: fileId },
     });
@@ -252,20 +511,40 @@ export class ResourcesService {
       throw new NotFoundException(`File ${fileId} not found or not currently available.`);
     }
 
-    const downloadToken = crypto.randomUUID();
-    const downloadUrl = `https://vault.tavryqo.internal/delivery/${file.fileKey}?token=${downloadToken}`;
-    const expiresAt = new Date(Date.now() + 900 * 1000); // 15 minutes
-
+    const expiresAt = new Date(Date.now() + 900 * 1000);
     return {
       data: {
         fileId: file.id,
         fileName: file.fileName,
         mimeType: file.mimeType,
-        downloadUrl,
+        downloadUrl: `/api/v1/resources/files/${file.id}/content`,
         expiresAt: expiresAt.toISOString(),
         expiresInSeconds: 900,
       },
     };
+  }
+
+  async getFileContent(fileId: string) {
+    const file = await this.prisma.storedFile.findUnique({
+      where: { id: fileId },
+    });
+    if (!file || file.status !== 'AVAILABLE' || file.isArchived) {
+      throw new NotFoundException(`File ${fileId} not found.`);
+    }
+
+    const diskPath = await this.resolveStoragePath(file.fileKey);
+    try {
+      const buffer = await fs.readFile(diskPath);
+      return {
+        buffer,
+        fileName: file.fileName,
+        mimeType: file.mimeType || 'application/octet-stream',
+      };
+    } catch {
+      throw new NotFoundException(
+        'File binary is not stored on disk yet (metadata-only seed record). Re-upload the file to download.',
+      );
+    }
   }
 
   /**
@@ -298,17 +577,54 @@ export class ResourcesService {
   }
 
   /**
-   * List files in workspace vault
+   * List files in workspace vault with folder, owner, and share metadata.
    */
   async listFiles(workspaceId: string) {
     const files = await this.prisma.storedFile.findMany({
-      where: { workspaceId, status: 'AVAILABLE' },
+      where: { workspaceId, status: 'AVAILABLE', isArchived: false },
+      include: {
+        folder: true,
+        shares: true,
+        _count: { select: { versions: true } },
+      },
       orderBy: { createdAt: 'desc' },
     });
 
-    return files.map((f) => ({
-      ...f,
-      fileSizeBytes: Number(f.fileSizeBytes),
-    }));
+    const userIds = Array.from(new Set(files.map((f) => f.userId)));
+    const users = userIds.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: userIds } },
+          select: { id: true, displayName: true, firstName: true, lastName: true },
+        })
+      : [];
+    const userMap = new Map(users.map((u) => [u.id, u]));
+
+    return files.map((f) => {
+      const owner = userMap.get(f.userId);
+      const ownerName =
+        owner?.displayName ||
+        [owner?.firstName, owner?.lastName].filter(Boolean).join(' ') ||
+        'Workspace Member';
+      const accessLevel = this.deriveAccessLevel(f.shares);
+      const clientPortalVisible = f.shares.some((s) => s.granteeType === 'CLIENT');
+      return {
+        id: f.id,
+        fileName: f.fileName,
+        fileKey: f.fileKey,
+        fileSizeBytes: Number(f.fileSizeBytes),
+        mimeType: f.mimeType || 'application/octet-stream',
+        status: f.status,
+        scanResult: f.scanResult,
+        folderId: f.folderId,
+        folderName: f.folder?.name || 'General',
+        ownerName,
+        ownerAvatar: null,
+        accessLevel,
+        clientPortalVisible,
+        versionsCount: f._count.versions,
+        createdAt: f.createdAt,
+        updatedAt: f.updatedAt,
+      };
+    });
   }
 }

@@ -11,7 +11,12 @@ import { ProjectWorkspaceView } from '@/components/project-workspace-view';
 import { MyTasksView } from '@/components/my-tasks-view';
 import { TeamView } from '@/components/team-view';
 import { TeamChatView } from '@/components/team-chat-view';
-import { FilesVaultView } from '@/components/files-vault-view';
+import {
+  BackendVaultFile,
+  FileUpdatePayload,
+  FilesVaultView,
+  VaultFolder,
+} from '@/components/files-vault-view';
 import { AutomationRulesView } from '@/components/automation-rules-view';
 import { BillingPlanView } from '@/components/billing-plan-view';
 import { SecurityPasskeysView } from '@/components/security-passkeys-view';
@@ -328,7 +333,8 @@ export default function WorkspaceHomePage() {
   const wsRef = React.useRef<WebSocket | null>(null);
 
   // Vault State
-  const [files, setFiles] = useState<VaultFile[]>([]);
+  const [files, setFiles] = useState<BackendVaultFile[]>([]);
+  const [vaultFolders, setVaultFolders] = useState<VaultFolder[]>([]);
 
   // Automations State
   const [rules, setRules] = useState<AutomationRuleItem[]>([]);
@@ -517,15 +523,25 @@ export default function WorkspaceHomePage() {
     return () => window.clearInterval(id);
   }, [activeTab, defaultChannelId]);
 
-  // Hydrate Vault Files
+  // Hydrate Vault Files & Folders
   const loadFiles = async () => {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/v1/resources/files`, {
-        headers: { 'x-workspace-id': workspaceId },
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (Array.isArray(data)) setFiles(data);
+      const headers = {
+        'x-workspace-id': workspaceId,
+        'x-user-id': sessionUser?.id || '810dac41-488b-4168-9909-d5326672a839',
+      };
+      const [filesRes, foldersRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/api/v1/resources/files`, { headers }),
+        fetch(`${API_BASE_URL}/api/v1/resources/folders`, { headers }),
+      ]);
+      if (filesRes.ok) {
+        const data = await filesRes.json();
+        if (Array.isArray(data)) setFiles(data);
+      }
+      if (foldersRes.ok) {
+        const folderData = await foldersRes.json();
+        if (Array.isArray(folderData)) setVaultFolders(folderData);
+      }
     } catch (e) {
       console.warn('Files load error:', e);
     }
@@ -1611,28 +1627,132 @@ export default function WorkspaceHomePage() {
           <div className="p-6">
             <FilesVaultView
               backendFiles={files}
-              onUploadFile={async (fileName: string) => {
-                try {
-                  const res = await fetch(`${API_BASE_URL}/api/v1/resources/files/upload-init`, {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
-                      'x-workspace-id': workspaceId,
-                      'x-user-id': '810dac41-488b-4168-9909-d5326672a839',
-                    },
-                    body: JSON.stringify({
-                      fileName,
-                      expectedSizeBytes: 1024 * 250,
-                      mimeType: 'application/pdf',
-                      sha256Hash: 'demo-hash-1234',
-                    }),
-                  });
-                  if (res.ok) {
-                    await loadFiles();
-                  }
-                } catch (e) {
-                  console.error('Upload error:', e);
+              folders={vaultFolders}
+              apiBaseUrl={API_BASE_URL}
+              onUploadFile={async (file: File, folderId?: string) => {
+                const userId = sessionUser?.id || '810dac41-488b-4168-9909-d5326672a839';
+                const headers = {
+                  'Content-Type': 'application/json',
+                  'x-workspace-id': workspaceId,
+                  'x-user-id': userId,
+                };
+                const initRes = await fetch(`${API_BASE_URL}/api/v1/resources/files/upload-init`, {
+                  method: 'POST',
+                  headers,
+                  body: JSON.stringify({
+                    fileName: file.name,
+                    expectedSizeBytes: file.size || 1,
+                    mimeType: file.type || 'application/octet-stream',
+                    folderId,
+                  }),
+                });
+                if (!initRes.ok) {
+                  throw new Error('Failed to initialize upload session.');
                 }
+                const initJson = await initRes.json();
+                const sessionData = initJson.data;
+
+                const putRes = await fetch(`${API_BASE_URL}${sessionData.uploadUrl}`, {
+                  method: 'PUT',
+                  headers: {
+                    'Content-Type': file.type || 'application/octet-stream',
+                  },
+                  body: file,
+                });
+                if (!putRes.ok) {
+                  throw new Error('Failed to upload file contents.');
+                }
+
+                const completeRes = await fetch(`${API_BASE_URL}/api/v1/resources/files/complete`, {
+                  method: 'POST',
+                  headers,
+                  body: JSON.stringify({
+                    sessionId: sessionData.sessionId,
+                    fileName: file.name,
+                    fileKey: sessionData.fileKey,
+                    sizeBytes: file.size || 1,
+                    mimeType: file.type || 'application/octet-stream',
+                    folderId,
+                  }),
+                });
+                if (!completeRes.ok) {
+                  throw new Error('Failed to finalize file upload.');
+                }
+                await loadFiles();
+              }}
+              onDeleteFile={async (fileId: string) => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/resources/files/${fileId}`, {
+                  method: 'DELETE',
+                  headers: {
+                    'x-workspace-id': workspaceId,
+                    'x-user-id': sessionUser?.id || '810dac41-488b-4168-9909-d5326672a839',
+                  },
+                });
+                if (!res.ok) throw new Error('Failed to delete file.');
+                await loadFiles();
+              }}
+              onUpdateFile={async (fileId: string, updates: FileUpdatePayload) => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/resources/files/${fileId}`, {
+                  method: 'PATCH',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-workspace-id': workspaceId,
+                    'x-user-id': sessionUser?.id || '810dac41-488b-4168-9909-d5326672a839',
+                  },
+                  body: JSON.stringify(updates),
+                });
+                if (!res.ok) throw new Error('Failed to update file permissions.');
+                await loadFiles();
+              }}
+              onCreateFolder={async (name: string) => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/resources/folders`, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-workspace-id': workspaceId,
+                    'x-user-id': sessionUser?.id || '810dac41-488b-4168-9909-d5326672a839',
+                  },
+                  body: JSON.stringify({ name }),
+                });
+                if (!res.ok) {
+                  const err = await res.json().catch(() => ({}));
+                  throw new Error(err?.message || 'Failed to create folder.');
+                }
+                await loadFiles();
+              }}
+              onFetchFileDetails={async (fileId: string) => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/resources/files/${fileId}`, {
+                  headers: { 'x-workspace-id': workspaceId },
+                });
+                if (!res.ok) return null;
+                const json = await res.json();
+                return json?.data || null;
+              }}
+              onDownloadFile={async (fileId: string, fileName: string) => {
+                const reqRes = await fetch(`${API_BASE_URL}/api/v1/resources/files/${fileId}/download-requests`, {
+                  method: 'POST',
+                  headers: {
+                    'x-workspace-id': workspaceId,
+                    'x-user-id': sessionUser?.id || '810dac41-488b-4168-9909-d5326672a839',
+                  },
+                });
+                if (!reqRes.ok) throw new Error('Could not authorize download.');
+                const reqJson = await reqRes.json();
+                const contentUrl = `${API_BASE_URL}${reqJson.data.downloadUrl}?download=1`;
+                const fileRes = await fetch(contentUrl);
+                if (!fileRes.ok) {
+                  const errJson = await fileRes.json().catch(() => ({}));
+                  throw new Error(errJson?.message || 'File content is not available for download.');
+                }
+                const blob = await fileRes.blob();
+                const objectUrl = URL.createObjectURL(blob);
+                const anchor = document.createElement('a');
+                anchor.href = objectUrl;
+                anchor.download = fileName;
+                document.body.appendChild(anchor);
+                anchor.click();
+                anchor.remove();
+                URL.revokeObjectURL(objectUrl);
               }}
             />
           </div>
