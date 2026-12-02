@@ -1,9 +1,20 @@
 import { Injectable, NotFoundException, ForbiddenException, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 
+export interface PendingInvitationRecord {
+  id: string;
+  organizationId: string;
+  email: string;
+  role: string;
+  invitedBy: string;
+  sentAt: string;
+  expiresIn: string;
+}
+
 @Injectable()
 export class OrganizationService {
   private readonly logger = new Logger(OrganizationService.name);
+  private readonly pendingInvitations = new Map<string, PendingInvitationRecord[]>();
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -96,8 +107,7 @@ export class OrganizationService {
   /**
    * Invites an external user to join an organization.
    */
-  async inviteMember(inviterUserId: string, organizationId: string, email: string) {
-    // Verify inviter is an active member
+  async inviteMember(inviterUserId: string, organizationId: string, email: string, role = 'WORKSPACE_MEMBER') {
     const membership = await this.prisma.organizationMembership.findUnique({
       where: {
         organizationId_userId: {
@@ -111,12 +121,139 @@ export class OrganizationService {
       throw new ForbiddenException('You do not have permission to invite members to this organization.');
     }
 
-    // Return invitation dispatch intent (Outbox event triggers email)
-    return {
+    const inviter = await this.prisma.user.findUnique({
+      where: { id: inviterUserId },
+      select: { displayName: true },
+    });
+
+    const record: PendingInvitationRecord = {
+      id: `inv-${Date.now()}`,
       organizationId,
-      invitedEmail: email.toLowerCase().trim(),
+      email: email.toLowerCase().trim(),
+      role,
+      invitedBy: inviter?.displayName || 'Workspace Admin',
+      sentAt: new Date().toLocaleDateString(),
+      expiresIn: '7 days',
+    };
+    const current = this.pendingInvitations.get(organizationId) || [];
+    this.pendingInvitations.set(organizationId, [record, ...current]);
+
+    return {
+      ...record,
+      invitedEmail: record.email,
       status: 'INVITATION_QUEUED',
     };
+  }
+
+  async listInvitations(organizationId: string) {
+    return this.pendingInvitations.get(organizationId) || [];
+  }
+
+  async revokeInvitation(organizationId: string, invitationId: string) {
+    const current = this.pendingInvitations.get(organizationId) || [];
+    this.pendingInvitations.set(
+      organizationId,
+      current.filter((i) => i.id !== invitationId),
+    );
+    return { revoked: true, invitationId };
+  }
+
+  async listOrganizationMembers(organizationId: string) {
+    const memberships = await this.prisma.organizationMembership.findMany({
+      where: {
+        organizationId,
+        membershipStatus: { in: ['ACTIVE', 'SUSPENDED'] },
+      },
+      orderBy: { joinedAt: 'asc' },
+    });
+
+    const userIds = memberships.map((m) => m.userId);
+    const [users, assignments, projectCount] = await Promise.all([
+      userIds.length
+        ? this.prisma.user.findMany({
+            where: { id: { in: userIds } },
+            include: { emails: { orderBy: { isPrimary: 'desc' }, take: 1 } },
+          })
+        : Promise.resolve([]),
+      userIds.length
+        ? this.prisma.roleAssignment.findMany({
+            where: { actorId: { in: userIds }, scopeId: organizationId },
+            include: { role: true },
+          })
+        : Promise.resolve([]),
+      this.prisma.project.count({ where: { organizationId } }),
+    ]);
+
+    const userMap = new Map(users.map((u) => [u.id, u]));
+    const roleMap = new Map(assignments.map((a) => [a.actorId, a.role.code]));
+
+    return memberships.map((m, idx) => {
+      const user = userMap.get(m.userId);
+      const roleCode = roleMap.get(m.userId) || (idx === 0 ? 'ORGANIZATION_OWNER' : 'WORKSPACE_MEMBER');
+      return {
+        id: m.id,
+        userId: m.userId,
+        name: user?.displayName || 'Workspace Member',
+        email: user?.emails?.[0]?.email || '',
+        role: roleCode,
+        status: m.membershipStatus === 'SUSPENDED' ? 'Suspended' : 'Active',
+        joined: new Date(m.joinedAt).toISOString().split('T')[0],
+        department: roleCode.replace(/_/g, ' '),
+        projectsCount: projectCount,
+      };
+    });
+  }
+
+  async updateMember(
+    organizationId: string,
+    membershipId: string,
+    data: { status?: 'Active' | 'Suspended'; role?: string },
+  ) {
+    const membership = await this.prisma.organizationMembership.findFirst({
+      where: { id: membershipId, organizationId },
+    });
+    if (!membership) throw new NotFoundException('Membership not found.');
+
+    if (data.status) {
+      await this.prisma.organizationMembership.update({
+        where: { id: membershipId },
+        data: { membershipStatus: data.status === 'Suspended' ? 'SUSPENDED' : 'ACTIVE' },
+      });
+    }
+
+    if (data.role) {
+      const role = await this.prisma.role.findUnique({ where: { code: data.role } });
+      if (role) {
+        await this.prisma.roleAssignment.deleteMany({
+          where: { actorId: membership.userId, scopeId: organizationId },
+        });
+        await this.prisma.roleAssignment.create({
+          data: {
+            actorId: membership.userId,
+            roleId: role.id,
+            scopeType: 'ORGANIZATION',
+            scopeId: organizationId,
+            grantedBy: membership.userId,
+          },
+        });
+      }
+    }
+
+    const all = await this.listOrganizationMembers(organizationId);
+    return all.find((m) => m.id === membershipId);
+  }
+
+  async removeMember(organizationId: string, membershipId: string) {
+    const membership = await this.prisma.organizationMembership.findFirst({
+      where: { id: membershipId, organizationId },
+    });
+    if (!membership) throw new NotFoundException('Membership not found.');
+
+    await this.prisma.organizationMembership.update({
+      where: { id: membershipId },
+      data: { membershipStatus: 'REMOVED', removedAt: new Date() },
+    });
+    return { removed: true, membershipId };
   }
 
   async getOrganization(organizationId: string) {

@@ -380,4 +380,40 @@ export class ProjectsService {
       where: { projectId },
     });
   }
+
+  async listWorkspaceTasks(workspaceId: string) {
+    const tasks = await this.prisma.task.findMany({
+      where: { workspaceId, isArchived: false, deletedAt: null },
+      include: {
+        project: { select: { id: true, name: true } },
+        section: { select: { id: true, name: true } },
+      },
+      orderBy: [{ completedAt: 'asc' }, { createdAt: 'desc' }],
+    });
+
+    const userIds = Array.from(new Set(tasks.map((t) => t.createdByUserId).filter(Boolean)));
+    const users = userIds.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: userIds } },
+          select: { id: true, displayName: true },
+        })
+      : [];
+    const userMap = new Map(users.map((u) => [u.id, u.displayName]));
+
+    return tasks.map((t) => ({
+      id: t.id,
+      title: t.title,
+      description: t.description || '',
+      projectId: t.projectId,
+      projectName: t.project?.name || 'General',
+      sectionId: t.sectionId,
+      sectionName: t.section?.name || 'To Do',
+      priority: (t.priority || 'MEDIUM').toUpperCase(),
+      dueDate: t.dueDate ? t.dueDate.toISOString() : null,
+      completedAt: t.completedAt ? t.completedAt.toISOString() : null,
+      assigneeId: t.createdByUserId,
+      assigneeName: userMap.get(t.createdByUserId) || 'Workspace Member',
+      createdAt: t.createdAt.toISOString(),
+    }));
+  }
 }

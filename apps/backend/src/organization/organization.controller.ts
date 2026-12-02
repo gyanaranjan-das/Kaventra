@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Patch, Body, Req, Res, Param, UnauthorizedException } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Delete, Body, Req, Res, Param, UnauthorizedException } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { OrganizationService } from './organization.service';
 import { AuthenticatedTenantRequest } from '../common/tenant-context.middleware';
@@ -73,15 +73,52 @@ export class OrganizationController {
     res.send(JSON.stringify(payload, null, 2));
   }
 
+  @Get(':id/members')
+  @ApiOperation({ summary: 'List organization members' })
+  async listMembers(@Param('id') id: string) {
+    return this.organizationService.listOrganizationMembers(id);
+  }
+
+  @Patch(':id/members/:membershipId')
+  @ApiOperation({ summary: 'Update member status or role' })
+  async updateMember(
+    @Param('id') id: string,
+    @Param('membershipId') membershipId: string,
+    @Body() body: { status?: 'Active' | 'Suspended'; role?: string },
+  ) {
+    return this.organizationService.updateMember(id, membershipId, body);
+  }
+
+  @Delete(':id/members/:membershipId')
+  @ApiOperation({ summary: 'Remove member from organization' })
+  async removeMember(
+    @Param('id') id: string,
+    @Param('membershipId') membershipId: string,
+  ) {
+    return this.organizationService.removeMember(id, membershipId);
+  }
+
+  @Get(':id/invitations')
+  @ApiOperation({ summary: 'List pending invitations for organization' })
+  async listInvitations(@Param('id') id: string) {
+    return this.organizationService.listInvitations(id);
+  }
+
   @Post(':id/invitations')
   @ApiOperation({ summary: 'Invite a member to organization' })
   @ApiResponse({ status: 201, description: 'Invitation queued' })
   async invite(
     @Param('id') id: string,
-    @Body() body: { organizationId?: string; email: string },
+    @Body() body: { organizationId?: string; email: string; role?: string },
     @Req() req: AuthenticatedTenantRequest
   ) {
     const userId = req.tenantContext?.userId || '810dac41-488b-4168-9909-d5326672a839';
-    return this.organizationService.inviteMember(userId, id || body.organizationId || '', body.email);
+    return this.organizationService.inviteMember(userId, id || body.organizationId || '', body.email, body.role);
+  }
+
+  @Delete(':id/invitations/:invId')
+  @ApiOperation({ summary: 'Revoke a pending invitation' })
+  async revokeInvitation(@Param('id') id: string, @Param('invId') invId: string) {
+    return this.organizationService.revokeInvitation(id, invId);
   }
 }

@@ -22,6 +22,12 @@ export class ProjectsController {
     return this.projectsService.createProject(actorId, validated);
   }
 
+  @Get('tasks/my')
+  async listMyTasks(@Headers('x-workspace-id') workspaceId: string) {
+    if (!workspaceId) throw new BadRequestException('x-workspace-id header required');
+    return this.projectsService.listWorkspaceTasks(workspaceId);
+  }
+
   @Get(':id/board')
   async getProjectBoard(@Param('id') projectId: string) {
     return this.projectsService.getProjectBoard(projectId);

@@ -8,7 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { DashboardView } from '@/components/dashboard-view';
 import { ProjectsView } from '@/components/projects-view';
 import { ProjectWorkspaceView } from '@/components/project-workspace-view';
-import { MyTasksView } from '@/components/my-tasks-view';
+import { BackendMyTask, MyTasksView } from '@/components/my-tasks-view';
 import { TeamView } from '@/components/team-view';
 import { TeamChatView } from '@/components/team-chat-view';
 import {
@@ -119,6 +119,7 @@ export default function WorkspaceHomePage() {
   const [sessionUser, setSessionUser] = useState<{ id: string; displayName: string; email: string } | null>(null);
   const [projects, setProjects] = useState<any[]>([]);
   const [sections, setSections] = useState<ProjectSection[]>([]);
+  const [myTasks, setMyTasks] = useState<BackendMyTask[]>([]);
   const [projectTitle, setProjectTitle] = useState('Active Project Board');
   const [projectId, setProjectId] = useState<string>('');
   const [activeTimer, setActiveTimer] = useState<boolean>(false);
@@ -388,6 +389,13 @@ export default function WorkspaceHomePage() {
         if (boardData && boardData.sections) {
           setSections(boardData.sections);
         }
+      }
+      const myTasksRes = await fetch(`${API_BASE_URL}/api/v1/projects/tasks/my`, {
+        headers: { 'x-workspace-id': workspaceId },
+      });
+      if (myTasksRes.ok) {
+        const myTasksData = await myTasksRes.json();
+        if (Array.isArray(myTasksData)) setMyTasks(myTasksData);
       }
     } catch (e) {
       console.warn('Hydration using live backend API:', e);
@@ -1506,14 +1514,49 @@ export default function WorkspaceHomePage() {
         {/* VIEW 04: MY TASKS */}
         {activeTab === 'my-tasks' && (
           <div className="p-6">
-            <MyTasksView onOpenProjectWorkspace={() => updateRouteState('tasks')} />
+            <MyTasksView
+              backendTasks={myTasks}
+              projects={projects}
+              onOpenProjectWorkspace={() => updateRouteState('tasks')}
+              onToggleTaskDone={async (taskId, completed) => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/projects/tasks/${taskId}`, {
+                  method: 'PATCH',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-workspace-id': workspaceId,
+                  },
+                  body: JSON.stringify({ completed }),
+                });
+                if (res.ok) await loadBoard();
+              }}
+              onCreateTask={async ({ projectId: targetProjId, title, priority }) => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/projects/${targetProjId}/tasks`, {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-workspace-id': workspaceId,
+                    'x-user-id': sessionUser?.id || '810dac41-488b-4168-9909-d5326672a839',
+                  },
+                  body: JSON.stringify({
+                    title,
+                    priority,
+                  }),
+                });
+                if (res.ok) await loadBoard();
+              }}
+            />
           </div>
         )}
 
         {/* VIEW 05: TEAM */}
         {activeTab === 'team' && (
           <div className="p-6">
-            <TeamView currentUser={sessionUser} projectCount={projects.length} />
+            <TeamView
+              currentUser={sessionUser}
+              projectCount={projects.length}
+              organizationId={orgId}
+              apiBaseUrl={API_BASE_URL}
+            />
           </div>
         )}
 

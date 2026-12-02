@@ -23,10 +23,85 @@ interface PersonalTask {
   activity: Array<{ id: string; text: string; time: string }>;
 }
 
-const INITIAL_TASKS: PersonalTask[] = [];
+export interface BackendMyTask {
+  id: string;
+  title: string;
+  description: string;
+  projectId: string;
+  projectName: string;
+  sectionId?: string | null;
+  sectionName: string;
+  priority: string;
+  dueDate?: string | null;
+  completedAt?: string | null;
+  assigneeName: string;
+  createdAt: string;
+}
 
-export function MyTasksView({ onOpenProjectWorkspace }: { onOpenProjectWorkspace: () => void }) {
-  const [tasks, setTasks] = useState<PersonalTask[]>(INITIAL_TASKS);
+interface MyTasksViewProps {
+  backendTasks?: BackendMyTask[];
+  projects?: Array<{ id: string; name: string }>;
+  onOpenProjectWorkspace: () => void;
+  onToggleTaskDone?: (taskId: string, completed: boolean) => Promise<void>;
+  onCreateTask?: (payload: { projectId: string; title: string; priority: TaskPriority }) => Promise<void>;
+}
+
+function mapBackendTask(bt: BackendMyTask): PersonalTask {
+  const isDone = Boolean(bt.completedAt);
+  const dueTs = bt.dueDate ? new Date(bt.dueDate).getTime() : null;
+  const now = Date.now();
+  const isOverdue = !isDone && dueTs !== null && dueTs < now - 24 * 60 * 60 * 1000;
+  const sectionLower = (bt.sectionName || '').toLowerCase();
+  const status: TaskStatus = isDone
+    ? 'DONE'
+    : isOverdue
+      ? 'OVERDUE'
+      : sectionLower.includes('progress') || sectionLower.includes('review')
+        ? 'IN_PROGRESS'
+        : 'TO_DO';
+  const timeBucket: TimeBucket = isDone
+    ? 'COMPLETED'
+    : isOverdue
+      ? 'OVERDUE'
+      : dueTs !== null && dueTs <= now + 24 * 60 * 60 * 1000
+        ? 'TODAY'
+        : 'UPCOMING';
+  const priority: TaskPriority =
+    bt.priority === 'HIGH' || bt.priority === 'URGENT'
+      ? 'HIGH'
+      : bt.priority === 'LOW'
+        ? 'LOW'
+        : 'MEDIUM';
+
+  return {
+    id: bt.id,
+    title: bt.title,
+    description: bt.description || 'Workspace task',
+    project: bt.projectName,
+    projectBadgeBg: 'bg-indigo-600',
+    priority,
+    dueDate: bt.dueDate ? new Date(bt.dueDate).toISOString().split('T')[0] : 'No due date',
+    timeBucket,
+    status,
+    assignee: bt.assigneeName,
+    subtasks: [],
+    comments: [],
+    attachments: [],
+    activity: [{ id: `act-${bt.id}`, text: `Section: ${bt.sectionName}`, time: new Date(bt.createdAt).toLocaleDateString() }],
+  };
+}
+
+export function MyTasksView({
+  backendTasks = [],
+  projects = [],
+  onOpenProjectWorkspace,
+  onToggleTaskDone,
+  onCreateTask,
+}: MyTasksViewProps) {
+  const [tasks, setTasks] = useState<PersonalTask[]>(() => backendTasks.map(mapBackendTask));
+  React.useEffect(() => {
+    setTasks(backendTasks.map(mapBackendTask));
+  }, [backendTasks]);
   const [viewMode, setViewMode] = useState<'table' | 'board'>('table');
   const [projectFilter, setProjectFilter] = useState<string>('ALL');
   const [timeFilter, setTimeFilter] = useState<'ALL' | TimeBucket>('ALL');
@@ -49,20 +124,26 @@ export function MyTasksView({ onOpenProjectWorkspace }: { onOpenProjectWorkspace
   const upcomingCount = tasks.filter((t) => t.timeBucket === 'UPCOMING' && t.status !== 'DONE').length;
   const completedCount = tasks.filter((t) => t.status === 'DONE').length;
 
-  const toggleTaskDone = (id: string) => {
+  const toggleTaskDone = async (id: string) => {
+    const existing = tasks.find((t) => t.id === id);
+    if (!existing) return;
+    const willComplete = existing.status !== 'DONE';
     setTasks((prev) =>
       prev.map((t) => {
         if (t.id !== id) return t;
-        const nextStatus: TaskStatus = t.status === 'DONE' ? 'IN_PROGRESS' : 'DONE';
-        const nextBucket: TimeBucket = nextStatus === 'DONE' ? 'COMPLETED' : 'TODAY';
+        const nextStatus: TaskStatus = willComplete ? 'DONE' : 'IN_PROGRESS';
+        const nextBucket: TimeBucket = willComplete ? 'COMPLETED' : 'TODAY';
         const updated = { ...t, status: nextStatus, timeBucket: nextBucket };
         if (selectedTask?.id === id) setSelectedTask(updated);
         return updated;
       })
     );
+    if (onToggleTaskDone) {
+      await onToggleTaskDone(id, willComplete);
+    }
   };
 
-  const updateTaskStatus = (id: string, status: TaskStatus) => {
+  const updateTaskStatus = async (id: string, status: TaskStatus) => {
     setTasks((prev) =>
       prev.map((t) => {
         if (t.id !== id) return t;
@@ -83,6 +164,9 @@ export function MyTasksView({ onOpenProjectWorkspace }: { onOpenProjectWorkspace
         return updated;
       })
     );
+    if (onToggleTaskDone && (status === 'DONE' || status === 'IN_PROGRESS' || status === 'TO_DO')) {
+      await onToggleTaskDone(id, status === 'DONE');
+    }
   };
 
   const toggleSubtask = (taskId: string, subtaskId: string) => {
@@ -131,9 +215,20 @@ export function MyTasksView({ onOpenProjectWorkspace }: { onOpenProjectWorkspace
     setNewComment('');
   };
 
-  const handleCreatePersonalTask = (e: React.FormEvent) => {
+  const handleCreatePersonalTask = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draftTitle.trim()) return;
+    const targetProject = projects.find((p) => p.name === draftProject) || projects[0];
+    if (onCreateTask && targetProject) {
+      await onCreateTask({
+        projectId: targetProject.id,
+        title: draftTitle.trim(),
+        priority: draftPriority,
+      });
+      setDraftTitle('');
+      setShowNewTaskModal(false);
+      return;
+    }
     const newTask: PersonalTask = {
       id: `mt-${Date.now()}`,
       title: draftTitle.trim(),
@@ -144,7 +239,7 @@ export function MyTasksView({ onOpenProjectWorkspace }: { onOpenProjectWorkspace
       dueDate: draftDue,
       timeBucket: draftDue === 'Today' ? 'TODAY' : 'UPCOMING',
       status: 'TO_DO',
-      assignee: 'Gyanaranjan Das',
+      assignee: 'Workspace Member',
       subtasks: [],
       comments: [],
       attachments: [],

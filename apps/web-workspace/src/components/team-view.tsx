@@ -124,9 +124,16 @@ const PERMISSION_MATRIX: Array<{
 interface TeamViewProps {
   currentUser?: { id: string; displayName: string; email: string } | null;
   projectCount?: number;
+  organizationId?: string;
+  apiBaseUrl?: string;
 }
 
-export function TeamView({ currentUser, projectCount = 0 }: TeamViewProps) {
+export function TeamView({
+  currentUser,
+  projectCount = 0,
+  organizationId,
+  apiBaseUrl = 'http://localhost:4000',
+}: TeamViewProps) {
   const [activeSubTab, setActiveSubTab] = useState<TeamTab>('members');
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<'ALL' | RoleKey>('ALL');
@@ -168,31 +175,98 @@ export function TeamView({ currentUser, projectCount = 0 }: TeamViewProps) {
   }, [currentUser, projectCount]);
 
   const [invitations, setInvitations] = useState<PendingInvitation[]>([]);
-
   const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null);
 
-  const handleSendInvite = (e: React.FormEvent) => {
+  const loadTeamData = React.useCallback(async () => {
+    if (!organizationId) return;
+    try {
+      const [mRes, iRes] = await Promise.all([
+        fetch(`${apiBaseUrl}/api/v1/organizations/${organizationId}/members`),
+        fetch(`${apiBaseUrl}/api/v1/organizations/${organizationId}/invitations`),
+      ]);
+      if (mRes.ok) {
+        const mData = await mRes.json();
+        if (Array.isArray(mData) && mData.length > 0) {
+          setMembers(
+            mData.map((m: any) => ({
+              id: m.id,
+              name: m.name,
+              email: m.email,
+              role: (ROLE_LABELS[m.role as RoleKey] ? m.role : 'WORKSPACE_MEMBER') as RoleKey,
+              status: m.status === 'Suspended' ? 'Suspended' : 'Active',
+              joined: m.joined,
+              department: m.department || 'Member',
+              projectsCount: m.projectsCount ?? projectCount,
+              avatar: '',
+            })),
+          );
+        }
+      }
+      if (iRes.ok) {
+        const iData = await iRes.json();
+        if (Array.isArray(iData)) setInvitations(iData);
+      }
+    } catch (e) {
+      console.warn('Team load error:', e);
+    }
+  }, [organizationId, apiBaseUrl, projectCount]);
+
+  React.useEffect(() => {
+    loadTeamData();
+  }, [loadTeamData]);
+
+  const handleSendInvite = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inviteEmail.trim()) return;
-    const newInv: PendingInvitation = {
-      id: `inv-${Date.now()}`,
-      email: inviteEmail.trim(),
-      role: inviteRole,
-      invitedBy: 'Gyanaranjan Das',
-      sentAt: 'Just now',
-      expiresIn: '7 days',
-    };
-    setInvitations((prev) => [newInv, ...prev]);
-    setInviteMessage(`Invitation sent to ${inviteEmail.trim()}`);
+    const email = inviteEmail.trim();
+    if (organizationId) {
+      const res = await fetch(`${apiBaseUrl}/api/v1/organizations/${organizationId}/invitations`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-user-id': currentUser?.id || '810dac41-488b-4168-9909-d5326672a839',
+        },
+        body: JSON.stringify({ email, role: inviteRole }),
+      });
+      if (res.ok) {
+        await loadTeamData();
+      }
+    } else {
+      const newInv: PendingInvitation = {
+        id: `inv-${Date.now()}`,
+        email,
+        role: inviteRole,
+        invitedBy: currentUser?.displayName || 'Workspace Admin',
+        sentAt: 'Just now',
+        expiresIn: '7 days',
+      };
+      setInvitations((prev) => [newInv, ...prev]);
+    }
+    setInviteMessage(`Invitation sent to ${email}`);
     setInviteEmail('');
     setTimeout(() => setInviteMessage(''), 3000);
   };
 
-  const handleRevokeInvite = (id: string) => {
-    setInvitations((prev) => prev.filter((i) => i.id !== id));
+  const handleRevokeInvite = async (id: string) => {
+    if (organizationId) {
+      await fetch(`${apiBaseUrl}/api/v1/organizations/${organizationId}/invitations/${id}`, {
+        method: 'DELETE',
+      });
+      await loadTeamData();
+    } else {
+      setInvitations((prev) => prev.filter((i) => i.id !== id));
+    }
   };
 
-  const handleUpdateRole = (id: string, role: RoleKey) => {
+  const handleUpdateRole = async (id: string, role: RoleKey) => {
+    if (organizationId) {
+      await fetch(`${apiBaseUrl}/api/v1/organizations/${organizationId}/members/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role }),
+      });
+      await loadTeamData();
+    }
     setMembers((prev) =>
       prev.map((m) => {
         if (m.id !== id) return m;
@@ -203,11 +277,20 @@ export function TeamView({ currentUser, projectCount = 0 }: TeamViewProps) {
     );
   };
 
-  const handleToggleStatus = (id: string) => {
+  const handleToggleStatus = async (id: string) => {
+    const existing = members.find((m) => m.id === id);
+    const nextStatus: 'Active' | 'Suspended' = existing?.status === 'Active' ? 'Suspended' : 'Active';
+    if (organizationId) {
+      await fetch(`${apiBaseUrl}/api/v1/organizations/${organizationId}/members/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      await loadTeamData();
+    }
     setMembers((prev) =>
       prev.map((m) => {
         if (m.id !== id) return m;
-        const nextStatus: 'Active' | 'Suspended' = m.status === 'Active' ? 'Suspended' : 'Active';
         const updated = { ...m, status: nextStatus };
         if (selectedMember?.id === id) setSelectedMember(updated);
         return updated;
@@ -215,7 +298,13 @@ export function TeamView({ currentUser, projectCount = 0 }: TeamViewProps) {
     );
   };
 
-  const handleRemoveMember = (id: string) => {
+  const handleRemoveMember = async (id: string) => {
+    if (organizationId) {
+      await fetch(`${apiBaseUrl}/api/v1/organizations/${organizationId}/members/${id}`, {
+        method: 'DELETE',
+      });
+      await loadTeamData();
+    }
     setMembers((prev) => prev.filter((m) => m.id !== id));
     if (selectedMember?.id === id) setSelectedMember(null);
   };
