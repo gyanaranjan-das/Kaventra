@@ -798,10 +798,10 @@ export default function WorkspaceHomePage() {
 
       {/* Collapsible & Responsive Left Sidebar (Section 5 Hierarchy) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 md:static h-full border-r border-slate-200/80 bg-white p-3.5 flex flex-col justify-between shrink-0 shadow-sm transition-all duration-200 ${sidebarCollapsed ? 'w-20' : 'w-64'
+        className={`fixed inset-y-0 left-0 z-40 md:static h-full border-r border-slate-200/80 bg-white p-3.5 flex flex-col justify-between shrink-0 shadow-sm transition-all duration-200 overflow-x-hidden ${sidebarCollapsed ? 'w-20' : 'w-64'
           } ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
       >
-        <div className="space-y-3 flex-1 overflow-y-auto min-h-0 pr-0.5">
+        <div className="space-y-3 flex-1 overflow-y-auto overflow-x-hidden min-h-0 pr-0.5">
           {/* Brand Header + Workspace Switcher Dropdown */}
           <div className={`relative flex items-center px-1.5 pt-1 ${sidebarCollapsed ? 'flex-col gap-2' : 'justify-between'}`}>
             <button
@@ -1055,8 +1055,9 @@ export default function WorkspaceHomePage() {
 
                 {/* 12. Profile & Preferences */}
                 <button
-                  onClick={() => updateRouteState('profile')}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'profile'
+                  onClick={() => { updateRouteState('profile'); setMobileNavOpen(false); }}
+                  title="Profile & Preferences"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${sidebarCollapsed ? 'justify-center' : ''} ${activeTab === 'profile'
                     ? 'bg-slate-900 text-white font-bold shadow-xs'
                     : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
                     }`}
@@ -1064,7 +1065,7 @@ export default function WorkspaceHomePage() {
                   <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                   </svg>
-                  <span>Profile & Preferences</span>
+                  {!sidebarCollapsed && <span>Profile & Preferences</span>}
                 </button>
               </div>
             </div>
@@ -1099,10 +1100,12 @@ export default function WorkspaceHomePage() {
 
         {/* Bottom Sidebar: User Account & Preferences Menu */}
         <div className="pt-3">
-
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-full bg-[#EDE7FF] text-[#5425DC] font-bold text-[11px] flex items-center justify-center shrink-0">
+          <div className={`pt-2 border-t border-slate-100 flex items-center text-xs ${sidebarCollapsed ? 'justify-center' : 'justify-between'}`}>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div
+                title={sessionUser?.displayName || 'Workspace User'}
+                className="w-7 h-7 rounded-full bg-[#EDE7FF] text-[#5425DC] font-bold text-[11px] flex items-center justify-center shrink-0"
+              >
                 {(sessionUser?.displayName || 'U')
                   .split(/\s+/)
                   .map((p) => p[0])
@@ -1110,16 +1113,18 @@ export default function WorkspaceHomePage() {
                   .slice(0, 2)
                   .toUpperCase()}
               </div>
-              <div>
-                <div className="font-bold text-slate-900 text-[11px]">
-                  {sessionUser?.displayName || 'Workspace User'}
+              {!sidebarCollapsed && (
+                <div className="min-w-0">
+                  <div className="font-bold text-slate-900 text-[11px] truncate">
+                    {sessionUser?.displayName || 'Workspace User'}
+                  </div>
+                  <div className="text-[10px] text-slate-400 font-medium truncate">
+                    {userRoles[0]?.replace(/_/g, ' ') || 'Member'}
+                  </div>
                 </div>
-                <div className="text-[10px] text-slate-400 font-medium">
-                  {userRoles[0]?.replace(/_/g, ' ') || 'Member'}
-                </div>
-              </div>
+              )}
             </div>
-            <span className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-100"></span>
+            {!sidebarCollapsed && <span className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-emerald-100 shrink-0" />}
           </div>
         </div>
       </aside>
