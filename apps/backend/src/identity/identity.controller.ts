@@ -132,15 +132,16 @@ export class IdentityController {
 
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Initiate password recovery flow' })
+  @ApiOperation({ summary: 'Initiate password recovery flow via Resend' })
   async forgotPassword(@Body() body: { email?: string }) {
-    const email = (body?.email || '').trim().toLowerCase();
-    return {
-      accepted: true,
-      message: email
-        ? `If an account exists for ${email}, recovery instructions have been queued.`
-        : 'Recovery request accepted.',
-    };
+    return this.identityService.requestPasswordReset(body?.email || '');
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Complete password reset using signed recovery token' })
+  async resetPassword(@Body() body: { token: string; newPassword: string }) {
+    return this.identityService.resetPasswordWithToken(body?.token, body?.newPassword);
   }
 
   @Get('profile')

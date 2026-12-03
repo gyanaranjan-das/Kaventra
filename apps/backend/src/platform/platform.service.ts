@@ -587,4 +587,60 @@ export class PlatformService {
       },
     };
   }
+
+  async grantPartnerEntitlement(organizationId: string, planTier: 'ENTERPRISE' | 'PRO', label: string) {
+    const org = await this.prisma.organization.findUnique({ where: { id: organizationId } });
+    if (!org) throw new NotFoundException('Organization not found');
+
+    let account = await this.prisma.billingAccount.findFirst({
+      where: { organizationId, ownerType: 'ORGANIZATION' },
+      include: { subscriptions: { orderBy: { createdAt: 'desc' }, take: 1 } },
+    });
+
+    if (!account) {
+      account = await this.prisma.billingAccount.create({
+        data: {
+          ownerType: 'ORGANIZATION',
+          organizationId,
+          status: 'ACTIVE',
+          currency: 'USD',
+        },
+        include: { subscriptions: true },
+      });
+    }
+
+    const periodEnd = new Date();
+    periodEnd.setFullYear(periodEnd.getFullYear() + 10);
+
+    const existingSub = account.subscriptions[0];
+    const subscription = existingSub
+      ? await this.prisma.subscription.update({
+          where: { id: existingSub.id },
+          data: {
+            planTier,
+            status: 'PARTNER_ENTITLEMENT',
+            currentPeriodStart: new Date(),
+            currentPeriodEnd: periodEnd,
+          },
+        })
+      : await this.prisma.subscription.create({
+          data: {
+            organizationId,
+            billingAccountId: account.id,
+            stripeSubscriptionId: `sub_partner_${Date.now()}`,
+            stripeCustomerId: account.stripeCustomerId || `cus_partner_${organizationId.slice(0, 8)}`,
+            planTier,
+            status: 'PARTNER_ENTITLEMENT',
+            currentPeriodStart: new Date(),
+            currentPeriodEnd: periodEnd,
+          },
+        });
+
+    return {
+      organizationId,
+      organizationName: org.name,
+      label,
+      subscription,
+    };
+  }
 }

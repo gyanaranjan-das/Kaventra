@@ -6,15 +6,23 @@ interface ProjectsViewProps {
   backendProjects?: any[];
   onOpenProjectWorkspace: (projectId: string) => void;
   onOpenNewProjectModal: () => void;
+  onEditProject?: (projectId: string, data: { name: string; description: string; priority: string }) => Promise<void>;
+  onArchiveProject?: (projectId: string, archived: boolean) => Promise<void>;
+  onDuplicateProject?: (projectId: string) => Promise<void>;
 }
 
 export function ProjectsView({
   backendProjects = [],
   onOpenProjectWorkspace,
   onOpenNewProjectModal,
+  onEditProject,
+  onArchiveProject,
+  onDuplicateProject,
 }: ProjectsViewProps) {
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'IN_PROGRESS' | 'COMPLETED' | 'AT_RISK'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'IN_PROGRESS' | 'COMPLETED' | 'AT_RISK' | 'ARCHIVED'>('ALL');
+  const [editingProj, setEditingProj] = useState<{ id: string; name: string; description: string; priority: string } | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
   const [priorityFilter, setPriorityFilter] = useState<'ALL' | 'HIGH' | 'MEDIUM' | 'LOW'>('ALL');
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
   const [showFilterDrawer, setShowFilterDrawer] = useState(false);
@@ -26,7 +34,9 @@ export function ProjectsView({
   const projects = backendProjects.map((p: any) => ({
     id: p.id,
     name: p.name || 'Untitled Project',
-    status: p.status === 'ACTIVE' ? 'Active' : p.status || 'Active',
+    description: p.description || '',
+    rawStatus: p.status || 'ACTIVE',
+    status: p.status === 'ACTIVE' ? 'Active' : p.status === 'ARCHIVED' ? 'Archived' : p.status || 'Active',
     priority: p.priority || 'Medium',
     progress: typeof p.progress === 'number' ? p.progress : 0,
     tasksCompleted: p._count?.completedTasks ?? 0,
@@ -43,11 +53,13 @@ export function ProjectsView({
     .filter((p) => {
       const matchesSearch = p.name.toLowerCase().includes(searchTerm.toLowerCase()) || p.owner.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesStatus =
-        statusFilter === 'ALL' ||
-        (statusFilter === 'ACTIVE' && p.status === 'Active') ||
-        (statusFilter === 'COMPLETED' && p.status === 'Completed') ||
-        (statusFilter === 'IN_PROGRESS' && p.status === 'In Progress') ||
-        (statusFilter === 'AT_RISK' && p.status === 'At Risk');
+        statusFilter === 'ALL'
+          ? p.rawStatus !== 'ARCHIVED'
+          : (statusFilter === 'ACTIVE' && p.status === 'Active') ||
+            (statusFilter === 'COMPLETED' && p.status === 'Completed') ||
+            (statusFilter === 'IN_PROGRESS' && p.status === 'In Progress') ||
+            (statusFilter === 'AT_RISK' && p.status === 'At Risk') ||
+            (statusFilter === 'ARCHIVED' && p.rawStatus === 'ARCHIVED');
       const matchesPriority = priorityFilter === 'ALL' || p.priority.toUpperCase() === priorityFilter;
       return matchesSearch && matchesStatus && matchesPriority;
     })
@@ -409,9 +421,52 @@ export function ProjectsView({
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      <button className="text-xs font-bold text-indigo-600 hover:text-indigo-800">
-                        Open Workspace →
-                      </button>
+                      <div
+                        className="inline-flex items-center gap-1.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {onEditProject && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingProj({
+                                id: proj.id,
+                                name: proj.name,
+                                description: proj.description,
+                                priority: proj.priority.toUpperCase(),
+                              })
+                            }
+                            className="px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                        )}
+                        {onDuplicateProject && (
+                          <button
+                            type="button"
+                            onClick={() => onDuplicateProject(proj.id)}
+                            className="px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          >
+                            Duplicate
+                          </button>
+                        )}
+                        {onArchiveProject && (
+                          <button
+                            type="button"
+                            onClick={() => onArchiveProject(proj.id, proj.rawStatus !== 'ARCHIVED')}
+                            className="px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold text-amber-700 hover:bg-amber-50 cursor-pointer"
+                          >
+                            {proj.rawStatus === 'ARCHIVED' ? 'Restore' : 'Archive'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onOpenProjectWorkspace(proj.id)}
+                          className="px-2.5 py-1 rounded-lg bg-indigo-50 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                        >
+                          Open →
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -457,6 +512,93 @@ export function ProjectsView({
           </div>
         </div>
       </div>
+
+      {/* Edit Project Modal */}
+      {editingProj && onEditProject && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditingProj(null);
+          }}
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!editingProj.name.trim()) return;
+              setSavingEdit(true);
+              try {
+                await onEditProject(editingProj.id, {
+                  name: editingProj.name.trim(),
+                  description: editingProj.description,
+                  priority: editingProj.priority,
+                });
+                setEditingProj(null);
+              } finally {
+                setSavingEdit(false);
+              }
+            }}
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-6 space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">Edit Project</h3>
+              <button
+                type="button"
+                onClick={() => setEditingProj(null)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Project Name</label>
+              <input
+                type="text"
+                required
+                value={editingProj.name}
+                onChange={(e) => setEditingProj({ ...editingProj, name: e.target.value })}
+                className="w-full border border-slate-200 rounded-xl px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Description / Objectives</label>
+              <textarea
+                rows={3}
+                value={editingProj.description}
+                onChange={(e) => setEditingProj({ ...editingProj, description: e.target.value })}
+                className="w-full border border-slate-200 rounded-xl px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">Priority</label>
+              <select
+                value={editingProj.priority}
+                onChange={(e) => setEditingProj({ ...editingProj, priority: e.target.value })}
+                className="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white"
+              >
+                <option value="HIGH">High</option>
+                <option value="NORMAL">Normal</option>
+                <option value="LOW">Low</option>
+              </select>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingProj(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingEdit}
+                className="px-4 py-2 rounded-xl bg-[#7042F5] hover:bg-[#5E33D6] text-white font-semibold cursor-pointer"
+              >
+                {savingEdit ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

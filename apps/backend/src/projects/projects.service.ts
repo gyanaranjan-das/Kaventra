@@ -19,6 +19,82 @@ export interface ReorderTaskDto {
   exactPosition?: number;
 }
 
+export interface WorkflowStageDef {
+  name: string;
+  color: string;
+}
+
+export interface WorkflowTemplateDef {
+  id: string;
+  name: string;
+  description: string;
+  stages: WorkflowStageDef[];
+}
+
+export const WORKFLOW_TEMPLATES: WorkflowTemplateDef[] = [
+  {
+    id: 'DEFAULT',
+    name: 'Standard Agile',
+    description: 'Balanced 4-stage delivery workflow for general projects.',
+    stages: [
+      { name: 'To Do', color: '#64748B' },
+      { name: 'In Progress', color: '#2563EB' },
+      { name: 'Review', color: '#D97706' },
+      { name: 'Done', color: '#059669' },
+    ],
+  },
+  {
+    id: 'SOFTWARE',
+    name: 'Software Development',
+    description: 'Engineering lifecycle with code review and QA testing.',
+    stages: [
+      { name: 'Backlog', color: '#64748B' },
+      { name: 'To Do', color: '#475569' },
+      { name: 'In Progress', color: '#2563EB' },
+      { name: 'Code Review', color: '#7042F5' },
+      { name: 'Testing', color: '#D97706' },
+      { name: 'Done', color: '#059669' },
+    ],
+  },
+  {
+    id: 'VIDEO',
+    name: 'Video Production',
+    description: 'Creative pipeline from brief to final delivery.',
+    stages: [
+      { name: 'Brief', color: '#64748B' },
+      { name: 'Scripting', color: '#7042F5' },
+      { name: 'Shooting', color: '#2563EB' },
+      { name: 'Editing', color: '#D97706' },
+      { name: 'Review', color: '#EA580C' },
+      { name: 'Delivered', color: '#059669' },
+    ],
+  },
+  {
+    id: 'MARKETING',
+    name: 'Marketing Campaign',
+    description: 'Campaign execution from planning to publication.',
+    stages: [
+      { name: 'Planned', color: '#64748B' },
+      { name: 'Research', color: '#0284C7' },
+      { name: 'Draft', color: '#7042F5' },
+      { name: 'Scheduled', color: '#D97706' },
+      { name: 'Published', color: '#059669' },
+    ],
+  },
+  {
+    id: 'DESIGN',
+    name: 'Design Agency',
+    description: 'Client-ready design process from discovery to sign-off.',
+    stages: [
+      { name: 'Discovery', color: '#64748B' },
+      { name: 'Wireframe', color: '#0284C7' },
+      { name: 'Design', color: '#7042F5' },
+      { name: 'Feedback', color: '#D97706' },
+      { name: 'Approved', color: '#059669' },
+    ],
+  },
+];
+
 @Injectable()
 export class ProjectsService {
   private readonly logger = new Logger(ProjectsService.name);
@@ -27,6 +103,10 @@ export class ProjectsService {
     private readonly prisma: PrismaService,
     private readonly realtimeGateway: RealtimeGateway,
   ) {}
+
+  getWorkflowTemplates() {
+    return WORKFLOW_TEMPLATES;
+  }
 
   /**
    * List projects within a workspace
@@ -45,13 +125,22 @@ export class ProjectsService {
   /**
    * Creates a project inside a workspace, ensuring tenant consistency.
    */
-  async createProject(userId: string, dto: CreateProjectDto) {
+  async createProject(
+    userId: string,
+    dto: CreateProjectDto & { workflowTemplate?: string; workflowStages?: string[] },
+  ) {
     const workspace = await this.prisma.workspace.findUnique({
       where: { id: dto.workspaceId },
     });
     if (!workspace || workspace.workspaceStatus !== 'ACTIVE') {
       throw new NotFoundException('Active workspace not found.');
     }
+
+    const template = WORKFLOW_TEMPLATES.find((t) => t.id === dto.workflowTemplate);
+    const stageNames =
+      Array.isArray(dto.workflowStages) && dto.workflowStages.length > 0
+        ? dto.workflowStages.map((s) => s.trim()).filter(Boolean)
+        : (template || WORKFLOW_TEMPLATES[0]).stages.map((s) => s.name);
 
     return this.prisma.$transaction(async (tx) => {
       // 1. Create project
@@ -70,14 +159,14 @@ export class ProjectsService {
         },
       });
 
-      // 2. Create default Kanban section columns
+      // 2. Create workflow section columns
       await tx.projectSection.createMany({
-        data: [
-          { projectId: project.id, name: 'To Do', position: 1000, isDefault: true },
-          { projectId: project.id, name: 'In Progress', position: 2000, isDefault: false },
-          { projectId: project.id, name: 'Review', position: 3000, isDefault: false },
-          { projectId: project.id, name: 'Done', position: 4000, isDefault: false },
-        ],
+        data: stageNames.map((name, idx) => ({
+          projectId: project.id,
+          name,
+          position: (idx + 1) * 1000,
+          isDefault: idx === 0,
+        })),
       });
 
       // 3. Emit Outbox Event
@@ -415,5 +504,177 @@ export class ProjectsService {
       assigneeName: userMap.get(t.createdByUserId) || 'Workspace Member',
       createdAt: t.createdAt.toISOString(),
     }));
+  }
+
+  async updateProject(
+    projectId: string,
+    data: {
+      name?: string;
+      description?: string;
+      priority?: string;
+      status?: string;
+      startDate?: string | null;
+      targetDate?: string | null;
+    },
+  ) {
+    const existing = await this.prisma.project.findUnique({ where: { id: projectId } });
+    if (!existing) throw new NotFoundException('Project not found');
+
+    return this.prisma.project.update({
+      where: { id: projectId },
+      data: {
+        ...(data.name !== undefined ? { name: data.name.trim() } : {}),
+        ...(data.description !== undefined ? { description: data.description } : {}),
+        ...(data.priority !== undefined ? { priority: data.priority } : {}),
+        ...(data.status !== undefined ? { status: data.status } : {}),
+        ...(data.startDate !== undefined
+          ? { startDate: data.startDate ? new Date(data.startDate) : null }
+          : {}),
+        ...(data.targetDate !== undefined
+          ? { targetDate: data.targetDate ? new Date(data.targetDate) : null }
+          : {}),
+      },
+      include: {
+        sections: { orderBy: { position: 'asc' } },
+        _count: { select: { tasks: true } },
+      },
+    });
+  }
+
+  async archiveProject(projectId: string, archived = true) {
+    const existing = await this.prisma.project.findUnique({ where: { id: projectId } });
+    if (!existing) throw new NotFoundException('Project not found');
+
+    return this.prisma.project.update({
+      where: { id: projectId },
+      data: { status: archived ? 'ARCHIVED' : 'ACTIVE' },
+    });
+  }
+
+  async duplicateProject(projectId: string, userId: string) {
+    const source = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      include: {
+        sections: { orderBy: { position: 'asc' } },
+        tasks: { where: { deletedAt: null } },
+      },
+    });
+    if (!source) throw new NotFoundException('Source project not found');
+
+    return this.prisma.$transaction(async (tx) => {
+      const cloned = await tx.project.create({
+        data: {
+          workspaceId: source.workspaceId,
+          organizationId: source.organizationId,
+          name: `${source.name} (Copy)`,
+          description: source.description,
+          priority: source.priority,
+          startDate: source.startDate,
+          targetDate: source.targetDate,
+          createdByUserId: userId,
+          status: 'ACTIVE',
+        },
+      });
+
+      const sectionMap = new Map<string, string>();
+      for (const sec of source.sections) {
+        const createdSec = await tx.projectSection.create({
+          data: {
+            projectId: cloned.id,
+            name: sec.name,
+            description: sec.description,
+            position: sec.position,
+            isDefault: sec.isDefault,
+          },
+        });
+        sectionMap.set(sec.id, createdSec.id);
+      }
+
+      for (const task of source.tasks) {
+        await tx.task.create({
+          data: {
+            workspaceId: source.workspaceId,
+            organizationId: source.organizationId,
+            projectId: cloned.id,
+            sectionId: task.sectionId ? sectionMap.get(task.sectionId) || null : null,
+            title: task.title,
+            description: task.description,
+            priority: task.priority,
+            position: task.position,
+            dueDate: task.dueDate,
+            createdByUserId: userId,
+          },
+        });
+      }
+
+      return cloned;
+    });
+  }
+
+  async applyProjectWorkflow(
+    projectId: string,
+    payload: { workflowTemplate?: string; stages?: string[] },
+  ) {
+    const project = await this.prisma.project.findUnique({
+      where: { id: projectId },
+      include: { sections: { orderBy: { position: 'asc' } } },
+    });
+    if (!project) throw new NotFoundException('Project not found');
+
+    const template = WORKFLOW_TEMPLATES.find((t) => t.id === payload.workflowTemplate);
+    const stageNames =
+      Array.isArray(payload.stages) && payload.stages.length > 0
+        ? payload.stages.map((s) => s.trim()).filter(Boolean)
+        : (template || WORKFLOW_TEMPLATES[0]).stages.map((s) => s.name);
+
+    if (stageNames.length === 0) {
+      throw new BadRequestException('At least one workflow stage is required.');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const existingByName = new Map(
+        project.sections.map((s) => [s.name.trim().toLowerCase(), s]),
+      );
+      const keepIds = new Set<string>();
+
+      for (let i = 0; i < stageNames.length; i++) {
+        const name = stageNames[i];
+        const match = existingByName.get(name.toLowerCase());
+        if (match) {
+          await tx.projectSection.update({
+            where: { id: match.id },
+            data: { name, position: (i + 1) * 1000, isDefault: i === 0 },
+          });
+          keepIds.add(match.id);
+        } else {
+          const created = await tx.projectSection.create({
+            data: {
+              projectId,
+              name,
+              position: (i + 1) * 1000,
+              isDefault: i === 0,
+            },
+          });
+          keepIds.add(created.id);
+        }
+      }
+
+      const firstKeepId = Array.from(keepIds)[0];
+      const removedSections = project.sections.filter((s) => !keepIds.has(s.id));
+      for (const rem of removedSections) {
+        if (firstKeepId) {
+          await tx.task.updateMany({
+            where: { sectionId: rem.id },
+            data: { sectionId: firstKeepId },
+          });
+        }
+        await tx.projectSection.delete({ where: { id: rem.id } });
+      }
+
+      return tx.projectSection.findMany({
+        where: { projectId },
+        orderBy: { position: 'asc' },
+      });
+    });
   }
 }

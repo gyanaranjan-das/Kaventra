@@ -6,6 +6,11 @@ import { CreateProjectSchema, CreateTaskSchema, CreateProjectDto, CreateTaskDto 
 export class ProjectsController {
   constructor(private readonly projectsService: ProjectsService) {}
 
+  @Get('workflows/templates')
+  getWorkflowTemplates() {
+    return this.projectsService.getWorkflowTemplates();
+  }
+
   @Get()
   async listProjects(@Headers('x-workspace-id') workspaceId: string) {
     if (!workspaceId) throw new BadRequestException('x-workspace-id header required');
@@ -15,11 +20,56 @@ export class ProjectsController {
   @Post()
   async createProject(
     @Headers('x-user-id') userId: string,
-    @Body() body: unknown
+    @Body() body: any
   ) {
     const validated = CreateProjectSchema.parse(body);
     const actorId = userId || '00000000-0000-0000-0000-000000000000';
-    return this.projectsService.createProject(actorId, validated);
+    return this.projectsService.createProject(actorId, {
+      ...validated,
+      workflowTemplate: body?.workflowTemplate,
+      workflowStages: body?.workflowStages,
+    });
+  }
+
+  @Patch(':id')
+  async updateProject(
+    @Param('id') projectId: string,
+    @Body()
+    body: {
+      name?: string;
+      description?: string;
+      priority?: string;
+      status?: string;
+      startDate?: string | null;
+      targetDate?: string | null;
+    },
+  ) {
+    return this.projectsService.updateProject(projectId, body);
+  }
+
+  @Post(':id/archive')
+  async archiveProject(
+    @Param('id') projectId: string,
+    @Body() body: { archived?: boolean },
+  ) {
+    return this.projectsService.archiveProject(projectId, body?.archived ?? true);
+  }
+
+  @Post(':id/duplicate')
+  async duplicateProject(
+    @Param('id') projectId: string,
+    @Headers('x-user-id') userId: string,
+  ) {
+    const actorId = userId || '00000000-0000-0000-0000-000000000000';
+    return this.projectsService.duplicateProject(projectId, actorId);
+  }
+
+  @Put(':id/workflow')
+  async applyProjectWorkflow(
+    @Param('id') projectId: string,
+    @Body() body: { workflowTemplate?: string; stages?: string[] },
+  ) {
+    return this.projectsService.applyProjectWorkflow(projectId, body);
   }
 
   @Get('tasks/my')

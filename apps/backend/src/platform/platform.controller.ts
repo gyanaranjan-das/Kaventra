@@ -52,6 +52,18 @@ export class PlatformController {
     return this.platformService.listOrganizations(limit ? Number(limit) : 50);
   }
 
+  @Post('organizations/:id/partner-entitlement')
+  async grantPartnerEntitlement(
+    @Param('id') organizationId: string,
+    @Body() body: { planTier?: 'ENTERPRISE' | 'PRO'; label?: string },
+  ) {
+    return this.platformService.grantPartnerEntitlement(
+      organizationId,
+      body?.planTier || 'ENTERPRISE',
+      body?.label || 'EDYREX_PARTNER',
+    );
+  }
+
   @Get('audit-logs')
   async listAuditLogs(
     @Query('category') category?: string,

@@ -41,7 +41,28 @@ interface ProjectWorkspaceViewProps {
   onInviteClick?: () => void;
   onOpenVault?: () => void;
   onDownloadVaultFile?: (fileId: string, fileName: string) => Promise<void>;
+  onApplyWorkflow?: (workflowTemplate: string, stages: string[]) => Promise<void>;
 }
+
+const WORKFLOW_PRESETS: Record<string, { label: string; stages: string[] }> = {
+  DEFAULT: { label: 'Standard Agile', stages: ['To Do', 'In Progress', 'Review', 'Done'] },
+  SOFTWARE: {
+    label: 'Software Development',
+    stages: ['Backlog', 'To Do', 'In Progress', 'Code Review', 'Testing', 'Done'],
+  },
+  VIDEO: {
+    label: 'Video Production',
+    stages: ['Brief', 'Scripting', 'Shooting', 'Editing', 'Review', 'Delivered'],
+  },
+  MARKETING: {
+    label: 'Marketing Campaign',
+    stages: ['Planned', 'Research', 'Draft', 'Scheduled', 'Published'],
+  },
+  DESIGN: {
+    label: 'Design Agency',
+    stages: ['Discovery', 'Wireframe', 'Design', 'Feedback', 'Approved'],
+  },
+};
 
 export function ProjectWorkspaceView({
   projectTitle = 'Product Design & System Architecture',
@@ -56,10 +77,17 @@ export function ProjectWorkspaceView({
   onInviteClick,
   onOpenVault,
   onDownloadVaultFile,
+  onApplyWorkflow,
 }: ProjectWorkspaceViewProps) {
   // Navigation View inside Project Workspace
   const [currentView, setCurrentView] = useState<'overview' | 'kanban' | 'list' | 'calendar' | 'timeline' | 'capacity' | 'resources' | 'activity'>('kanban');
   const [calendarDate, setCalendarDate] = useState<Date>(() => new Date());
+  const [showWorkflowModal, setShowWorkflowModal] = useState(false);
+  const [workflowPreset, setWorkflowPreset] = useState<string>('DEFAULT');
+  const [workflowStagesText, setWorkflowStagesText] = useState<string>(() =>
+    (initialSections || []).map((s) => s.name).join(', ') || 'To Do, In Progress, Review, Done'
+  );
+  const [savingWorkflow, setSavingWorkflow] = useState(false);
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
@@ -428,6 +456,18 @@ export function ProjectWorkspaceView({
                   .toUpperCase() || 'WO'}
               </span>
             </div>
+
+            {/* Workflow Engine Button */}
+            <button
+              type="button"
+              onClick={() => {
+                setWorkflowStagesText(localSections.map((s) => s.name).join(', '));
+                setShowWorkflowModal(true);
+              }}
+              className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 transition shadow-2xs cursor-pointer"
+            >
+              <span>Workflow</span>
+            </button>
 
             {/* Invite Button */}
             <button
@@ -1672,6 +1712,118 @@ export function ProjectWorkspaceView({
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Custom Methodology & Workflow Modal */}
+      {showWorkflowModal && (
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowWorkflowModal(false);
+          }}
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const parsedStages = workflowStagesText
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean);
+              if (parsedStages.length === 0) return;
+              setSavingWorkflow(true);
+              try {
+                if (onApplyWorkflow) {
+                  await onApplyWorkflow(workflowPreset, parsedStages);
+                } else {
+                  setLocalSections(
+                    parsedStages.map((name, idx) => ({
+                      id: `sec-${idx}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+                      name,
+                      position: (idx + 1) * 1000,
+                      tasks: idx === 0 ? localSections.flatMap((s) => s.tasks) : [],
+                    }))
+                  );
+                }
+                setShowWorkflowModal(false);
+              } finally {
+                setSavingWorkflow(false);
+              }
+            }}
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg p-6 space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Project Workflow Methodology</h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Configure custom stages independent of Kanban, List, Calendar, or Timeline views.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowWorkflowModal(false)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1.5">Methodology Preset</label>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {Object.entries(WORKFLOW_PRESETS).map(([key, preset]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      setWorkflowPreset(key);
+                      setWorkflowStagesText(preset.stages.join(', '));
+                    }}
+                    className={`px-3 py-2 rounded-xl border text-left font-semibold transition cursor-pointer ${
+                      workflowPreset === key
+                        ? 'border-[#7042F5] bg-indigo-50 text-[#5425DC]'
+                        : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">
+                Custom Status Stages (comma-separated, in order)
+              </label>
+              <input
+                type="text"
+                value={workflowStagesText}
+                onChange={(e) => {
+                  setWorkflowPreset('CUSTOM');
+                  setWorkflowStagesText(e.target.value);
+                }}
+                placeholder="Enter ordered workflow stages"
+                className="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowWorkflowModal(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingWorkflow}
+                className="px-4 py-2 rounded-xl bg-[#7042F5] hover:bg-[#5E33D6] text-white font-semibold cursor-pointer"
+              >
+                {savingWorkflow ? 'Applying...' : 'Apply Workflow'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

@@ -156,7 +156,7 @@ export class ClientService {
   }
 
   async getWorkspaceClients(workspaceId: string) {
-    return this.prisma.client.findMany({
+    const clients = await this.prisma.client.findMany({
       where: { workspaceId },
       include: {
         contacts: {
@@ -164,12 +164,86 @@ export class ClientService {
         },
         clientProjects: {
           include: {
-            project: { select: { id: true, name: true, status: true } },
+            project: {
+              select: {
+                id: true,
+                name: true,
+                status: true,
+              },
+            },
             visibility: true,
           },
         },
       },
       orderBy: { createdAt: 'desc' },
+    });
+
+    const projectIds = Array.from(
+      new Set(clients.flatMap((c) => c.clientProjects.map((cp) => cp.project?.id).filter(Boolean) as string[]))
+    );
+    const deliverables = projectIds.length
+      ? await this.prisma.deliverable.findMany({
+          where: { projectId: { in: projectIds } },
+          orderBy: { createdAt: 'desc' },
+          include: {
+            versions: { orderBy: { versionNumber: 'desc' }, take: 3 },
+          },
+        })
+      : [];
+
+    const delivsByProject = new Map<string, typeof deliverables>();
+    for (const d of deliverables) {
+      const list = delivsByProject.get(d.projectId) || [];
+      list.push(d);
+      delivsByProject.set(d.projectId, list);
+    }
+
+    return clients.map((c) => ({
+      ...c,
+      clientProjects: c.clientProjects.map((cp) => ({
+        ...cp,
+        project: cp.project
+          ? {
+              ...cp.project,
+              deliverables: delivsByProject.get(cp.project.id) || [],
+            }
+          : cp.project,
+      })),
+    }));
+  }
+
+  async updateClientProjectVisibility(
+    clientProjectId: string,
+    visibility: {
+      isMilestonesVisible?: boolean;
+      isTasksVisible?: boolean;
+      isDeliverablesVisible?: boolean;
+    },
+  ) {
+    const existing = await this.prisma.clientProject.findUnique({
+      where: { id: clientProjectId },
+    });
+    if (!existing) throw new NotFoundException('Client project link not found');
+
+    return this.prisma.clientProjectVisibility.upsert({
+      where: { clientProjectId },
+      create: {
+        clientProjectId,
+        isMilestonesVisible: visibility.isMilestonesVisible ?? true,
+        isTasksVisible: visibility.isTasksVisible ?? true,
+        isDeliverablesVisible: visibility.isDeliverablesVisible ?? true,
+      },
+      update: {
+        ...(visibility.isMilestonesVisible !== undefined
+          ? { isMilestonesVisible: visibility.isMilestonesVisible }
+          : {}),
+        ...(visibility.isTasksVisible !== undefined
+          ? { isTasksVisible: visibility.isTasksVisible }
+          : {}),
+        ...(visibility.isDeliverablesVisible !== undefined
+          ? { isDeliverablesVisible: visibility.isDeliverablesVisible }
+          : {}),
+      },
     });
   }
 

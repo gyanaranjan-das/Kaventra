@@ -2,6 +2,7 @@ import {
   Controller,
   Post,
   Get,
+  Patch,
   Body,
   Param,
   Query,
@@ -51,6 +52,20 @@ export class ClientController {
   async getWorkspaceClients(@Headers('x-workspace-id') workspaceId: string) {
     if (!workspaceId) throw new BadRequestException('x-workspace-id header is required');
     return this.clientService.getWorkspaceClients(workspaceId);
+  }
+
+  @UseGuards(SessionAuthGuard)
+  @Patch('projects/:clientProjectId/visibility')
+  async updateClientProjectVisibility(
+    @Param('clientProjectId') clientProjectId: string,
+    @Body()
+    body: {
+      isMilestonesVisible?: boolean;
+      isTasksVisible?: boolean;
+      isDeliverablesVisible?: boolean;
+    },
+  ) {
+    return this.clientService.updateClientProjectVisibility(clientProjectId, body);
   }
 
   @UseGuards(SessionAuthGuard)

@@ -217,6 +217,8 @@ export default function WorkspaceHomePage() {
   const [newProjectName, setNewProjectName] = useState('');
   const [newProjectDesc, setNewProjectDesc] = useState('');
   const [newProjectPriority, setNewProjectPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('HIGH');
+  const [newProjectWorkflow, setNewProjectWorkflow] = useState<'DEFAULT' | 'SOFTWARE' | 'VIDEO' | 'MARKETING' | 'DESIGN' | 'CUSTOM'>('DEFAULT');
+  const [newProjectCustomStages, setNewProjectCustomStages] = useState('');
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
   const [showUserMenu, setShowUserMenu] = useState<boolean>(false);
   const [showWorkspaceSwitcher, setShowWorkspaceSwitcher] = useState<boolean>(false);
@@ -634,6 +636,7 @@ export default function WorkspaceHomePage() {
   const loadBilling = async () => {
     try {
       const res = await fetch(`${API_BASE_URL}/api/v1/billing/entitlements`, {
+        credentials: 'include',
         headers: { 'x-organization-id': orgId },
       });
       if (!res.ok) return;
@@ -754,6 +757,7 @@ export default function WorkspaceHomePage() {
   const handleUpgradePlan = async (targetTier: string) => {
     const res = await fetch(`${API_BASE_URL}/api/v1/billing/upgrade`, {
       method: 'POST',
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
         'x-organization-id': orgId,
@@ -1463,14 +1467,47 @@ export default function WorkspaceHomePage() {
                 <button onClick={() => setIsNewProjectModalOpen(false)} className="text-slate-400 hover:text-slate-600">✕</button>
               </div>
               <form
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault();
                   if (!newProjectName.trim()) return;
-                  setProjectTitle(newProjectName.trim());
-                  setNewProjectName('');
-                  setNewProjectDesc('');
-                  setIsNewProjectModalOpen(false);
-                  updateRouteState('tasks');
+                  const customStages =
+                    newProjectWorkflow === 'CUSTOM'
+                      ? newProjectCustomStages.split(',').map((s) => s.trim()).filter(Boolean)
+                      : undefined;
+                  try {
+                    const res = await fetch(`${API_BASE_URL}/api/v1/projects`, {
+                      method: 'POST',
+                      credentials: 'include',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        'x-user-id': sessionUser?.id || '810dac41-488b-4168-9909-d5326672a839',
+                      },
+                      body: JSON.stringify({
+                        workspaceId,
+                        name: newProjectName.trim(),
+                        description: newProjectDesc.trim() || undefined,
+                        priority: newProjectPriority === 'MEDIUM' ? 'NORMAL' : newProjectPriority,
+                        workflowTemplate: newProjectWorkflow,
+                        ...(customStages && customStages.length > 0 ? { workflowStages: customStages } : {}),
+                      }),
+                    });
+                    if (res.ok) {
+                      const created = await res.json();
+                      setNewProjectName('');
+                      setNewProjectDesc('');
+                      setNewProjectCustomStages('');
+                      setNewProjectWorkflow('DEFAULT');
+                      setIsNewProjectModalOpen(false);
+                      await loadBoard();
+                      if (created?.id) {
+                        openProjectWorkspace(created.id);
+                      } else {
+                        updateRouteState('tasks');
+                      }
+                    }
+                  } catch (err) {
+                    console.warn('Failed to create project:', err);
+                  }
                 }}
                 className="space-y-4 text-xs"
               >
@@ -1506,6 +1543,33 @@ export default function WorkspaceHomePage() {
                     <option value="LOW">Low</option>
                   </select>
                 </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Workflow Methodology</label>
+                  <select
+                    value={newProjectWorkflow}
+                    onChange={(e: any) => setNewProjectWorkflow(e.target.value)}
+                    className="w-full border border-slate-200 rounded-xl p-2 bg-white text-slate-900"
+                  >
+                    <option value="DEFAULT">Standard Agile (To Do → In Progress → Review → Done)</option>
+                    <option value="SOFTWARE">Software Development (Backlog → To Do → In Progress → Code Review → Testing → Done)</option>
+                    <option value="VIDEO">Video Production (Brief → Scripting → Shooting → Editing → Review → Delivered)</option>
+                    <option value="MARKETING">Marketing Campaign (Planned → Research → Draft → Scheduled → Published)</option>
+                    <option value="DESIGN">Design Agency (Discovery → Wireframe → Design → Feedback → Approved)</option>
+                    <option value="CUSTOM">Custom Stages...</option>
+                  </select>
+                </div>
+                {newProjectWorkflow === 'CUSTOM' && (
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Custom Stages (comma-separated)</label>
+                    <input
+                      type="text"
+                      value={newProjectCustomStages}
+                      onChange={(e) => setNewProjectCustomStages(e.target.value)}
+                      placeholder="Enter ordered stages separated by commas"
+                      className="w-full border border-slate-200 rounded-xl p-2.5 text-slate-900"
+                    />
+                  </div>
+                )}
                 <div className="flex justify-end gap-2 pt-2">
                   <button
                     type="button"
@@ -1643,6 +1707,32 @@ export default function WorkspaceHomePage() {
               backendProjects={projects}
               onOpenProjectWorkspace={(id) => openProjectWorkspace(id)}
               onOpenNewProjectModal={() => setIsNewProjectModalOpen(true)}
+              onEditProject={async (id, data) => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/projects/${id}`, {
+                  method: 'PATCH',
+                  credentials: 'include',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(data),
+                });
+                if (res.ok) await loadBoard();
+              }}
+              onArchiveProject={async (id, archived) => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/projects/${id}/archive`, {
+                  method: 'POST',
+                  credentials: 'include',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ archived }),
+                });
+                if (res.ok) await loadBoard();
+              }}
+              onDuplicateProject={async (id) => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/projects/${id}/duplicate`, {
+                  method: 'POST',
+                  credentials: 'include',
+                  headers: { 'x-user-id': sessionUser?.id || '810dac41-488b-4168-9909-d5326672a839' },
+                });
+                if (res.ok) await loadBoard();
+              }}
             />
           </div>
         )}
@@ -1660,6 +1750,16 @@ export default function WorkspaceHomePage() {
               onMoveTask={handleMoveTask}
               onInviteClick={() => updateRouteState('team')}
               onOpenVault={() => updateRouteState('vault')}
+              onApplyWorkflow={async (workflowTemplate, stages) => {
+                if (!projectId) return;
+                const res = await fetch(`${API_BASE_URL}/api/v1/projects/${projectId}/workflow`, {
+                  method: 'PUT',
+                  credentials: 'include',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ workflowTemplate, stages }),
+                });
+                if (res.ok) await loadBoard();
+              }}
               onDownloadVaultFile={async (fileId, fileName) => {
                 const res = await fetch(`${API_BASE_URL}/api/v1/resources/files/${fileId}/content?download=1`);
                 if (!res.ok) return;
@@ -2243,6 +2343,7 @@ export default function WorkspaceHomePage() {
               onCancelSubscription={async () => {
                 const res = await fetch(`${API_BASE_URL}/api/v1/billing/cancel`, {
                   method: 'POST',
+                  credentials: 'include',
                   headers: { 'x-organization-id': orgId },
                 });
                 if (!res.ok) throw new Error('Failed to cancel subscription.');
@@ -2253,6 +2354,7 @@ export default function WorkspaceHomePage() {
               onUpdateBillingEmail={async (billingEmail: string) => {
                 const res = await fetch(`${API_BASE_URL}/api/v1/billing/account`, {
                   method: 'PATCH',
+                  credentials: 'include',
                   headers: {
                     'Content-Type': 'application/json',
                     'x-organization-id': orgId,
@@ -2263,7 +2365,9 @@ export default function WorkspaceHomePage() {
                 await loadBilling();
               }}
               onDownloadInvoice={async (invoiceId: string, invoiceNumber: string) => {
-                const res = await fetch(`${API_BASE_URL}/api/v1/billing/invoices/${invoiceId}/receipt`);
+                const res = await fetch(`${API_BASE_URL}/api/v1/billing/invoices/${invoiceId}/receipt`, {
+                  credentials: 'include',
+                });
                 if (!res.ok) throw new Error('Failed to download invoice receipt.');
                 const blob = await res.blob();
                 const url = URL.createObjectURL(blob);

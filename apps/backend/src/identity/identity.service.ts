@@ -3,6 +3,7 @@ import { PrismaService } from '../common/prisma.service';
 import { RegisterUserDto, LoginUserDto } from '@tavryqo/contracts';
 import * as argon2 from 'argon2';
 import * as crypto from 'crypto';
+import { sendResendEmail } from '../common/resend-email.util';
 
 @Injectable()
 export class IdentityService {
@@ -537,6 +538,93 @@ export class IdentityService {
       email: user.emails[0]?.email || '',
       emailVerified: Boolean(user.emails[0]?.verifiedAt),
     };
+  }
+
+  private signRecoveryToken(userId: string, email: string): string {
+    const secret = process.env.SESSION_SECRET || process.env.JWT_SECRET || 'kaventra-dev-recovery-secret';
+    const exp = Date.now() + 30 * 60 * 1000;
+    const payload = Buffer.from(JSON.stringify({ userId, email, exp })).toString('base64url');
+    const sig = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
+    return `${payload}.${sig}`;
+  }
+
+  private verifyRecoveryToken(token: string): { userId: string; email: string } {
+    const parts = (token || '').split('.');
+    if (parts.length !== 2) throw new BadRequestException('Invalid recovery token.');
+    const [payload, sig] = parts;
+    const secret = process.env.SESSION_SECRET || process.env.JWT_SECRET || 'kaventra-dev-recovery-secret';
+    const expected = crypto.createHmac('sha256', secret).update(payload).digest('base64url');
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
+      throw new UnauthorizedException('Invalid recovery token signature.');
+    }
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!parsed?.userId || !parsed?.exp || Date.now() > Number(parsed.exp)) {
+      throw new UnauthorizedException('Recovery token has expired.');
+    }
+    return { userId: parsed.userId, email: parsed.email };
+  }
+
+  async requestPasswordReset(email: string) {
+    const normalized = (email || '').trim().toLowerCase();
+    if (!normalized) {
+      return { accepted: true, message: 'Recovery request accepted.' };
+    }
+
+    const emailRecord = await this.prisma.userEmail.findUnique({
+      where: { normalizedEmail: normalized },
+      include: { user: true },
+    });
+
+    if (emailRecord?.user) {
+      const token = this.signRecoveryToken(emailRecord.userId, normalized);
+      const appUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_WORKSPACE_URL || 'http://localhost:3000';
+      const resetLink = `${appUrl}/forgot-password?token=${encodeURIComponent(token)}`;
+      await sendResendEmail({
+        to: normalized,
+        subject: 'Reset your Kaventra password',
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #17192B;">
+            <h2>Password Reset Request</h2>
+            <p style="color: #475467; font-size: 14px;">
+              Hi ${emailRecord.user.displayName}, click below to set a new password. This link expires in 30 minutes.
+            </p>
+            <p style="margin: 24px 0;">
+              <a href="${resetLink}" style="background: #7042F5; color: #ffffff; padding: 12px 20px; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 14px;">
+                Reset Password
+              </a>
+            </p>
+          </div>
+        `,
+      });
+    }
+
+    return {
+      accepted: true,
+      message: `If an account exists for ${normalized}, recovery instructions have been sent.`,
+    };
+  }
+
+  async resetPasswordWithToken(token: string, newPassword: string) {
+    if (!newPassword || newPassword.length < 8) {
+      throw new BadRequestException('New password must be at least 8 characters long.');
+    }
+    const { userId } = this.verifyRecoveryToken(token);
+    const cred = await this.prisma.userCredential.findFirst({
+      where: { userId, credentialType: 'PASSWORD', revokedAt: null },
+    });
+    if (!cred) throw new NotFoundException('Password credential not found.');
+
+    const newHash = await argon2.hash(newPassword, {
+      type: argon2.argon2id,
+      memoryCost: 65536,
+      timeCost: 3,
+      parallelism: 4,
+    });
+    await this.prisma.userCredential.update({
+      where: { id: cred.id },
+      data: { passwordHash: newHash, passwordChangedAt: new Date() },
+    });
+    return { reset: true };
   }
 
   async updateUserProfile(
