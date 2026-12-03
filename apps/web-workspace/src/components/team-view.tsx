@@ -2,7 +2,15 @@
 
 import React, { useState } from 'react';
 
-type TeamTab = 'members' | 'invitations' | 'roles';
+type TeamTab = 'members' | 'teams' | 'invitations' | 'roles';
+
+interface CollaborativeTeam {
+  id: string;
+  name: string;
+  description: string;
+  leadName: string;
+  memberNames: string[];
+}
 type RoleKey =
   | 'ORGANIZATION_OWNER'
   | 'WORKSPACE_ADMIN'
@@ -142,6 +150,27 @@ export function TeamView({
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<RoleKey>('WORKSPACE_MEMBER');
   const [inviteMessage, setInviteMessage] = useState('');
+
+  const teamsStorageKey = `kaventra:teams:${organizationId || 'default'}`;
+  const [teams, setTeams] = useState<CollaborativeTeam[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem(`kaventra:teams:${organizationId || 'default'}`);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [newTeamName, setNewTeamName] = useState('');
+  const [newTeamDesc, setNewTeamDesc] = useState('');
+  const [newTeamLead, setNewTeamLead] = useState('');
+
+  const persistTeams = (next: CollaborativeTeam[]) => {
+    setTeams(next);
+    try {
+      localStorage.setItem(teamsStorageKey, JSON.stringify(next));
+    } catch {}
+  };
 
   const [members, setMembers] = useState<TeamMember[]>(() => [
     {
@@ -374,6 +403,16 @@ export function TeamView({
           Members ({members.length})
         </button>
         <button
+          onClick={() => setActiveSubTab('teams')}
+          className={`px-4 py-2.5 border-b-2 transition ${
+            activeSubTab === 'teams'
+              ? 'border-blue-600 text-blue-600 font-bold'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          Teams ({teams.length})
+        </button>
+        <button
           onClick={() => setActiveSubTab('invitations')}
           className={`px-4 py-2.5 border-b-2 transition ${
             activeSubTab === 'invitations'
@@ -510,6 +549,97 @@ export function TeamView({
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 1b: COLLABORATIVE TEAMS (Distinct from Departments) */}
+      {activeSubTab === 'teams' && (
+        <div className="space-y-5">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!newTeamName.trim()) return;
+              const created: CollaborativeTeam = {
+                id: `team-${Date.now()}`,
+                name: newTeamName.trim(),
+                description: newTeamDesc.trim() || 'Cross-functional collaborative team',
+                leadName: newTeamLead.trim() || currentUser?.displayName || 'Workspace Owner',
+                memberNames: members.map((m) => m.name),
+              };
+              persistTeams([created, ...teams]);
+              setNewTeamName('');
+              setNewTeamDesc('');
+              setNewTeamLead('');
+            }}
+            className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-4 text-xs"
+          >
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">Create Collaborative Team</h2>
+              <p className="text-[11px] text-slate-500">
+                Group members across departments for focused project delivery (e.g., Frontend Team, Launch Squad).
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input
+                type="text"
+                required
+                value={newTeamName}
+                onChange={(e) => setNewTeamName(e.target.value)}
+                placeholder="Enter team name"
+                className="border border-slate-200 rounded-xl px-3 py-2"
+              />
+              <input
+                type="text"
+                value={newTeamLead}
+                onChange={(e) => setNewTeamLead(e.target.value)}
+                placeholder="Enter team lead name"
+                className="border border-slate-200 rounded-xl px-3 py-2"
+              />
+              <input
+                type="text"
+                value={newTeamDesc}
+                onChange={(e) => setNewTeamDesc(e.target.value)}
+                placeholder="Enter team description"
+                className="border border-slate-200 rounded-xl px-3 py-2"
+              />
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-[#7042F5] hover:bg-[#5E33D6] text-white font-semibold cursor-pointer"
+              >
+                + Create Team
+              </button>
+            </div>
+          </form>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {teams.length === 0 ? (
+              <div className="md:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-10 text-center text-xs text-slate-400">
+                No collaborative teams created yet.
+              </div>
+            ) : (
+              teams.map((t) => (
+                <div key={t.id} className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-slate-900">{t.name}</h3>
+                    <button
+                      type="button"
+                      onClick={() => persistTeams(teams.filter((x) => x.id !== t.id))}
+                      className="text-rose-600 hover:underline font-semibold cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  <p className="text-slate-600">{t.description}</p>
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                    <span>Lead: <strong className="text-slate-800">{t.leadName}</strong></span>
+                    <span>{t.memberNames.length} member{t.memberNames.length === 1 ? '' : 's'}</span>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}

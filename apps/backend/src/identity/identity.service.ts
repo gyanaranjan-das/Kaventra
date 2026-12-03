@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, ConflictException, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ForbiddenException, ConflictException, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { RegisterUserDto, LoginUserDto } from '@tavryqo/contracts';
 import * as argon2 from 'argon2';
@@ -105,6 +105,27 @@ export class IdentityService {
 
       this.logger.log(`Registered user ${user.id} and created personal workspace ${personalWorkspace.id}`);
 
+      const verifyToken = this.signRecoveryToken(user.id, normalizedEmail);
+      const appUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_WORKSPACE_URL || 'http://localhost:3000';
+      const verifyLink = `${appUrl}/verify-email?token=${encodeURIComponent(verifyToken)}`;
+      void sendResendEmail({
+        to: normalizedEmail,
+        subject: 'Verify your Kaventra email address',
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #17192B;">
+            <h2>Verify Your Email</h2>
+            <p style="color: #475467; font-size: 14px;">
+              Welcome to Kaventra, ${user.displayName}. Please confirm your email address to activate your account.
+            </p>
+            <p style="margin: 24px 0;">
+              <a href="${verifyLink}" style="background: #7042F5; color: #ffffff; padding: 12px 20px; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 14px;">
+                Verify Email Address
+              </a>
+            </p>
+          </div>
+        `,
+      });
+
       return {
         userId: user.id,
         email: dto.email,
@@ -139,7 +160,9 @@ export class IdentityService {
 
     const user = emailRecord.user;
     if (user.accountStatus !== 'ACTIVE') {
-      throw new UnauthorizedException('Account is not active.');
+      throw new ForbiddenException(
+        `Your account is ${user.accountStatus.toLowerCase()}. Please contact your administrator.`
+      );
     }
 
     const passwordCred = user.credentials.find((c) => c.credentialType === 'PASSWORD');
@@ -625,6 +648,16 @@ export class IdentityService {
       data: { passwordHash: newHash, passwordChangedAt: new Date() },
     });
     return { reset: true };
+  }
+
+  async verifyEmailToken(token: string) {
+    if (!token) throw new BadRequestException('Verification token is required.');
+    const { userId, email } = this.verifyRecoveryToken(token);
+    await this.prisma.userEmail.updateMany({
+      where: { userId, normalizedEmail: email.toLowerCase() },
+      data: { verifiedAt: new Date() },
+    });
+    return { verified: true, email, status: 'VERIFIED' };
   }
 
   async updateUserProfile(

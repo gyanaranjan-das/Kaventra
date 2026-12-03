@@ -122,6 +122,7 @@ export class OrganizationService {
    * Invites an external user to join an organization.
    */
   async inviteMember(inviterUserId: string, organizationId: string, email: string, role = 'WORKSPACE_MEMBER') {
+    await this.assertOrganizationActive(organizationId);
     const membership = await this.prisma.organizationMembership.findUnique({
       where: {
         organizationId_userId: {
@@ -308,12 +309,27 @@ export class OrganizationService {
     return { data: orgs };
   }
 
+  private async assertOrganizationActive(organizationId: string) {
+    const org = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { organizationStatus: true },
+    });
+    if (!org) throw new NotFoundException(`Organization ${organizationId} not found.`);
+    if (org.organizationStatus === 'SUSPENDED') {
+      throw new ForbiddenException('This organization is currently suspended.');
+    }
+    return org;
+  }
+
   async updateOrganization(
     organizationId: string,
     data: { name?: string; description?: string; organizationStatus?: string },
   ) {
     const existing = await this.prisma.organization.findUnique({ where: { id: organizationId } });
     if (!existing) throw new NotFoundException(`Organization ${organizationId} not found.`);
+    if (existing.organizationStatus === 'SUSPENDED' && data.organizationStatus !== 'ACTIVE') {
+      throw new ForbiddenException('This organization is currently suspended.');
+    }
 
     const updated = await this.prisma.organization.update({
       where: { id: organizationId },
@@ -331,6 +347,7 @@ export class OrganizationService {
     workspaceId: string,
     data: { name?: string; workspaceStatus?: string },
   ) {
+    await this.assertOrganizationActive(organizationId);
     const existing = await this.prisma.workspace.findFirst({
       where: { id: workspaceId, organizationId },
     });
@@ -365,5 +382,55 @@ export class OrganizationService {
       organization: org,
       projects,
     };
+  }
+
+  async createWorkspaceInOrganization(organizationId: string, userId: string, name: string) {
+    if (!name?.trim()) {
+      throw new NotFoundException('Workspace name is required.');
+    }
+    await this.assertOrganizationActive(organizationId);
+    const org = await this.prisma.organization.findUnique({ where: { id: organizationId } });
+    if (!org) throw new NotFoundException(`Organization ${organizationId} not found.`);
+
+    return this.prisma.$transaction(async (tx) => {
+      const workspace = await tx.workspace.create({
+        data: {
+          organizationId,
+          name: name.trim(),
+          workspaceType: 'ORGANIZATION',
+          createdByUserId: userId,
+          workspaceStatus: 'ACTIVE',
+        },
+      });
+      await tx.workspaceMembership.create({
+        data: {
+          workspaceId: workspace.id,
+          userId,
+          membershipStatus: 'ACTIVE',
+        },
+      });
+      return workspace;
+    });
+  }
+
+  async transferOwnership(organizationId: string, actorUserId: string, newOwnerUserId: string) {
+    if (!newOwnerUserId) throw new ForbiddenException('Target owner user ID is required.');
+    const org = await this.prisma.organization.findUnique({ where: { id: organizationId } });
+    if (!org) throw new NotFoundException(`Organization ${organizationId} not found.`);
+    if (org.createdByUserId !== actorUserId) {
+      throw new ForbiddenException('Only the current organization owner can transfer ownership.');
+    }
+    const targetMember = await this.prisma.organizationMembership.findUnique({
+      where: { organizationId_userId: { organizationId, userId: newOwnerUserId } },
+    });
+    if (!targetMember || targetMember.membershipStatus !== 'ACTIVE') {
+      throw new ForbiddenException('Target user must be an active member of this organization.');
+    }
+
+    const updated = await this.prisma.organization.update({
+      where: { id: organizationId },
+      data: { createdByUserId: newOwnerUserId },
+    });
+    return { transferred: true, organization: updated };
   }
 }

@@ -1037,6 +1037,55 @@ export function OrganizationSettingsCenter({
                 </SettingsSection>
 
                 <SettingsSection
+                  title="Organization Ownership Transfer"
+                  description="Transfer primary organization ownership to another active member (FR-ORG-005)."
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-200/80 bg-amber-50/40 p-4 dark:border-amber-500/30 dark:bg-amber-950/20">
+                    <div>
+                      <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        Transfer Ownership
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        Enter the target active member&apos;s User ID to transfer Organization Owner authority.
+                      </p>
+                    </div>
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        const input = (e.currentTarget.elements.namedItem('newOwnerUserId') as HTMLInputElement)?.value?.trim();
+                        if (!input || !organizationId) return;
+                        const res = await fetch(`${apiBaseUrl}/api/v1/organizations/${organizationId}/transfer-ownership`, {
+                          method: 'POST',
+                          credentials: 'include',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ newOwnerUserId: input }),
+                        });
+                        if (res.ok) {
+                          setExportNotice('Organization ownership transferred successfully.');
+                        } else {
+                          const err = await res.json().catch(() => ({}));
+                          setExportNotice(err.message || 'Could not transfer ownership.');
+                        }
+                      }}
+                      className="flex items-center gap-2"
+                    >
+                      <input
+                        name="newOwnerUserId"
+                        type="text"
+                        placeholder="Enter target member user ID"
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900"
+                      />
+                      <button
+                        type="submit"
+                        className="rounded-lg bg-amber-600 hover:bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
+                      >
+                        Transfer
+                      </button>
+                    </form>
+                  </div>
+                </SettingsSection>
+
+                <SettingsSection
                   title="Workspace Archival"
                   description="Archive this workspace to freeze new tasks and projects while retaining history."
                 >

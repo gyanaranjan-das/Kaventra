@@ -526,6 +526,18 @@ export class ClientService {
     };
   }
 
+  private assertInviteValid(contact: { invitationStatus: string; invitedAt: Date }) {
+    if (contact.invitationStatus === 'REVOKED' || contact.invitationStatus === 'EXPIRED') {
+      throw new ForbiddenException('This invitation has been revoked or expired.');
+    }
+    if (contact.invitationStatus !== 'ACCEPTED' && contact.invitedAt) {
+      const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+      if (Date.now() - new Date(contact.invitedAt).getTime() > sevenDaysMs) {
+        throw new ForbiddenException('This invitation link has expired. Please request a new invitation.');
+      }
+    }
+  }
+
   /**
    * Flow 6: Validate an invitation for a client contact
    */
@@ -548,6 +560,7 @@ export class ClientService {
     if (!contact) {
       throw new NotFoundException('Invitation not found for that email or invitation ID');
     }
+    this.assertInviteValid(contact);
 
     const existingUserEmail = await this.prisma.userEmail.findFirst({
       where: { normalizedEmail: contact.email.toLowerCase() },
@@ -579,6 +592,7 @@ export class ClientService {
     if (!contact) {
       throw new NotFoundException('Invitation not found or invalid');
     }
+    this.assertInviteValid(contact);
 
     const updated = await this.prisma.clientContact.update({
       where: { id: contactId },

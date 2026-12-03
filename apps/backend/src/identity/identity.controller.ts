@@ -230,9 +230,6 @@ export class IdentityController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Verify account email token' })
   async verifyEmail(@Body() body: { token?: string }) {
-    return {
-      verified: Boolean(body?.token),
-      status: body?.token ? 'VERIFIED' : 'PENDING',
-    };
+    return this.identityService.verifyEmailToken(body?.token || '');
   }
 }

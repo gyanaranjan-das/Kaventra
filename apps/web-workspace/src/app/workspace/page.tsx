@@ -171,6 +171,16 @@ export default function WorkspaceHomePage() {
                   }
                 }
               }
+              const wsRes = await fetch(`${API_BASE_URL}/api/v1/organizations/workspaces`, {
+                credentials: 'include',
+                headers: { 'x-user-id': data.user.id },
+              });
+              if (wsRes.ok) {
+                const wsData = await wsRes.json();
+                if (Array.isArray(wsData) && wsData.length > 0) {
+                  setWorkspacesList(wsData);
+                }
+              }
             } catch {
               // Keep store defaults if organizations lookup fails
             }
@@ -219,6 +229,10 @@ export default function WorkspaceHomePage() {
   const [newProjectPriority, setNewProjectPriority] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('HIGH');
   const [newProjectWorkflow, setNewProjectWorkflow] = useState<'DEFAULT' | 'SOFTWARE' | 'VIDEO' | 'MARKETING' | 'DESIGN' | 'CUSTOM'>('DEFAULT');
   const [newProjectCustomStages, setNewProjectCustomStages] = useState('');
+  const [workspacesList, setWorkspacesList] = useState<Array<{ id: string; name: string; workspaceType?: string }>>([]);
+  const [showCreateWorkspaceModal, setShowCreateWorkspaceModal] = useState(false);
+  const [newWorkspaceName, setNewWorkspaceName] = useState('');
+  const [creatingWorkspace, setCreatingWorkspace] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
   const [showUserMenu, setShowUserMenu] = useState<boolean>(false);
   const [showWorkspaceSwitcher, setShowWorkspaceSwitcher] = useState<boolean>(false);
@@ -901,22 +915,36 @@ export default function WorkspaceHomePage() {
             {showWorkspaceSwitcher && !sidebarCollapsed && (
               <div className="absolute top-full left-1 right-1 mt-1 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-40 text-xs space-y-0.5">
                 <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Workspace Selector
+                  Switch Workspace
                 </div>
-                {[activeWorkspaceName].map((ws) => (
+                {(workspacesList.length > 0 ? workspacesList : [{ id: workspaceId, name: activeWorkspaceName }]).map((ws) => (
                   <button
-                    key={ws}
+                    key={ws.id}
                     onClick={() => {
-                      setActiveWorkspaceName(ws);
+                      setActiveWorkspace(ws.id);
+                      setActiveWorkspaceName(ws.name);
                       setShowWorkspaceSwitcher(false);
                     }}
-                    className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between transition ${activeWorkspaceName === ws ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-slate-700 hover:bg-slate-50'
+                    className={`w-full text-left px-2.5 py-2 rounded-xl flex items-center justify-between transition cursor-pointer ${workspaceId === ws.id ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-slate-700 hover:bg-slate-50'
                       }`}
                   >
-                    <span className="truncate">{ws}</span>
-                    {activeWorkspaceName === ws && <span>✓</span>}
+                    <span className="truncate">{ws.name}</span>
+                    {workspaceId === ws.id && <span>✓</span>}
                   </button>
                 ))}
+                <div className="pt-1 mt-1 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowWorkspaceSwitcher(false);
+                      setShowCreateWorkspaceModal(true);
+                    }}
+                    className="w-full text-left px-2.5 py-2 rounded-xl text-[#7042F5] hover:bg-indigo-50 font-semibold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>+</span>
+                    <span>Create Workspace</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -1590,10 +1618,93 @@ export default function WorkspaceHomePage() {
           </div>
         )}
 
+        {/* Create Workspace Modal */}
+        {showCreateWorkspaceModal && (
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowCreateWorkspaceModal(false);
+            }}
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+          >
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!newWorkspaceName.trim() || !orgId) return;
+                setCreatingWorkspace(true);
+                try {
+                  const res = await fetch(`${API_BASE_URL}/api/v1/organizations/${orgId}/workspaces`, {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'x-user-id': sessionUser?.id || '810dac41-488b-4168-9909-d5326672a839',
+                    },
+                    body: JSON.stringify({ name: newWorkspaceName.trim() }),
+                  });
+                  if (res.ok) {
+                    const created = await res.json();
+                    setWorkspacesList((prev) => [...prev, created]);
+                    setActiveWorkspace(created.id);
+                    setActiveWorkspaceName(created.name);
+                    setNewWorkspaceName('');
+                    setShowCreateWorkspaceModal(false);
+                  }
+                } finally {
+                  setCreatingWorkspace(false);
+                }
+              }}
+              className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl text-xs"
+            >
+              <div className="flex justify-between items-center">
+                <h3 className="text-base font-bold text-slate-900">Create Workspace</h3>
+                <button
+                  type="button"
+                  onClick={() => setShowCreateWorkspaceModal(false)}
+                  className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">Workspace Name</label>
+                <input
+                  type="text"
+                  required
+                  value={newWorkspaceName}
+                  onChange={(e) => setNewWorkspaceName(e.target.value)}
+                  placeholder="Enter workspace name"
+                  className="w-full border border-slate-200 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateWorkspaceModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingWorkspace}
+                  className="px-5 py-2 rounded-xl bg-[#7042F5] hover:bg-[#5E33D6] text-white font-bold cursor-pointer"
+                >
+                  {creatingWorkspace ? 'Creating...' : 'Create Workspace'}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
         {/* Global Search / Command Palette Overlay */}
         {showCommandPalette && (
-          <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-start justify-center pt-20 p-4">
-            <div className="bg-white border border-slate-200 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowCommandPalette(false);
+            }}
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-start justify-center pt-20 p-4"
+          >
+            <div className="bg-white border border-slate-200 rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden">
               <div className="p-3 border-b border-slate-100 flex items-center gap-2">
                 <svg className="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -1603,43 +1714,129 @@ export default function WorkspaceHomePage() {
                   autoFocus
                   value={commandQuery}
                   onChange={(e) => setCommandQuery(e.target.value)}
-                  placeholder="Jump to page, project, task, or setting..."
+                  placeholder="Search projects, tasks, files, people, channels, or pages..."
                   className="flex-1 text-xs text-slate-900 focus:outline-none py-1"
                 />
-                <button onClick={() => setShowCommandPalette(false)} className="text-[11px] text-slate-400 px-2 py-0.5 rounded border border-slate-200">
+                <button onClick={() => setShowCommandPalette(false)} className="text-[11px] text-slate-400 px-2 py-0.5 rounded border border-slate-200 cursor-pointer">
                   Esc
                 </button>
               </div>
-              <div className="p-2 max-h-72 overflow-y-auto divide-y divide-slate-50 text-xs">
-                {[
-                  { label: 'Dashboard Overview', category: 'Page', tab: 'dashboard' as WorkspaceTab },
-                  { label: 'Projects Directory', category: 'Page', tab: 'projects' as WorkspaceTab },
-                  { label: 'Active Project Board', category: 'Project', tab: 'tasks' as WorkspaceTab },
-                  { label: 'My Tasks Queue', category: 'Page', tab: 'my-tasks' as WorkspaceTab },
-                  { label: 'Team & Permissions', category: 'Page', tab: 'team' as WorkspaceTab },
-                  { label: 'Team Chat (#general)', category: 'Channel', tab: 'chat' as WorkspaceTab },
-                  { label: 'Files & Vault', category: 'Page', tab: 'vault' as WorkspaceTab },
-                  { label: 'Automation Rules', category: 'Page', tab: 'automations' as WorkspaceTab },
-                  { label: 'Billing & Plan', category: 'Page', tab: 'billing' as WorkspaceTab },
-                  { label: 'Security & Passkeys', category: 'Page', tab: 'security' as WorkspaceTab },
-                  { label: 'Organization & Workspace Settings', category: 'Page', tab: 'settings' as WorkspaceTab },
-                  { label: 'Profile & Preferences', category: 'Account', tab: 'profile' as WorkspaceTab },
-                ]
-                  .filter((item) => item.label.toLowerCase().includes(commandQuery.toLowerCase()))
-                  .map((item) => (
+              <div className="p-2 max-h-80 overflow-y-auto divide-y divide-slate-50 text-xs">
+                {(() => {
+                  const q = commandQuery.trim().toLowerCase();
+                  type SearchEntry = {
+                    key: string;
+                    label: string;
+                    sublabel?: string;
+                    category: string;
+                    onSelect: () => void;
+                  };
+
+                  const entries: SearchEntry[] = [
+                    ...projects.map((p: any) => ({
+                      key: `proj-${p.id}`,
+                      label: p.name || 'Untitled Project',
+                      sublabel: p.status,
+                      category: 'Project',
+                      onSelect: () => openProjectWorkspace(p.id),
+                    })),
+                    ...myTasks.map((t) => ({
+                      key: `task-${t.id}`,
+                      label: t.title,
+                      sublabel: `${t.projectName || 'Project'} • ${t.priority}`,
+                      category: 'Task',
+                      onSelect: () => updateRouteState('my-tasks'),
+                    })),
+                    ...files.map((f) => ({
+                      key: `file-${f.id}`,
+                      label: f.fileName,
+                      sublabel: f.mimeType || 'Vault File',
+                      category: 'File',
+                      onSelect: () => updateRouteState('vault'),
+                    })),
+                    ...chatMembers.map((m) => ({
+                      key: `person-${m.id}`,
+                      label: m.displayName,
+                      sublabel: m.email,
+                      category: 'Person',
+                      onSelect: () => updateRouteState('team'),
+                    })),
+                    ...chatChannels.map((c: any) => ({
+                      key: `chan-${c.id}`,
+                      label: c.isDm ? c.name : `#${c.name}`,
+                      sublabel: c.topic || 'Channel',
+                      category: 'Channel',
+                      onSelect: () => {
+                        setDefaultChannelId(c.id);
+                        loadChannelMessages(c.id);
+                        updateRouteState('chat');
+                      },
+                    })),
+                    ...[
+                      { label: 'Dashboard Overview', category: 'Page', tab: 'dashboard' as WorkspaceTab },
+                      { label: 'Projects Directory', category: 'Page', tab: 'projects' as WorkspaceTab },
+                      { label: 'My Tasks Queue', category: 'Page', tab: 'my-tasks' as WorkspaceTab },
+                      { label: 'Inbox & Notifications', category: 'Page', tab: 'inbox' as WorkspaceTab },
+                      { label: 'Team & Permissions', category: 'Page', tab: 'team' as WorkspaceTab },
+                      { label: 'Client Management', category: 'Page', tab: 'clients' as WorkspaceTab },
+                      { label: 'Team Chat', category: 'Page', tab: 'chat' as WorkspaceTab },
+                      { label: 'Video Meetings', category: 'Page', tab: 'meetings' as WorkspaceTab },
+                      { label: 'Knowledge Base', category: 'Page', tab: 'knowledge' as WorkspaceTab },
+                      { label: 'Activity Feed', category: 'Page', tab: 'activity' as WorkspaceTab },
+                      { label: 'Files & Vault', category: 'Page', tab: 'vault' as WorkspaceTab },
+                      { label: 'Time Tracking', category: 'Page', tab: 'time-tracking' as WorkspaceTab },
+                      { label: 'Reports & Analytics', category: 'Page', tab: 'reports' as WorkspaceTab },
+                      { label: 'Automation Rules', category: 'Page', tab: 'automations' as WorkspaceTab },
+                      { label: 'Billing & Plan', category: 'Page', tab: 'billing' as WorkspaceTab },
+                      { label: 'Security & Passkeys', category: 'Page', tab: 'security' as WorkspaceTab },
+                      { label: 'Organization Settings', category: 'Page', tab: 'settings' as WorkspaceTab },
+                      { label: 'Profile & Preferences', category: 'Account', tab: 'profile' as WorkspaceTab },
+                    ].map((p) => ({
+                      key: `nav-${p.tab}`,
+                      label: p.label,
+                      category: p.category,
+                      onSelect: () => updateRouteState(p.tab),
+                    })),
+                  ];
+
+                  const matched = entries.filter(
+                    (item) =>
+                      !q ||
+                      item.label.toLowerCase().includes(q) ||
+                      (item.sublabel && item.sublabel.toLowerCase().includes(q)) ||
+                      item.category.toLowerCase().includes(q)
+                  );
+
+                  if (matched.length === 0) {
+                    return (
+                      <div className="py-8 text-center text-slate-400">
+                        No matching projects, tasks, files, people, or pages found.
+                      </div>
+                    );
+                  }
+
+                  return matched.slice(0, 20).map((item) => (
                     <button
-                      key={item.label}
+                      key={item.key}
                       onClick={() => {
-                        updateRouteState(item.tab);
+                        item.onSelect();
                         setShowCommandPalette(false);
                         setCommandQuery('');
                       }}
-                      className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-indigo-50 flex items-center justify-between transition"
+                      className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-indigo-50 flex items-center justify-between gap-3 transition cursor-pointer"
                     >
-                      <span className="font-semibold text-slate-800">{item.label}</span>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase">{item.category}</span>
+                      <div className="min-w-0">
+                        <span className="font-semibold text-slate-800 block truncate">{item.label}</span>
+                        {item.sublabel && (
+                          <span className="text-[11px] text-slate-400 block truncate">{item.sublabel}</span>
+                        )}
+                      </div>
+                      <span className="shrink-0 text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full uppercase">
+                        {item.category}
+                      </span>
                     </button>
-                  ))}
+                  ));
+                })()}
               </div>
             </div>
           </div>

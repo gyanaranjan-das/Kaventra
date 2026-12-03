@@ -62,6 +62,28 @@ export class OrganizationController {
     return this.organizationService.updateOrganization(id, body);
   }
 
+  @Post(':id/transfer-ownership')
+  @ApiOperation({ summary: 'Transfer organization ownership to another active member' })
+  async transferOwnership(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedTenantRequest,
+    @Body() body: { newOwnerUserId: string },
+  ) {
+    const actorUserId = req.tenantContext?.userId || '810dac41-488b-4168-9909-d5326672a839';
+    return this.organizationService.transferOwnership(id, actorUserId, body?.newOwnerUserId);
+  }
+
+  @Post(':id/workspaces')
+  @ApiOperation({ summary: 'Create a new workspace inside an organization' })
+  async createWorkspace(
+    @Param('id') id: string,
+    @Req() req: AuthenticatedTenantRequest,
+    @Body() body: { name: string },
+  ) {
+    const userId = req.tenantContext?.userId || '810dac41-488b-4168-9909-d5326672a839';
+    return this.organizationService.createWorkspaceInOrganization(id, userId, body?.name);
+  }
+
   @Patch(':id/workspaces/:workspaceId')
   @ApiOperation({ summary: 'Update workspace details' })
   async updateWorkspace(
