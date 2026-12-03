@@ -47,6 +47,13 @@ export class ClientController {
   }
 
   @UseGuards(SessionAuthGuard)
+  @Get('workspace-clients')
+  async getWorkspaceClients(@Headers('x-workspace-id') workspaceId: string) {
+    if (!workspaceId) throw new BadRequestException('x-workspace-id header is required');
+    return this.clientService.getWorkspaceClients(workspaceId);
+  }
+
+  @UseGuards(SessionAuthGuard)
   @Get('portal/bootstrap')
   async getPortalBootstrap(@Req() req: any) {
     return this.clientService.getAuthenticatedPortalBootstrap(req.user.id);

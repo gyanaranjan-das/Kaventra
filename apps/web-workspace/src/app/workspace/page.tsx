@@ -28,6 +28,13 @@ import {
 import { BillingInfoData, BillingPlanView } from '@/components/billing-plan-view';
 import { SecurityOverviewData, SecurityPasskeysView } from '@/components/security-passkeys-view';
 import { SettingsView } from '@/components/settings-view';
+import { InboxView } from '@/components/inbox-view';
+import { ReportsAnalyticsView } from '@/components/reports-analytics-view';
+import { VideoMeetingsView } from '@/components/video-meetings-view';
+import { KnowledgeBaseView } from '@/components/knowledge-base-view';
+import { ActivityFeedView } from '@/components/activity-feed-view';
+import { TimeTrackingView } from '@/components/time-tracking-view';
+import { ClientsView } from '@/components/clients-view';
 import { ProfileView } from '@/components/profile-view';
 import { applyAppearancePreferences, loadPersonalSettings } from '@/lib/personal-preferences';
 
@@ -931,9 +938,9 @@ export default function WorkspaceHomePage() {
             </div>
           )}
 
-          {/* Section 5 Navigation Hierarchy */}
+          {/* Section 5 Navigation Hierarchy (8-Domain Architecture) */}
           <nav className="space-y-3.5 text-xs font-medium">
-            {/* WORKSPACE */}
+            {/* 01. WORKSPACE */}
             <div>
               {!sidebarCollapsed && (
                 <div className="text-[10px] uppercase font-bold text-slate-400 px-3 tracking-wider mb-1">
@@ -953,6 +960,28 @@ export default function WorkspaceHomePage() {
                   {!sidebarCollapsed && <span>Overview</span>}
                 </button>
 
+                <button
+                  onClick={() => { updateRouteState('team'); setMobileNavOpen(false); }}
+                  title="Team"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'team' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                    }`}
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+                  </svg>
+                  {!sidebarCollapsed && <span>Team</span>}
+                </button>
+              </div>
+            </div>
+
+            {/* 02. PROJECT MANAGEMENT */}
+            <div>
+              {!sidebarCollapsed && (
+                <div className="text-[10px] uppercase font-bold text-slate-400 px-3 tracking-wider mb-1">
+                  Project Management
+                </div>
+              )}
+              <div className="space-y-0.5">
                 <button
                   onClick={() => { updateRouteState('projects'); setMobileNavOpen(false); }}
                   title="Projects"
@@ -979,7 +1008,7 @@ export default function WorkspaceHomePage() {
               </div>
             </div>
 
-            {/* COLLABORATION */}
+            {/* 03. COLLABORATION */}
             <div>
               {!sidebarCollapsed && (
                 <div className="text-[10px] uppercase font-bold text-slate-400 px-3 tracking-wider mb-1">
@@ -988,15 +1017,22 @@ export default function WorkspaceHomePage() {
               )}
               <div className="space-y-0.5">
                 <button
-                  onClick={() => { updateRouteState('team'); setMobileNavOpen(false); }}
-                  title="Team"
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'team' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                  onClick={() => { updateRouteState('inbox'); setMobileNavOpen(false); }}
+                  title="Inbox & Notifications"
+                  className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'inbox' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
                     }`}
                 >
-                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-                  </svg>
-                  {!sidebarCollapsed && <span>Team</span>}
+                  <span className="flex items-center gap-2.5">
+                    <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+                    </svg>
+                    {!sidebarCollapsed && <span>Inbox</span>}
+                  </span>
+                  {!sidebarCollapsed && notifications.some((n) => n.unread) && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-indigo-500 text-white text-[10px] font-bold">
+                      {notifications.filter((n) => n.unread).length}
+                    </span>
+                  )}
                 </button>
 
                 <button
@@ -1010,47 +1046,132 @@ export default function WorkspaceHomePage() {
                   </svg>
                   {!sidebarCollapsed && <span>Team Chat</span>}
                 </button>
+
+                <button
+                  onClick={() => { updateRouteState('meetings'); setMobileNavOpen(false); }}
+                  title="Video Meetings"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'meetings' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                    }`}
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                  </svg>
+                  {!sidebarCollapsed && <span>Video Meetings</span>}
+                </button>
+
+                <button
+                  onClick={() => { updateRouteState('activity'); setMobileNavOpen(false); }}
+                  title="Activity Feed"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'activity' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                    }`}
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                  </svg>
+                  {!sidebarCollapsed && <span>Activity Feed</span>}
+                </button>
               </div>
             </div>
 
-            {/* RESOURCES */}
+            {/* 04. CLIENT EXPERIENCE */}
+            <div>
+              {!sidebarCollapsed && (
+                <div className="text-[10px] uppercase font-bold text-slate-400 px-3 tracking-wider mb-1">
+                  Client Experience
+                </div>
+              )}
+              <div className="space-y-0.5">
+                <button
+                  onClick={() => { updateRouteState('clients'); setMobileNavOpen(false); }}
+                  title="Clients"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'clients' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                    }`}
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                  </svg>
+                  {!sidebarCollapsed && <span>Clients</span>}
+                </button>
+              </div>
+            </div>
+
+            {/* 05. RESOURCES */}
             <div>
               {!sidebarCollapsed && (
                 <div className="text-[10px] uppercase font-bold text-slate-400 px-3 tracking-wider mb-1">
                   Resources
                 </div>
               )}
-              <button
-                onClick={() => { updateRouteState('vault'); setMobileNavOpen(false); }}
-                title="Files & Vault"
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'vault' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
-                  }`}
-              >
-                <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
-                </svg>
-                {!sidebarCollapsed && <span>Files & Vault</span>}
-              </button>
+              <div className="space-y-0.5">
+                <button
+                  onClick={() => { updateRouteState('vault'); setMobileNavOpen(false); }}
+                  title="Files & Vault"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'vault' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                    }`}
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+                  </svg>
+                  {!sidebarCollapsed && <span>Files & Vault</span>}
+                </button>
+
+                <button
+                  onClick={() => { updateRouteState('knowledge'); setMobileNavOpen(false); }}
+                  title="Knowledge Base"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'knowledge' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                    }`}
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                  </svg>
+                  {!sidebarCollapsed && <span>Knowledge Base</span>}
+                </button>
+
+                <button
+                  onClick={() => { updateRouteState('time-tracking'); setMobileNavOpen(false); }}
+                  title="Time Tracking"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'time-tracking' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                    }`}
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  {!sidebarCollapsed && <span>Time Tracking</span>}
+                </button>
+              </div>
             </div>
 
-            {/* OPERATIONS */}
+            {/* 06 & 07. INSIGHTS & AUTOMATION */}
             <div>
               {!sidebarCollapsed && (
                 <div className="text-[10px] uppercase font-bold text-slate-400 px-3 tracking-wider mb-1">
-                  Operations
+                  Insights & Automation
                 </div>
               )}
-              <button
-                onClick={() => { updateRouteState('automations'); setMobileNavOpen(false); }}
-                title="Automation Rules"
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'automations' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
-                  }`}
-              >
-                <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
-                {!sidebarCollapsed && <span>Automation Rules</span>}
-              </button>
+              <div className="space-y-0.5">
+                <button
+                  onClick={() => { updateRouteState('reports'); setMobileNavOpen(false); }}
+                  title="Reports & Analytics"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'reports' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                    }`}
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                  </svg>
+                  {!sidebarCollapsed && <span>Reports & Analytics</span>}
+                </button>
+                <button
+                  onClick={() => { updateRouteState('automations'); setMobileNavOpen(false); }}
+                  title="Automation Rules"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'automations' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                    }`}
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                  {!sidebarCollapsed && <span>Automation Rules</span>}
+                </button>
+              </div>
             </div>
 
             {/* ADMINISTRATION */}
@@ -1205,9 +1326,16 @@ export default function WorkspaceHomePage() {
                   {activeTab === 'projects' && 'Projects Directory'}
                   {activeTab === 'tasks' && projectTitle}
                   {activeTab === 'my-tasks' && 'My Tasks & Work Queue'}
+                  {activeTab === 'time-tracking' && 'Time Tracking & Timesheets'}
+                  {activeTab === 'inbox' && 'Inbox & Notifications'}
                   {activeTab === 'team' && 'Team Members & Permissions'}
+                  {activeTab === 'clients' && 'Client Management'}
                   {activeTab === 'chat' && '#general — Team Chat'}
+                  {activeTab === 'meetings' && 'Video Meetings'}
+                  {activeTab === 'knowledge' && 'Knowledge Base'}
+                  {activeTab === 'activity' && 'Activity Feed'}
                   {activeTab === 'vault' && 'Files & Vault'}
+                  {activeTab === 'reports' && 'Reports & Analytics'}
                   {activeTab === 'automations' && 'Automation Rule Engine'}
                   {activeTab === 'billing' && 'Billing & Subscription'}
                   {activeTab === 'security' && 'Security & Passkeys'}
@@ -1995,6 +2123,111 @@ export default function WorkspaceHomePage() {
                 const data = await res.json();
                 await loadRules();
                 return data;
+              }}
+            />
+          </div>
+        )}
+
+        {/* VIEW 08b: INBOX & NOTIFICATIONS */}
+        {activeTab === 'inbox' && (
+          <div className="p-6">
+            <InboxView
+              notifications={notifications.map((n) => ({
+                id: n.id,
+                title: n.title,
+                body: `Navigate to ${n.target} to view details.`,
+                time: n.time,
+                read: !n.unread,
+                targetTab: (['dashboard', 'projects', 'tasks', 'my-tasks', 'chat', 'vault'].includes(n.target)
+                  ? n.target
+                  : 'dashboard') as 'dashboard' | 'projects' | 'tasks' | 'my-tasks' | 'chat' | 'vault',
+              }))}
+              onMarkRead={(id) =>
+                setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, unread: false } : n)))
+              }
+              onMarkAllRead={() =>
+                setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })))
+              }
+              onNavigate={(tab) => updateRouteState(tab)}
+            />
+          </div>
+        )}
+
+        {/* VIEW 08c: REPORTS & ANALYTICS */}
+        {activeTab === 'reports' && (
+          <div className="p-6">
+            <ReportsAnalyticsView
+              organizationId={orgId}
+              apiBaseUrl={API_BASE_URL}
+              projects={projects}
+              tasks={myTasks}
+            />
+          </div>
+        )}
+
+        {/* VIEW 08d: VIDEO MEETINGS */}
+        {activeTab === 'meetings' && (
+          <div className="p-6">
+            <VideoMeetingsView
+              workspaceId={workspaceId}
+              currentUserName={sessionUser?.displayName || 'Workspace Member'}
+              teamMembers={chatMembers}
+            />
+          </div>
+        )}
+
+        {/* VIEW 08e: KNOWLEDGE BASE */}
+        {activeTab === 'knowledge' && (
+          <div className="p-6">
+            <KnowledgeBaseView
+              workspaceId={workspaceId}
+              currentUserName={sessionUser?.displayName || 'Workspace Member'}
+            />
+          </div>
+        )}
+
+        {/* VIEW 08f: ACTIVITY FEED */}
+        {activeTab === 'activity' && (
+          <div className="p-6">
+            <ActivityFeedView
+              projects={projects}
+              tasks={myTasks}
+              files={files}
+              currentUserName={sessionUser?.displayName || 'Workspace Member'}
+              onNavigate={(tab) => updateRouteState(tab)}
+            />
+          </div>
+        )}
+
+        {/* VIEW 08g: TIME TRACKING */}
+        {activeTab === 'time-tracking' && (
+          <div className="p-6">
+            <TimeTrackingView
+              workspaceId={workspaceId}
+              currentUserName={sessionUser?.displayName || 'Workspace Member'}
+              projects={projects}
+              tasks={myTasks}
+              elapsedSeconds={elapsedSeconds}
+              activeTimer={activeTimer}
+              onToggleTimer={toggleTimer}
+              onResetTimer={() => setElapsedSeconds(0)}
+            />
+          </div>
+        )}
+
+        {/* VIEW 08h: CLIENT MANAGEMENT */}
+        {activeTab === 'clients' && (
+          <div className="p-6">
+            <ClientsView
+              workspaceId={workspaceId}
+              apiBaseUrl={API_BASE_URL}
+              portalBaseUrl={PORTAL_URL}
+              onOpenInviteModal={() => {
+                setCpProjectId(projectId || projects[0]?.id || '');
+                setCpStatus(null);
+                setCpInviteInfo(null);
+                setCpCopied(null);
+                setShowClientPortalModal(true);
               }}
             />
           </div>

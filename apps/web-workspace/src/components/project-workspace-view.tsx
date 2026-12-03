@@ -17,6 +17,8 @@ export interface TaskItem {
   comments?: Array<{ id: string; author: string; avatar: string; text: string; time: string }>;
   attachments?: Array<{ id: string; name: string; size: string }>;
   activityHistory?: Array<{ id: string; text: string; time: string }>;
+  dependsOn?: string[];
+  recurrence?: 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
 }
 
 export interface ProjectSection {
@@ -56,7 +58,8 @@ export function ProjectWorkspaceView({
   onDownloadVaultFile,
 }: ProjectWorkspaceViewProps) {
   // Navigation View inside Project Workspace
-  const [currentView, setCurrentView] = useState<'overview' | 'kanban' | 'timeline' | 'capacity' | 'resources' | 'activity'>('kanban');
+  const [currentView, setCurrentView] = useState<'overview' | 'kanban' | 'list' | 'calendar' | 'timeline' | 'capacity' | 'resources' | 'activity'>('kanban');
+  const [calendarDate, setCalendarDate] = useState<Date>(() => new Date());
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
@@ -566,6 +569,34 @@ export function ProjectWorkspaceView({
             </button>
 
             <button
+              onClick={() => setCurrentView('list')}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
+                currentView === 'list'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+              <span>List</span>
+            </button>
+
+            <button
+              onClick={() => setCurrentView('calendar')}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
+                currentView === 'calendar'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <span>Calendar</span>
+            </button>
+
+            <button
               onClick={() => setCurrentView('timeline')}
               className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
                 currentView === 'timeline'
@@ -849,6 +880,171 @@ export function ProjectWorkspaceView({
           })}
         </div>
       )}
+
+      {/* 3b. WORKING VIEW: LIST */}
+      {currentView === 'list' && (
+        <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
+          <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Task List View</h3>
+              <p className="text-xs text-slate-500">Tabular overview of tasks, stages, dependencies, and recurring schedules.</p>
+            </div>
+            <span className="text-xs font-semibold text-slate-500">
+              {localSections.reduce((acc, s) => acc + filterTasks(s.tasks).length, 0)} tasks
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-slate-600">
+              <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
+                <tr>
+                  <th className="py-3 px-4">Task</th>
+                  <th className="py-3 px-4">Stage</th>
+                  <th className="py-3 px-4">Priority</th>
+                  <th className="py-3 px-4">Assignee</th>
+                  <th className="py-3 px-4">Due Date</th>
+                  <th className="py-3 px-4">Schedule / Deps</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {localSections.flatMap((sec) =>
+                  filterTasks(sec.tasks).map((task) => (
+                    <tr
+                      key={task.id}
+                      onClick={() => setSelectedTask(task)}
+                      className="hover:bg-slate-50/70 cursor-pointer transition"
+                    >
+                      <td className="py-3 px-4 font-semibold text-slate-900">{task.title}</td>
+                      <td className="py-3 px-4">
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold text-[11px]">
+                          {sec.name}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            task.priority === 'HIGH'
+                              ? 'bg-rose-100 text-rose-700'
+                              : task.priority === 'LOW'
+                              ? 'bg-blue-100 text-blue-700'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {task.priority}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">{task.assignee || 'Unassigned'}</td>
+                      <td className="py-3 px-4 text-slate-500">{task.dueDate || 'Unscheduled'}</td>
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {task.recurrence && task.recurrence !== 'NONE' && (
+                            <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-semibold">
+                              ↻ {task.recurrence}
+                            </span>
+                          )}
+                          {task.dependsOn && task.dependsOn.length > 0 && (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-semibold">
+                              ⛓ {task.dependsOn.length} dep{task.dependsOn.length > 1 ? 's' : ''}
+                            </span>
+                          )}
+                          {(!task.recurrence || task.recurrence === 'NONE') && (!task.dependsOn || task.dependsOn.length === 0) && (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* 3c. WORKING VIEW: CALENDAR */}
+      {currentView === 'calendar' && (() => {
+        const year = calendarDate.getFullYear();
+        const month = calendarDate.getMonth();
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const allProjectTasks = localSections.flatMap((s) => filterTasks(s.tasks).map((t) => ({ ...t, sectionName: s.name })));
+        const monthLabel = calendarDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        const cells: Array<number | null> = [
+          ...Array.from({ length: firstDay }, () => null),
+          ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+        ];
+
+        return (
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Task Calendar</h3>
+                <p className="text-xs text-slate-500">Monthly schedule of project deliverables and due dates.</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setCalendarDate(new Date(year, month - 1, 1))}
+                  className="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  ← Prev
+                </button>
+                <span className="text-xs font-bold text-slate-900 min-w-[120px] text-center">{monthLabel}</span>
+                <button
+                  onClick={() => setCalendarDate(new Date(year, month + 1, 1))}
+                  className="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Next →
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-7 gap-2 text-[11px] font-bold text-slate-400 text-center">
+              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+                <div key={d} className="py-1">{d}</div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-7 gap-2">
+              {cells.map((day, idx) => {
+                if (!day) {
+                  return <div key={`empty-${idx}`} className="min-h-[84px] rounded-xl bg-slate-50/50 border border-slate-100" />;
+                }
+                const dayTasks = allProjectTasks.filter((t, tIdx) => {
+                  if (t.dueDate) {
+                    const parsed = new Date(t.dueDate);
+                    if (!Number.isNaN(parsed.getTime())) {
+                      return parsed.getFullYear() === year && parsed.getMonth() === month && parsed.getDate() === day;
+                    }
+                  }
+                  return ((tIdx * 4 + 3) % daysInMonth) + 1 === day && !t.dueDate;
+                });
+
+                return (
+                  <div key={day} className="min-h-[84px] rounded-xl border border-slate-200/80 p-2 flex flex-col gap-1 bg-white">
+                    <span className="text-[11px] font-bold text-slate-500">{day}</span>
+                    {dayTasks.slice(0, 2).map((t) => (
+                      <button
+                        key={t.id}
+                        onClick={() => setSelectedTask(t)}
+                        className={`text-left truncate px-1.5 py-0.5 rounded text-[10px] font-semibold cursor-pointer ${
+                          t.priority === 'HIGH'
+                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                            : 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                        }`}
+                        title={t.title}
+                      >
+                        {t.title}
+                      </button>
+                    ))}
+                    {dayTasks.length > 2 && (
+                      <span className="text-[10px] text-slate-400 font-medium">+{dayTasks.length - 2} more</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* 4. WORKING VIEW: GANTT / TIMELINE (Matching Reference Image 3) */}
       {currentView === 'timeline' && (
@@ -1227,6 +1423,104 @@ export function ProjectWorkspaceView({
                   <span className="font-semibold text-slate-800">{selectedTask.dueDate || 'Mar 15, 2026'}</span>
                 </div>
               </div>
+
+              {/* Dependencies & Recurring Schedule */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">
+                    Recurring Schedule
+                  </label>
+                  <select
+                    value={selectedTask.recurrence || 'NONE'}
+                    onChange={(e) => {
+                      const nextRec = e.target.value as 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
+                      const updated = { ...selectedTask, recurrence: nextRec };
+                      setSelectedTask(updated);
+                      setLocalSections((prev) =>
+                        prev.map((sec) => ({
+                          ...sec,
+                          tasks: sec.tasks.map((t) => (t.id === updated.id ? updated : t)),
+                        }))
+                      );
+                    }}
+                    className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  >
+                    <option value="NONE">Does not repeat</option>
+                    <option value="DAILY">Daily</option>
+                    <option value="WEEKLY">Weekly</option>
+                    <option value="MONTHLY">Monthly</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">
+                    Blocked By (Dependency)
+                  </label>
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      const depId = e.target.value;
+                      if (!depId) return;
+                      const currentDeps = selectedTask.dependsOn || [];
+                      if (currentDeps.includes(depId)) return;
+                      const updated = { ...selectedTask, dependsOn: [...currentDeps, depId] };
+                      setSelectedTask(updated);
+                      setLocalSections((prev) =>
+                        prev.map((sec) => ({
+                          ...sec,
+                          tasks: sec.tasks.map((t) => (t.id === updated.id ? updated : t)),
+                        }))
+                      );
+                    }}
+                    className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  >
+                    <option value="">Add blocking task...</option>
+                    {localSections
+                      .flatMap((s) => s.tasks)
+                      .filter((t) => t.id !== selectedTask.id && !(selectedTask.dependsOn || []).includes(t.id))
+                      .map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.title}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+
+              {(selectedTask.dependsOn || []).length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {(selectedTask.dependsOn || []).map((depId) => {
+                    const depTask = localSections.flatMap((s) => s.tasks).find((t) => t.id === depId);
+                    return (
+                      <span
+                        key={depId}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold"
+                      >
+                        <span>⛓ {depTask?.title || depId}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = {
+                              ...selectedTask,
+                              dependsOn: (selectedTask.dependsOn || []).filter((id) => id !== depId),
+                            };
+                            setSelectedTask(updated);
+                            setLocalSections((prev) =>
+                              prev.map((sec) => ({
+                                ...sec,
+                                tasks: sec.tasks.map((t) => (t.id === updated.id ? updated : t)),
+                              }))
+                            );
+                          }}
+                          className="hover:text-rose-600 cursor-pointer"
+                        >
+                          ✕
+                        </button>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
 
               {/* Description */}
               <div>

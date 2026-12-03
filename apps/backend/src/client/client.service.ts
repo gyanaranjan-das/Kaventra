@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../common/prisma.service';
 import { OutboxDispatcherService } from '../audit/outbox-dispatcher.service';
+import { sendResendEmail } from '../common/resend-email.util';
 
 export interface CreateClientContactDto {
   clientId?: string;
@@ -129,7 +130,46 @@ export class ClientService {
         { actorUserId },
       );
 
+      const portalUrl = process.env.CLIENT_PORTAL_URL || process.env.NEXT_PUBLIC_PORTAL_URL || 'http://localhost:3001';
+      const inviteLink = `${portalUrl}/accept-invite?contactId=${encodeURIComponent(contact.id)}`;
+      void sendResendEmail({
+        to: contact.email,
+        subject: `You are invited to ${client.name} on Kaventra Client Portal`,
+        html: `
+          <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; color: #17192B;">
+            <h2 style="margin-bottom: 8px;">Client Portal Invitation</h2>
+            <p style="color: #475467; font-size: 14px;">
+              Hi ${contact.fullName}, you have been invited to collaborate with <strong>${client.name}</strong> on Kaventra.
+            </p>
+            <p style="margin: 24px 0;">
+              <a href="${inviteLink}" style="background: #7042F5; color: #ffffff; padding: 12px 20px; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 14px;">
+                Accept Invitation & Enter Portal
+              </a>
+            </p>
+            <p style="color: #667085; font-size: 12px;">Invitation ID: ${contact.id}</p>
+          </div>
+        `,
+      });
+
       return { ...contact, clientId: client.id, clientName: client.name };
+    });
+  }
+
+  async getWorkspaceClients(workspaceId: string) {
+    return this.prisma.client.findMany({
+      where: { workspaceId },
+      include: {
+        contacts: {
+          orderBy: { invitedAt: 'desc' },
+        },
+        clientProjects: {
+          include: {
+            project: { select: { id: true, name: true, status: true } },
+            visibility: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
     });
   }
 

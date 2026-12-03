@@ -69,23 +69,48 @@ export default function PlatformAdminHomePage() {
     }
   };
 
+  const [authStatus, setAuthStatus] = useState<'checking' | 'unauthenticated' | 'forbidden' | 'authorized'>('checking');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginBusy, setLoginBusy] = useState(false);
+
   const [formOrg, setFormOrg] = useState('c6366f14-8af8-4f52-9606-4bb4eb414d98');
   const [formReason, setFormReason] = useState('Investigating Stripe webhook idempotency issue');
   const [formTicket, setFormTicket] = useState('TVQ-SUP-9102');
   const [duration, setDuration] = useState(60);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [operatorUserId] = useState('810dac41-488b-4168-9909-d5326672a839');
+  const [operatorUserId, setOperatorUserId] = useState('');
 
   const fetchData = async () => {
     try {
-      const headers = { 'x-user-id': operatorUserId };
+      const sessionRes = await fetch(`${API_BASE_URL}/api/v1/auth/session`, { credentials: 'include' });
+      const sessionJson = sessionRes.ok ? await sessionRes.json() : null;
+      if (!sessionJson?.authenticated) {
+        setAuthStatus('unauthenticated');
+        return;
+      }
+      if (sessionJson.user?.id) {
+        setOperatorUserId(sessionJson.user.id);
+      }
+
       const [metricRes, orgRes, auditRes, backupRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/api/v1/platform/metrics`, { credentials: 'include', headers }),
-        fetch(`${API_BASE_URL}/api/v1/platform/organizations`, { credentials: 'include', headers }),
-        fetch(`${API_BASE_URL}/api/v1/platform/audit-logs`, { credentials: 'include', headers }),
-        fetch(`${API_BASE_URL}/api/v1/platform/database/backups`, { credentials: 'include', headers }),
+        fetch(`${API_BASE_URL}/api/v1/platform/metrics`, { credentials: 'include' }),
+        fetch(`${API_BASE_URL}/api/v1/platform/organizations`, { credentials: 'include' }),
+        fetch(`${API_BASE_URL}/api/v1/platform/audit-logs`, { credentials: 'include' }),
+        fetch(`${API_BASE_URL}/api/v1/platform/database/backups`, { credentials: 'include' }),
       ]);
 
+      if (metricRes.status === 401) {
+        setAuthStatus('unauthenticated');
+        return;
+      }
+      if (metricRes.status === 403) {
+        setAuthStatus('forbidden');
+        return;
+      }
+
+      setAuthStatus('authorized');
       if (metricRes.ok) setMetrics(await metricRes.json());
       if (orgRes.ok) setTenants(await orgRes.json());
       if (auditRes.ok) setAuditLogs(await auditRes.json());
@@ -100,6 +125,34 @@ export default function PlatformAdminHomePage() {
     const interval = setInterval(fetchData, 10000);
     return () => clearInterval(interval);
   }, []);
+
+  const handleAdminLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginBusy(true);
+    setLoginError(null);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/v1/auth/login`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: loginEmail.trim(), password: loginPassword }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || 'Invalid credentials');
+      }
+      await fetchData();
+    } catch (err: unknown) {
+      setLoginError(err instanceof Error ? err.message : 'Unable to sign in');
+    } finally {
+      setLoginBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    await fetch(`${API_BASE_URL}/api/v1/auth/logout`, { method: 'POST', credentials: 'include' }).catch(() => {});
+    setAuthStatus('unauthenticated');
+  };
 
   const handleTriggerBackup = async () => {
     setIsTriggeringBackup(true);
@@ -190,6 +243,90 @@ export default function PlatformAdminHomePage() {
       setActiveGrant(null);
     }
   };
+
+  if (authStatus === 'checking') {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-200 flex items-center justify-center p-6">
+        <div className="text-sm font-medium text-slate-400">Verifying Platform Administrator access...</div>
+      </div>
+    );
+  }
+
+  if (authStatus === 'unauthenticated') {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
+        <form
+          onSubmit={handleAdminLogin}
+          className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8 space-y-5 shadow-2xl"
+        >
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-400">
+              Platform Administration
+            </span>
+            <h1 className="text-xl font-bold text-white mt-1">Super Admin Sign In</h1>
+            <p className="text-xs text-slate-400 mt-1">
+              Restricted to verified Kaventra platform operators.
+            </p>
+          </div>
+          {loginError && (
+            <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-800 text-xs text-rose-200">
+              {loginError}
+            </div>
+          )}
+          <div>
+            <label className="block text-xs font-medium text-slate-300 mb-1">Operator Email</label>
+            <input
+              type="email"
+              required
+              value={loginEmail}
+              onChange={(e) => setLoginEmail(e.target.value)}
+              placeholder="Enter platform admin email"
+              className="w-full h-10 px-3 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-300 mb-1">Password</label>
+            <input
+              type="password"
+              required
+              value={loginPassword}
+              onChange={(e) => setLoginPassword(e.target.value)}
+              placeholder="Enter your password"
+              className="w-full h-10 px-3 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={loginBusy}
+            className="w-full h-10 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold cursor-pointer"
+          >
+            {loginBusy ? 'Signing in...' : 'Sign In to Super Admin'}
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  if (authStatus === 'forbidden') {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-slate-900 border border-rose-900/60 rounded-2xl p-8 text-center space-y-4">
+          <div className="text-xs font-bold uppercase tracking-wider text-rose-400">403 Forbidden</div>
+          <h1 className="text-xl font-bold text-white">Platform Owner Access Required</h1>
+          <p className="text-xs text-slate-400 leading-relaxed">
+            Your account is not authorized as a Kaventra Platform Administrator. Organization administrators cannot access SaaS operations.
+          </p>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold cursor-pointer"
+          >
+            Sign Out & Switch Account
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">

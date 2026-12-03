@@ -1,9 +1,10 @@
 import { Controller, Post, Get, Body, Param, Headers, Query, BadRequestException, UseGuards } from '@nestjs/common';
 import { PlatformService, RequestSupportGrantDto } from './platform.service';
 import { SessionAuthGuard } from '../common/guards/session-auth.guard';
+import { PlatformAdminGuard } from '../common/guards/platform-admin.guard';
 
 @Controller('api/v1/platform')
-@UseGuards(SessionAuthGuard)
+@UseGuards(SessionAuthGuard, PlatformAdminGuard)
 export class PlatformController {
   constructor(private readonly platformService: PlatformService) { }
 
