@@ -1256,15 +1256,6 @@ export default function WorkspaceHomePage() {
             >
               <span>Client Portal</span>
             </button>
-
-            {/* New Project / Task Action */}
-            <button
-              onClick={() => setIsModalOpen(true)}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-semibold text-xs shadow-xs transition"
-            >
-              <span>+</span>
-              <span>New Task</span>
-            </button>
           </div>
         </header>
 

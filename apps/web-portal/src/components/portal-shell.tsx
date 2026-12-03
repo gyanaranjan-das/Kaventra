@@ -27,6 +27,14 @@ export function PortalShell({ organizationSlug, children }: PortalShellProps) {
   }, [error, pathname, router]);
 
   const organizations = data?.organizations || [];
+  const hasMatchedOrg = organizations.some((o) => o.organizationSlug === organizationSlug);
+
+  useEffect(() => {
+    if (!isLoading && data && organizations.length > 0 && !hasMatchedOrg) {
+      router.replace(`/o/${organizations[0].organizationSlug}/dashboard`);
+    }
+  }, [isLoading, data, organizations, hasMatchedOrg, router]);
+
   const org = resolvePortalOrg(organizations, organizationSlug);
   const currentUser = data?.user || {
     id: '',
@@ -62,6 +70,28 @@ export function PortalShell({ organizationSlug, children }: PortalShellProps) {
     }).catch(() => {});
     router.replace('/login');
   };
+
+  if (!isLoading && data && organizations.length === 0) {
+    return (
+      <div className="min-h-screen bg-[#F6F7F4] flex items-center justify-center p-6 font-sans">
+        <div className="max-w-md w-full bg-white border border-[#E7EAE6] rounded-2xl p-8 text-center space-y-4 shadow-sm">
+          <div className="w-11 h-11 rounded-2xl bg-[#EEF0EC] text-[#202522] font-bold text-sm flex items-center justify-center mx-auto">
+            {userInitials}
+          </div>
+          <h1 className="text-lg font-bold text-[#202522]">No Client Portal Access</h1>
+          <p className="text-xs text-[#59615C] leading-relaxed">
+            Signed in as <span className="font-semibold text-[#202522]">{currentUser.email || currentUser.fullName}</span>, which has no active client project invitations yet.
+          </p>
+          <button
+            onClick={handleSignOut}
+            className="w-full py-2.5 rounded-xl bg-[#7042F5] hover:bg-[#5425DC] text-white text-xs font-semibold transition"
+          >
+            Sign in with a Client Account
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const base = `/o/${org.organizationSlug}`;
   const navGroups: Array<{
