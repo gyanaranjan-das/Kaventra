@@ -380,7 +380,7 @@ export function ProjectWorkspaceView({
   const doneTasksCount = localSections
     .filter((s) => s.name.toLowerCase().includes('done'))
     .reduce((acc, s) => acc + s.tasks.length, 0);
-  const completionPercentage = allTasksCount > 0 ? Math.round((doneTasksCount / allTasksCount) * 100) : 65;
+  const completionPercentage = allTasksCount > 0 ? Math.round((doneTasksCount / allTasksCount) * 100) : 0;
 
   return (
     <div className="space-y-6">
@@ -499,18 +499,18 @@ export function ProjectWorkspaceView({
 
             <div>
               <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">
-                Sprint Target
+                Workflow Stages
               </span>
-              <div className="font-bold text-slate-800">Sprint 14: Core Architecture</div>
-              <span className="text-[10px] text-slate-500">Target release date: Mar 30, 2026</span>
+              <div className="font-bold text-slate-800">{localSections.length} Active Columns</div>
+              <span className="text-[10px] text-slate-500">Live project board</span>
             </div>
 
             <div>
               <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">
-                Team Allocation
+                Open Workload
               </span>
-              <div className="font-bold text-slate-800">5 Members Assigned</div>
-              <span className="text-[10px] text-emerald-600 font-semibold">100% capacity covered</span>
+              <div className="font-bold text-slate-800">{Math.max(0, allTasksCount - doneTasksCount)} Open Tasks</div>
+              <span className="text-[10px] text-emerald-600 font-semibold">{doneTasksCount} completed</span>
             </div>
 
             <div>
@@ -862,142 +862,84 @@ export function ProjectWorkspaceView({
           </div>
 
           {/* Gantt Timeline Grid */}
-          <div className="relative overflow-x-auto">
-            {/* Header Dates */}
-            <div className="min-w-[750px] grid grid-cols-12 border-b border-slate-200 pb-2 text-[11px] font-semibold text-slate-400">
-              <div className="col-span-3 text-slate-700">Name / Stream</div>
-              <div className="col-span-3 text-center">21 Nov - 27 Nov</div>
-              <div className="col-span-3 text-center text-purple-600 font-bold">28 Nov - 04 Dec</div>
-              <div className="col-span-3 text-center">05 Dec - 11 Dec</div>
+          {allTasksCount === 0 ? (
+            <div className="py-12 text-center space-y-2">
+              <div className="text-sm font-bold text-slate-800">No tasks on this timeline yet</div>
+              <p className="text-xs text-slate-500">
+                Add tasks to your project board to visualize their schedule and progress here.
+              </p>
+              <button
+                onClick={() => onOpenGlobalNewTask?.()}
+                className="mt-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+              >
+                + Add First Task
+              </button>
             </div>
+          ) : (
+            <div className="relative overflow-x-auto">
+              {/* Header Dates */}
+              <div className="min-w-[750px] grid grid-cols-12 border-b border-slate-200 pb-2 text-[11px] font-semibold text-slate-400">
+                <div className="col-span-3 text-slate-700">Task / Stage</div>
+                <div className="col-span-3 text-center">Week 1</div>
+                <div className="col-span-3 text-center text-purple-600 font-bold">Week 2 (Current)</div>
+                <div className="col-span-3 text-center">Week 3</div>
+              </div>
 
-            {/* Vertical "Today" Marker Line */}
-            <div
-              className="absolute top-8 bottom-0 w-0.5 bg-purple-500/80 pointer-events-none z-10 hidden sm:block"
-              style={{ left: '62%' }}
-            >
-              <span className="absolute -top-3 -left-4 text-[9px] font-bold text-white bg-purple-600 px-1.5 py-0.2 rounded-full shadow-xs">
-                Today
-              </span>
+              {localSections.map((sec, sIdx) => (
+                <div key={sec.id} className="min-w-[750px] space-y-2.5 py-3 border-b border-slate-100 text-xs">
+                  <div className="font-bold text-slate-900 flex items-center gap-2">
+                    <span className={`w-2 h-2 rounded-full ${sIdx === 0 ? 'bg-purple-500' : sIdx === 1 ? 'bg-amber-500' : 'bg-emerald-500'}`} />
+                    <span>
+                      {sec.name} ({sec.tasks.length})
+                    </span>
+                  </div>
+
+                  {sec.tasks.length === 0 ? (
+                    <div className="text-[11px] text-slate-400 pl-4">No tasks in this stage</div>
+                  ) : (
+                    sec.tasks.map((task, tIdx) => {
+                      const leftPct = Math.min(70, 8 + ((sIdx * 22 + tIdx * 11) % 58));
+                      const widthPct = 24;
+                      const barColor =
+                        sec.name.toLowerCase().includes('done') || sec.name.toLowerCase().includes('complete')
+                          ? 'bg-emerald-500/90'
+                          : task.priority === 'HIGH'
+                            ? 'bg-purple-600/85'
+                            : 'bg-indigo-500/85';
+                      return (
+                        <div key={task.id} className="grid grid-cols-12 items-center gap-2 text-xs">
+                          <span className="col-span-3 text-slate-700 pl-4 truncate">{task.title}</span>
+                          <div className="col-span-9 relative h-6 bg-slate-50 rounded-lg flex items-center px-1">
+                            <div
+                              onClick={() => setSelectedTask(task)}
+                              onMouseEnter={(e) => {
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                setHoveredGanttTask({
+                                  task: {
+                                    title: task.title,
+                                    duration: task.dueDate || 'Scheduled',
+                                    status: sec.name,
+                                    assignee: task.assignee || 'Unassigned',
+                                  },
+                                  x: rect.left,
+                                  y: rect.top - 70,
+                                });
+                              }}
+                              onMouseLeave={() => setHoveredGanttTask(null)}
+                              className={`absolute ${barColor} hover:opacity-90 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-2xs cursor-pointer truncate transition`}
+                              style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                            >
+                              {task.title}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              ))}
             </div>
-
-            {/* Stream 1: Web Redesign */}
-            <div className="min-w-[750px] space-y-3 py-3 border-b border-slate-100 text-xs">
-              <div className="font-bold text-slate-900 flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-purple-500" />
-                <span>Implement Web Application Architecture (3 deliverables)</span>
-              </div>
-
-              {/* Task Row 1 */}
-              <div className="grid grid-cols-12 items-center gap-2 text-xs">
-                <span className="col-span-3 text-slate-600 pl-4">Implement SEM Tracking</span>
-                <div className="col-span-9 relative h-6 bg-slate-50 rounded-lg flex items-center px-1">
-                  <div
-                    onMouseEnter={(e) => {
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      setHoveredGanttTask({
-                        task: { title: 'Implement SEM Tracking', duration: '24h', status: 'In Progress', assignee: 'Adrian' },
-                        x: rect.left,
-                        y: rect.top - 70,
-                      });
-                    }}
-                    onMouseLeave={() => setHoveredGanttTask(null)}
-                    className="absolute bg-purple-500/80 hover:bg-purple-600 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-2xs cursor-pointer transition"
-                    style={{ left: '10%', width: '28%' }}
-                  >
-                    Implement SEM (100%)
-                  </div>
-                </div>
-              </div>
-
-              {/* Task Row 2 */}
-              <div className="grid grid-cols-12 items-center gap-2 text-xs">
-                <span className="col-span-3 text-slate-600 pl-4">Implement SEO Schema Markup</span>
-                <div className="col-span-9 relative h-6 bg-slate-50 rounded-lg flex items-center px-1">
-                  <div
-                    className="absolute bg-purple-400 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-2xs cursor-pointer"
-                    style={{ left: '45%', width: '25%' }}
-                  >
-                    Implement SEO (60%)
-                  </div>
-                </div>
-              </div>
-
-              {/* Task Row 3 */}
-              <div className="grid grid-cols-12 items-center gap-2 text-xs">
-                <span className="col-span-3 text-slate-600 pl-4">Copywriting Review & Approval</span>
-                <div className="col-span-9 relative h-6 bg-slate-50 rounded-lg flex items-center px-1">
-                  <div
-                    className="absolute bg-purple-300 text-slate-900 text-[10px] font-bold px-2 py-0.5 rounded shadow-2xs cursor-pointer"
-                    style={{ left: '22%', width: '20%' }}
-                  >
-                    Copywriting check
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Stream 2: Advertisement & Outreach */}
-            <div className="min-w-[750px] space-y-3 py-3 border-b border-slate-100 text-xs">
-              <div className="font-bold text-slate-900 flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-amber-500" />
-                <span>Advertisement Campaigns & Metrics (2 deliverables)</span>
-              </div>
-
-              <div className="grid grid-cols-12 items-center gap-2 text-xs">
-                <span className="col-span-3 text-slate-600 pl-4">Measure and analyse campaigns</span>
-                <div className="col-span-9 relative h-6 bg-slate-50 rounded-lg flex items-center px-1">
-                  <div
-                    onMouseEnter={(e) => {
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      setHoveredGanttTask({
-                        task: { title: 'Measure and analyse advertisement', duration: '24h', status: 'In Progress', assignee: 'Adrian' },
-                        x: rect.left,
-                        y: rect.top - 70,
-                      });
-                    }}
-                    onMouseLeave={() => setHoveredGanttTask(null)}
-                    className="absolute bg-amber-400 hover:bg-amber-500 text-slate-900 text-[10px] font-bold px-2 py-0.5 rounded shadow-2xs cursor-pointer transition"
-                    style={{ left: '10%', width: '40%' }}
-                  >
-                    Measure & Analyse (45%)
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Stream 3: Publishing & Deliverables */}
-            <div className="min-w-[750px] space-y-3 py-3 text-xs">
-              <div className="font-bold text-slate-900 flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                <span>Publishing & Social Posts (3 deliverables)</span>
-              </div>
-
-              <div className="grid grid-cols-12 items-center gap-2 text-xs">
-                <span className="col-span-3 text-slate-600 pl-4">Distribute newsletters</span>
-                <div className="col-span-9 relative h-6 bg-slate-50 rounded-lg flex items-center px-1">
-                  <div
-                    className="absolute bg-emerald-400 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow-2xs cursor-pointer"
-                    style={{ left: '30%', width: '30%' }}
-                  >
-                    Distribute newsletters (90%)
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-12 items-center gap-2 text-xs">
-                <span className="col-span-3 text-slate-600 pl-4">Social media launch post</span>
-                <div className="col-span-9 relative h-6 bg-slate-50 rounded-lg flex items-center px-1">
-                  <div
-                    className="absolute bg-emerald-300 text-slate-900 text-[10px] font-bold px-2 py-0.5 rounded shadow-2xs cursor-pointer"
-                    style={{ left: '65%', width: '22%' }}
-                  >
-                    Social media posts
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+          )}
 
           {/* Interactive Hover Tooltip for Gantt Task */}
           {hoveredGanttTask && (
