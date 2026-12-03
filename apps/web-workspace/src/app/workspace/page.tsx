@@ -1528,8 +1528,26 @@ export default function WorkspaceHomePage() {
             <ProjectWorkspaceView
               projectTitle={projectTitle}
               projectId={projectId}
+              workspaceName={activeWorkspaceName}
+              ownerName={sessionUser?.displayName || 'Workspace Owner'}
               sections={sections}
+              vaultFiles={files}
               onMoveTask={handleMoveTask}
+              onInviteClick={() => updateRouteState('team')}
+              onOpenVault={() => updateRouteState('vault')}
+              onDownloadVaultFile={async (fileId, fileName) => {
+                const res = await fetch(`${API_BASE_URL}/api/v1/resources/files/${fileId}/content?download=1`);
+                if (!res.ok) return;
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+              }}
               onCreateTask={async (task) => {
                 try {
                   const defaultSection = sections[0];

@@ -29,19 +29,31 @@ export interface ProjectSection {
 interface ProjectWorkspaceViewProps {
   projectTitle?: string;
   projectId?: string;
+  workspaceName?: string;
+  ownerName?: string;
   sections?: ProjectSection[];
+  vaultFiles?: Array<{ id: string; fileName: string; fileSizeBytes: number; createdAt: string; mimeType?: string }>;
   onMoveTask?: (taskId: string, targetSectionId: string) => void;
   onCreateTask?: (task: { title: string; description: string; priority: string; sectionId: string }) => void;
   onOpenGlobalNewTask?: () => void;
+  onInviteClick?: () => void;
+  onOpenVault?: () => void;
+  onDownloadVaultFile?: (fileId: string, fileName: string) => Promise<void>;
 }
 
 export function ProjectWorkspaceView({
   projectTitle = 'Product Design & System Architecture',
   projectId = 'proj-apollo-q4',
+  workspaceName = 'Workspace',
+  ownerName = 'Workspace Owner',
   sections: initialSections,
+  vaultFiles = [],
   onMoveTask,
   onCreateTask,
   onOpenGlobalNewTask,
+  onInviteClick,
+  onOpenVault,
+  onDownloadVaultFile,
 }: ProjectWorkspaceViewProps) {
   // Navigation View inside Project Workspace
   const [currentView, setCurrentView] = useState<'overview' | 'kanban' | 'timeline' | 'capacity' | 'resources' | 'activity'>('kanban');
@@ -391,7 +403,7 @@ export function ProjectWorkspaceView({
           <div className="flex items-center gap-2 text-xs text-slate-500">
             <span className="font-semibold text-slate-700">Projects</span>
             <span className="text-slate-300">/</span>
-            <span className="font-semibold text-slate-700">Acme Core Studio</span>
+            <span className="font-semibold text-slate-700">{workspaceName}</span>
             <span className="text-slate-300">/</span>
             <span className="text-slate-900 font-bold bg-slate-100 px-2.5 py-0.5 rounded-full">
               {projectTitle}
@@ -399,30 +411,26 @@ export function ProjectWorkspaceView({
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Team Avatar Stack (Matching Canvaso Reference Image 1) */}
-            <div className="flex items-center -space-x-2">
-              <img
-                src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces"
-                alt="Member"
-                className="w-7 h-7 rounded-full ring-2 ring-white object-cover"
-              />
-              <img
-                src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=64&h=64&fit=crop&crop=faces"
-                alt="Member"
-                className="w-7 h-7 rounded-full ring-2 ring-white object-cover"
-              />
-              <img
-                src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&crop=faces"
-                alt="Member"
-                className="w-7 h-7 rounded-full ring-2 ring-white object-cover"
-              />
-              <span className="w-7 h-7 rounded-full bg-blue-50 text-blue-600 font-bold text-[10px] ring-2 ring-white flex items-center justify-center">
-                +8
+            {/* Owner Initials Badge */}
+            <div className="flex items-center">
+              <span
+                title={ownerName}
+                className="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 font-bold text-[10px] ring-2 ring-white flex items-center justify-center"
+              >
+                {ownerName
+                  .split(/\s+/)
+                  .map((p) => p[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase() || 'WO'}
               </span>
             </div>
 
             {/* Invite Button */}
-            <button className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 transition shadow-2xs">
+            <button
+              onClick={() => onInviteClick?.()}
+              className="flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 hover:border-slate-300 rounded-xl text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 transition shadow-2xs"
+            >
               <svg className="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
               </svg>
@@ -452,7 +460,7 @@ export function ProjectWorkspaceView({
                 In Progress
               </span>
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600">
-                Owner: Gyanaranjan Das
+                Owner: {ownerName}
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-1">
@@ -958,310 +966,120 @@ export function ProjectWorkspaceView({
         </div>
       )}
 
-      {/* 5. WORKING VIEW: CAPACITY HEATMAP (Matching Reference Image 4) */}
-      {currentView === 'capacity' && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4">
-          <div className="flex flex-wrap items-center justify-between pb-3 border-b border-slate-200">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900">Team Workload & Capacity Heatmap</h3>
-              <p className="text-xs text-slate-500">Quarterly resource allocation, availability and workload distribution.</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-800">‹ This Quarter (Q2) ›</span>
-              <div className="flex bg-slate-100 p-0.5 rounded-lg text-[11px] font-semibold text-slate-600">
-                <button className="px-2 py-0.5 rounded hover:bg-white">Wk</button>
-                <button className="px-2 py-0.5 rounded hover:bg-white">Mo</button>
-                <button className="px-2 py-0.5 rounded bg-white text-blue-600 font-bold shadow-2xs">Qtr</button>
-                <button className="px-2 py-0.5 rounded hover:bg-white">Yr</button>
+      {/* 5. WORKING VIEW: CAPACITY HEATMAP */}
+      {currentView === 'capacity' && (() => {
+        const assigneeStats = new Map<string, { total: number; done: number; high: number }>();
+        localSections.forEach((sec) => {
+          const isDone = sec.name.toLowerCase().includes('done') || sec.name.toLowerCase().includes('complete');
+          sec.tasks.forEach((t) => {
+            const name = t.assignee || ownerName || 'Unassigned';
+            const curr = assigneeStats.get(name) || { total: 0, done: 0, high: 0 };
+            curr.total += 1;
+            if (isDone) curr.done += 1;
+            if (t.priority === 'HIGH') curr.high += 1;
+            assigneeStats.set(name, curr);
+          });
+        });
+        const entries = Array.from(assigneeStats.entries());
+
+        return (
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between pb-3 border-b border-slate-200">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Team Workload & Capacity</h3>
+                <p className="text-xs text-slate-500">Live task distribution across assignees on {projectTitle}.</p>
               </div>
+              <span className="text-xs font-semibold text-slate-600">
+                {entries.length} {entries.length === 1 ? 'Assignee' : 'Assignees'} • {allTasksCount} Tasks
+              </span>
             </div>
+
+            {entries.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-500">
+                No tasks assigned yet. Add tasks to track team workload and capacity here.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-slate-400 text-[10px] uppercase font-bold">
+                      <th className="py-2.5 px-3">Assignee</th>
+                      <th className="py-2.5 px-3 text-center">Assigned Tasks</th>
+                      <th className="py-2.5 px-3 text-center">Completed</th>
+                      <th className="py-2.5 px-3 text-center">High Priority</th>
+                      <th className="py-2.5 px-3 text-center">Load Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {entries.map(([name, st]) => {
+                      const open = st.total - st.done;
+                      const badgeCls =
+                        open >= 5
+                          ? 'bg-rose-100 text-rose-800'
+                          : open >= 2
+                            ? 'bg-amber-100 text-amber-800'
+                            : 'bg-emerald-100 text-emerald-800';
+                      const loadLabel = open >= 5 ? 'Heavy' : open >= 2 ? 'Balanced' : 'Available';
+                      return (
+                        <tr key={name}>
+                          <td className="py-3 px-3 font-bold text-slate-800">{name}</td>
+                          <td className="py-3 px-3 text-center font-semibold">{st.total}</td>
+                          <td className="py-3 px-3 text-center text-emerald-700 font-semibold">{st.done}</td>
+                          <td className="py-3 px-3 text-center text-purple-700 font-semibold">{st.high}</td>
+                          <td className="py-3 px-3 text-center">
+                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${badgeCls}`}>
+                              {loadLabel}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
+        );
+      })()}
 
-          {/* Capacity Matrix */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left min-w-[700px]">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-400 text-[10px] uppercase font-bold">
-                  <th className="py-2.5 px-3 w-48">Capacity Summary (5 Members)</th>
-                  <th className="py-2.5 px-2 text-center">Wk 1</th>
-                  <th className="py-2.5 px-2 text-center">Wk 2</th>
-                  <th className="py-2.5 px-2 text-center">Wk 3</th>
-                  <th className="py-2.5 px-2 text-center">Wk 4</th>
-                  <th className="py-2.5 px-2 text-center">Wk 5</th>
-                  <th className="py-2.5 px-2 text-center">Wk 6</th>
-                  <th className="py-2.5 px-2 text-center">Wk 7</th>
-                  <th className="py-2.5 px-2 text-center">Wk 8</th>
-                  <th className="py-2.5 px-2 text-center">Wk 9</th>
-                  <th className="py-2.5 px-2 text-center">Wk 10</th>
-                </tr>
-                <tr className="text-slate-500 font-semibold bg-slate-50/50">
-                  <td className="py-2 px-3">Average Load</td>
-                  <td className="py-2 px-2 text-center">100%</td>
-                  <td className="py-2 px-2 text-center">100%</td>
-                  <td className="py-2 px-2 text-center">100%</td>
-                  <td className="py-2 px-2 text-center">90%</td>
-                  <td className="py-2 px-2 text-center">90%</td>
-                  <td className="py-2 px-2 text-center">97%</td>
-                  <td className="py-2 px-2 text-center">88%</td>
-                  <td className="py-2 px-2 text-center">78%</td>
-                  <td className="py-2 px-2 text-center">95%</td>
-                  <td className="py-2 px-2 text-center">78%</td>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {/* Member 1 */}
-                <tr>
-                  <td className="py-3 px-3 flex items-center gap-2.5">
-                    <img
-                      src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&crop=faces"
-                      alt="Kristin"
-                      className="w-7 h-7 rounded-full object-cover"
-                    />
-                    <div>
-                      <div className="font-bold text-slate-800">Kristin Watson</div>
-                      <div className="text-[10px] text-slate-400">Interaction Designer</div>
-                    </div>
-                  </td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">40h</td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">40h</td>
-                  <td className="py-3 px-2 text-center bg-emerald-200/80 text-emerald-900 font-bold rounded">48h</td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">40h</td>
-                  <td className="py-3 px-2 text-center bg-amber-100/70 text-amber-800 font-bold rounded">15h</td>
-                  <td className="py-3 px-2 text-center bg-amber-100/70 text-amber-800 font-bold rounded">15h</td>
-                  <td className="py-3 px-2 text-center bg-amber-100/70 text-amber-800 font-bold rounded">15h</td>
-                  <td className="py-3 px-2 text-center bg-amber-100/70 text-amber-800 font-bold rounded">15h</td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">40h</td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">38h</td>
-                </tr>
-
-                {/* Member 2 */}
-                <tr>
-                  <td className="py-3 px-3 flex items-center gap-2.5">
-                    <img
-                      src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces"
-                      alt="Esther"
-                      className="w-7 h-7 rounded-full object-cover"
-                    />
-                    <div>
-                      <div className="font-bold text-slate-800">Esther Howard</div>
-                      <div className="text-[10px] text-slate-400">Data Analyst Lead</div>
-                    </div>
-                  </td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">40h</td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">40h</td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">40h</td>
-                  <td className="py-3 px-2 text-center bg-amber-100/70 text-amber-800 font-bold rounded">15h</td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">38h</td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">38h</td>
-                  <td className="py-3 px-2 text-center bg-amber-100/60 text-amber-800 font-bold rounded">30h</td>
-                  <td className="py-3 px-2 text-center bg-amber-100/60 text-amber-800 font-bold rounded">30h</td>
-                  <td className="py-3 px-2 text-center bg-amber-100/60 text-amber-800 font-bold rounded">30h</td>
-                  <td className="py-3 px-2 text-center bg-rose-100/80 text-rose-800 font-bold rounded">8h</td>
-                </tr>
-
-                {/* Member 3 */}
-                <tr>
-                  <td className="py-3 px-3 flex items-center gap-2.5">
-                    <img
-                      src="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=64&h=64&fit=crop&crop=faces"
-                      alt="Leslie"
-                      className="w-7 h-7 rounded-full object-cover"
-                    />
-                    <div>
-                      <div className="font-bold text-slate-800">Leslie Alexander</div>
-                      <div className="text-[10px] text-slate-400">Product Executive</div>
-                    </div>
-                  </td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">40h</td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">40h</td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">40h</td>
-                  <td className="py-3 px-2 text-center bg-amber-100/70 text-amber-800 font-bold rounded">15h</td>
-                  <td className="py-3 px-2 text-center bg-amber-100/70 text-amber-800 font-bold rounded">15h</td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">40h</td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">40h</td>
-                  <td className="py-3 px-2 text-center bg-amber-100/60 text-amber-800 font-bold rounded">20h</td>
-                  <td className="py-3 px-2 text-center bg-amber-100/60 text-amber-800 font-bold rounded">30h</td>
-                  <td className="py-3 px-2 text-center bg-rose-100/80 text-rose-800 font-bold rounded">8h</td>
-                </tr>
-
-                {/* Member 4 */}
-                <tr>
-                  <td className="py-3 px-3 flex items-center gap-2.5">
-                    <img
-                      src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=64&h=64&fit=crop&crop=faces"
-                      alt="Jane"
-                      className="w-7 h-7 rounded-full object-cover"
-                    />
-                    <div>
-                      <div className="font-bold text-slate-800">Jane Cooper</div>
-                      <div className="text-[10px] text-slate-400">Design Lead</div>
-                    </div>
-                  </td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">40h</td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">40h</td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">40h</td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">40h</td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">38h</td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">38h</td>
-                  <td className="py-3 px-2 text-center bg-emerald-100/70 text-emerald-800 font-bold rounded">40h</td>
-                  <td className="py-3 px-2 text-center bg-amber-100/60 text-amber-800 font-bold rounded">20h</td>
-                  <td className="py-3 px-2 text-center bg-amber-100/60 text-amber-800 font-bold rounded">30h</td>
-                  <td className="py-3 px-2 text-center bg-rose-100/80 text-rose-800 font-bold rounded">10h</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex items-center gap-4 pt-2 text-[11px] text-slate-500">
-            <span className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-emerald-200" />
-              <span>Optimal (38-48h/wk)</span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-amber-200" />
-              <span>Light / Under-allocated (&lt;35h)</span>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-3 h-3 rounded bg-rose-200" />
-              <span>Critical / Bottleneck (&lt;15h)</span>
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* 6. WORKING VIEW: PROJECT OVERVIEW & TRENDS (Matching Reference Image 5) */}
+      {/* 6. WORKING VIEW: PROJECT OVERVIEW */}
       {currentView === 'overview' && (
-        <div className="space-y-6">
-          {/* Top KPI Cards & Summary */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {/* Project Summary Card */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-3">
-              <div className="flex justify-between items-center">
-                <h3 className="font-bold text-xs text-slate-900">Project Summary</h3>
-                <span className="text-[10px] text-slate-400 font-semibold bg-slate-100 px-2 py-0.5 rounded-full">
-                  Period: Q2-2026
-                </span>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4">
+            <h3 className="font-bold text-xs text-slate-900">Task Velocity</h3>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl">
+                <span className="text-xs text-slate-700 font-semibold">Total Tasks</span>
+                <span className="font-extrabold text-sm text-slate-900">{allTasksCount}</span>
               </div>
-              <div className="grid grid-cols-3 gap-2 py-2">
-                <div>
-                  <div className="text-xl font-extrabold text-slate-900">58</div>
-                  <div className="text-[10px] text-slate-400">Total Projects</div>
-                </div>
-                <div>
-                  <div className="text-xl font-extrabold text-slate-900">320h</div>
-                  <div className="text-[10px] text-slate-400">Time Spent</div>
-                </div>
-                <div>
-                  <div className="text-xl font-extrabold text-slate-900">18 d</div>
-                  <div className="text-[10px] text-slate-400">Avg Time/Proj</div>
-                </div>
+              <div className="flex items-center justify-between p-2.5 bg-emerald-50/60 rounded-xl">
+                <span className="text-xs text-emerald-800 font-semibold">Completed Tasks</span>
+                <span className="font-extrabold text-sm text-emerald-700">{doneTasksCount}</span>
               </div>
-
-              <div className="p-3 bg-blue-50/70 rounded-xl border border-blue-100 text-blue-700 text-xs font-medium flex items-center gap-2">
-                <svg className="w-4 h-4 shrink-0 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-                </svg>
-                <span>Great job! Velocity increased by 15% this quarter.</span>
-              </div>
-            </div>
-
-            {/* Task Breakdown Stat Cards */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4">
-              <h3 className="font-bold text-xs text-slate-900">Task Velocity</h3>
-              <div className="space-y-3">
-                <div className="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
-                    <span className="text-xs text-slate-700 font-semibold">Total Tasks</span>
-                  </div>
-                  <span className="font-extrabold text-sm text-slate-900">279</span>
-                </div>
-                <div className="flex items-center justify-between p-2.5 bg-emerald-50/60 rounded-xl">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                    <span className="text-xs text-emerald-800 font-semibold">Completed Tasks</span>
-                  </div>
-                  <span className="font-extrabold text-sm text-emerald-700">224</span>
-                </div>
-                <div className="flex items-center justify-between p-2.5 bg-cyan-50/60 rounded-xl">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2.5 h-2.5 rounded-full bg-cyan-500" />
-                    <span className="text-xs text-cyan-800 font-semibold">Ongoing Tasks</span>
-                  </div>
-                  <span className="font-extrabold text-sm text-cyan-700">55</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Project Trends Mini Chart */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-3">
-              <div className="flex justify-between items-center">
-                <h3 className="font-bold text-xs text-slate-900">Project Trends (2026)</h3>
-                <span className="text-[10px] text-slate-400">Peak: 17 Projects</span>
-              </div>
-              <div className="h-32 flex items-end gap-1.5 pt-4">
-                {[6, 12, 14, 17, 18, 16, 21, 15, 17, 15, 18, 22].map((val, idx) => (
-                  <div key={idx} className="flex-1 flex flex-col items-center gap-1 group">
-                    <div
-                      className="w-full bg-blue-500/80 group-hover:bg-blue-600 rounded-t transition"
-                      style={{ height: `${(val / 22) * 100}%` }}
-                    />
-                    <span className="text-[8px] text-slate-400">
-                      {['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'][idx]}
-                    </span>
-                  </div>
-                ))}
+              <div className="flex items-center justify-between p-2.5 bg-cyan-50/60 rounded-xl">
+                <span className="text-xs text-cyan-800 font-semibold">Open Tasks</span>
+                <span className="font-extrabold text-sm text-cyan-700">{Math.max(0, allTasksCount - doneTasksCount)}</span>
               </div>
             </div>
           </div>
 
-          {/* Today's Tasks & Recent Activity Table */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {/* Today's Tasks */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4">
-              <h3 className="font-bold text-xs text-slate-900">Today's Tasks Progress</h3>
-              <div className="space-y-3">
-                {[
-                  { title: 'Design review homepage', progress: 50 },
-                  { title: 'Prepare client presentation', progress: 80 },
-                  { title: 'Fix login validation bug', progress: 10 },
-                  { title: 'Review App Navigation', progress: 20 },
-                ].map((item, idx) => (
-                  <div key={idx} className="space-y-1.5">
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4">
+            <h3 className="font-bold text-xs text-slate-900">Board Stages Breakdown</h3>
+            <div className="space-y-3">
+              {localSections.map((sec) => {
+                const pct = allTasksCount > 0 ? Math.round((sec.tasks.length / allTasksCount) * 100) : 0;
+                return (
+                  <div key={sec.id} className="space-y-1">
                     <div className="flex justify-between text-xs">
-                      <span className="font-semibold text-slate-800">{item.title}</span>
-                      <span className="font-bold text-slate-900">{item.progress}%</span>
+                      <span className="font-semibold text-slate-800">{sec.name}</span>
+                      <span className="font-bold text-slate-900">{sec.tasks.length}</span>
                     </div>
                     <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                      <div
-                        className="bg-blue-600 h-full rounded-full"
-                        style={{ width: `${item.progress}%` }}
-                      />
+                      <div className="bg-indigo-600 h-full rounded-full" style={{ width: `${pct}%` }} />
                     </div>
                   </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Recent Activity Feed */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4">
-              <h3 className="font-bold text-xs text-slate-900">Recent Project Activity</h3>
-              <div className="space-y-3 text-xs">
-                {[
-                  { user: 'Alex Morgan', action: 'Completed homepage design review task', time: '10 min ago', type: 'Task' },
-                  { user: 'Michael Rusty', action: 'Created a new milestone for Q2 marketing launch', time: '1 hour ago', type: 'Milestone' },
-                  { user: 'Aulina White', action: 'Moved onboarding task to In Review', time: '4 hours ago', type: 'Task' },
-                  { user: 'Coco Tarigan', action: 'Uploaded new API documentation in S3 Vault', time: '8 hours ago', type: 'File' },
-                ].map((item, idx) => (
-                  <div key={idx} className="flex items-start justify-between py-1.5 border-b border-slate-50 last:border-none">
-                    <div>
-                      <span className="font-bold text-slate-900">{item.user}</span>{' '}
-                      <span className="text-slate-600">{item.action}</span>
-                    </div>
-                    <span className="text-[10px] text-slate-400 shrink-0 ml-2">{item.time}</span>
-                  </div>
-                ))}
-              </div>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -1272,60 +1090,72 @@ export function ProjectWorkspaceView({
         <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4">
           <div className="flex justify-between items-center pb-3 border-b border-slate-200">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">Project Resources & Client Deliverables</h3>
-              <p className="text-xs text-slate-500">Authorized files, design specs, and verified deliverable packages.</p>
+              <h3 className="text-sm font-bold text-slate-900">Workspace Files & Deliverables</h3>
+              <p className="text-xs text-slate-500">Real files uploaded to your workspace Vault.</p>
             </div>
-            <button className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition">
-              + Upload Deliverable
+            <button
+              onClick={() => onOpenVault?.()}
+              className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition"
+            >
+              Open Files & Vault
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {[
-              { name: 'Product_Spec_v2.4.pdf', size: '3.8 MB', date: 'Mar 09, 2026', type: 'PDF Document' },
-              { name: 'Figma_Design_Tokens.json', size: '142 KB', date: 'Mar 10, 2026', type: 'Design System' },
-              { name: 'Security_Audit_Report.docx', size: '1.2 MB', date: 'Mar 08, 2026', type: 'Audit File' },
-            ].map((file, idx) => (
-              <div key={idx} className="p-4 border border-slate-200 rounded-xl hover:border-blue-400 transition space-y-2">
-                <div className="flex items-center gap-2">
-                  <span className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-xs">
-                    📁
-                  </span>
+          {vaultFiles.length === 0 ? (
+            <div className="py-10 text-center text-xs text-slate-500">
+              No files uploaded yet. Click &quot;Open Files &amp; Vault&quot; to upload project files.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {vaultFiles.map((file) => (
+                <div key={file.id} className="p-4 border border-slate-200 rounded-xl hover:border-blue-400 transition space-y-2">
                   <div>
-                    <div className="font-bold text-xs text-slate-900 truncate max-w-[180px]">{file.name}</div>
-                    <div className="text-[10px] text-slate-400">{file.size} • {file.date}</div>
+                    <div className="font-bold text-xs text-slate-900 truncate">{file.fileName}</div>
+                    <div className="text-[10px] text-slate-400">
+                      {Math.max(1, Math.round(file.fileSizeBytes / 1024))} KB • {new Date(file.createdAt).toLocaleDateString()}
+                    </div>
+                  </div>
+                  <div className="flex justify-end pt-1">
+                    <button
+                      onClick={() => onDownloadVaultFile?.(file.id, file.fileName)}
+                      className="text-[11px] font-bold text-blue-600 hover:underline"
+                    >
+                      Download
+                    </button>
                   </div>
                 </div>
-                <div className="flex justify-end pt-1">
-                  <button className="text-[11px] font-bold text-blue-600 hover:underline">Download</button>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
       {/* 8. WORKING VIEW: AUDIT ACTIVITY LOG */}
       {currentView === 'activity' && (
         <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4">
-          <h3 className="text-sm font-bold text-slate-900">Cryptographic Project Activity Ledger</h3>
-          <div className="space-y-4 text-xs">
-            {[
-              { id: '1', user: 'Gyanaranjan Das', action: 'Approved task #108: Mockup Component Library', time: 'Today at 10:14 AM' },
-              { id: '2', user: 'Jane Cooper', action: 'Moved task #106 to In Review', time: 'Today at 09:00 AM' },
-              { id: '3', user: 'Esther Howard', action: 'Added subtask to Site Map Website', time: 'Yesterday at 04:30 PM' },
-              { id: '4', user: 'Gyanaranjan Das', action: 'Verified milestone dependencies and updated Q4 delivery schedule', time: 'Yesterday at 01:00 PM' },
-            ].map((log) => (
-              <div key={log.id} className="flex items-center gap-3 py-2 border-b border-slate-100 last:border-none">
-                <span className="w-2 h-2 rounded-full bg-blue-500" />
-                <div className="flex-1">
-                  <span className="font-bold text-slate-900">{log.user}</span>{' '}
-                  <span className="text-slate-600">{log.action}</span>
-                </div>
-                <span className="text-[10px] text-slate-400">{log.time}</span>
-              </div>
-            ))}
-          </div>
+          <h3 className="text-sm font-bold text-slate-900">Project Activity</h3>
+          {allTasksCount === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-500">
+              No task activity recorded yet for {projectTitle}.
+            </div>
+          ) : (
+            <div className="space-y-3 text-xs">
+              {localSections.flatMap((sec) =>
+                sec.tasks.map((t) => (
+                  <div key={t.id} className="flex items-center gap-3 py-2 border-b border-slate-100 last:border-none">
+                    <span className="w-2 h-2 rounded-full bg-blue-500" />
+                    <div className="flex-1">
+                      <span className="font-bold text-slate-900">{t.assignee || ownerName}</span>{' '}
+                      <span className="text-slate-600">
+                        tracked &quot;{t.title}&quot; in <span className="font-semibold">{sec.name}</span>
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-slate-400">{t.dueDate || 'Active'}</span>
+                  </div>
+                )),
+              )}
+            </div>
+          )}
         </div>
       )}
 
