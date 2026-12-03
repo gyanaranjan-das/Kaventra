@@ -434,6 +434,12 @@ export class ClientService {
     if (!contact) {
       throw new NotFoundException('Invitation not found for that email or invitation ID');
     }
+
+    const existingUserEmail = await this.prisma.userEmail.findFirst({
+      where: { normalizedEmail: contact.email.toLowerCase() },
+      select: { userId: true },
+    });
+
     return {
       contactId: contact.id,
       fullName: contact.fullName,
@@ -444,6 +450,7 @@ export class ClientService {
       clientId: contact.clientId,
       clientName: contact.client.name,
       workspaceId: contact.client.workspaceId,
+      hasAccount: Boolean(existingUserEmail),
     };
   }
 
