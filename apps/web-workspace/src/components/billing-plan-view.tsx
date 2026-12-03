@@ -299,17 +299,17 @@ export function BillingPlanView({
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
           {PLANS.map((plan) => {
             const isCurrent = currentTier === plan.id;
             return (
               <div
                 key={plan.id}
-                className={`bg-white rounded-2xl p-5 border transition flex flex-col justify-between ${
+                className={`bg-white rounded-2xl p-5 border transition flex flex-col h-full ${
                   isCurrent ? 'border-indigo-600 ring-2 ring-indigo-100 shadow-sm' : 'border-slate-200/80 hover:border-slate-300'
                 }`}
               >
-                <div className="space-y-3.5">
+                <div className="flex-1 flex flex-col space-y-3.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-700">{plan.name}</span>
                     <span
@@ -324,32 +324,33 @@ export function BillingPlanView({
                   <div>
                     <span className="text-2xl font-extrabold text-slate-900">{plan.price}</span>
                     <span className="text-xs font-semibold text-slate-500">{plan.period}</span>
-                    <p className="text-[11px] text-slate-500 mt-1">{plan.subtitle}</p>
+                    <p className="text-[11px] text-slate-500 mt-1 min-h-[32px]">{plan.subtitle}</p>
                   </div>
 
-                  <ul className="space-y-1.5 pt-2 border-t border-slate-100 text-xs text-slate-600">
+                  <ul className="space-y-2 pt-3 border-t border-slate-100 text-xs text-slate-600 flex-1">
                     {plan.features.map((feat, idx) => (
-                      <li key={idx} className="flex items-center gap-2">
-                        <span className="text-indigo-600 font-bold">✓</span>
+                      <li key={idx} className="flex items-start gap-2">
+                        <span className="text-indigo-600 font-bold mt-0.5">✓</span>
                         <span>{feat}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
 
-                <div className="pt-4">
+                <div className="pt-5 mt-auto">
                   <PermissionGate
                     allowed={canManageBilling}
                     renderDisabled
                     disabledReason="Only Billing Administrators can change subscription plans"
+                    className="w-full block"
                   >
                     <button
                       disabled={isCurrent || busyTier === plan.id}
                       onClick={() => handleSelectPlan(plan.id)}
-                      className={`w-full py-2 rounded-xl text-xs font-bold transition ${
+                      className={`w-full px-4 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
                         isCurrent
-                          ? 'bg-indigo-50 text-indigo-700 cursor-default'
-                          : 'bg-slate-900 hover:bg-slate-800 text-white shadow-xs disabled:opacity-50'
+                          ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/80 cursor-default'
+                          : 'bg-slate-900 hover:bg-slate-800 text-white shadow-xs disabled:opacity-50 disabled:cursor-not-allowed'
                       }`}
                     >
                       {busyTier === plan.id
@@ -396,7 +397,7 @@ export function BillingPlanView({
             ) : (
               <button
                 onClick={() => setEditingBilling(true)}
-                className="text-xs font-semibold text-indigo-600 hover:underline"
+                className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-indigo-600 hover:bg-indigo-50 transition cursor-pointer"
               >
                 Edit
               </button>
@@ -409,7 +410,7 @@ export function BillingPlanView({
             type="email"
             value={billingEmail}
             onChange={(e) => setBillingEmail(e.target.value)}
-            placeholder="billing@company.com"
+            placeholder="Enter billing email address"
             className="w-full max-w-md border border-slate-200 rounded-xl px-3 py-2 text-xs"
           />
         ) : (

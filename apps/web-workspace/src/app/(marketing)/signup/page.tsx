@@ -183,7 +183,7 @@ export default function SignupPage() {
                 autoFocus
                 type="text"
                 autoComplete="name"
-                placeholder="Alex Rivera"
+                placeholder="Enter your full name"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 className="w-full rounded-lg border border-[#D4D8E3] bg-white px-3.5 py-2.5 text-sm text-[#17192B] placeholder:text-[#98A2B3] outline-none transition-colors focus:border-[#7042F5] focus:ring-2 focus:ring-[#7042F5]/15"
@@ -277,7 +277,7 @@ export default function SignupPage() {
                 required
                 autoFocus
                 type="text"
-                placeholder="e.g. EDYREX"
+                placeholder="Enter your organization name"
                 value={organizationName}
                 onChange={(e) => setOrganizationName(e.target.value)}
                 className="w-full rounded-lg border border-[#D4D8E3] bg-white px-3.5 py-2.5 text-sm text-[#17192B] placeholder:text-[#98A2B3] outline-none transition-colors focus:border-[#7042F5] focus:ring-2 focus:ring-[#7042F5]/15"

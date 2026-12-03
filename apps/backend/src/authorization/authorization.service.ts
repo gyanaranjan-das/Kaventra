@@ -134,6 +134,63 @@ export class AuthorizationService {
       roles.push('PLATFORM_ADMIN');
     }
 
+    // 2b. Resolve implicit owner / membership roles from workspace or organization ownership
+    let isActiveMember = false;
+    if (params.scopeType === 'WORKSPACE' && params.scopeId) {
+      const workspace = await this.prisma.workspace.findUnique({
+        where: { id: params.scopeId },
+        select: {
+          createdByUserId: true,
+          organizationId: true,
+          organization: { select: { createdByUserId: true } },
+        },
+      });
+      if (
+        workspace &&
+        (workspace.createdByUserId === params.actorId ||
+          workspace.organization?.createdByUserId === params.actorId)
+      ) {
+        if (!roles.includes('ORGANIZATION_OWNER')) roles.push('ORGANIZATION_OWNER');
+        if (!roles.includes('WORKSPACE_ADMIN')) roles.push('WORKSPACE_ADMIN');
+      } else if (workspace) {
+        const [wsMember, orgMember] = await Promise.all([
+          this.prisma.workspaceMembership.findUnique({
+            where: {
+              workspaceId_userId: { workspaceId: params.scopeId, userId: params.actorId },
+            },
+            select: { membershipStatus: true },
+          }),
+          this.prisma.organizationMembership.findUnique({
+            where: {
+              organizationId_userId: {
+                organizationId: workspace.organizationId,
+                userId: params.actorId,
+              },
+            },
+            select: { membershipStatus: true },
+          }),
+        ]);
+        isActiveMember =
+          wsMember?.membershipStatus === 'ACTIVE' || orgMember?.membershipStatus === 'ACTIVE';
+      }
+    } else if (params.scopeType === 'ORGANIZATION' && params.scopeId) {
+      const org = await this.prisma.organization.findUnique({
+        where: { id: params.scopeId },
+        select: { createdByUserId: true },
+      });
+      if (org?.createdByUserId === params.actorId) {
+        if (!roles.includes('ORGANIZATION_OWNER')) roles.push('ORGANIZATION_OWNER');
+      } else if (org) {
+        const orgMember = await this.prisma.organizationMembership.findUnique({
+          where: {
+            organizationId_userId: { organizationId: params.scopeId, userId: params.actorId },
+          },
+          select: { membershipStatus: true },
+        });
+        isActiveMember = orgMember?.membershipStatus === 'ACTIVE';
+      }
+    }
+
     // Default baseline capability set
     const capabilities: Record<string, boolean> = {
       'projects.read': true,
@@ -163,6 +220,14 @@ export class AuthorizationService {
     if (isElevated) {
       Object.keys(capabilities).forEach((k) => (capabilities[k] = true));
     } else {
+      if (isActiveMember && assignments.length === 0) {
+        capabilities['projects.create'] = true;
+        capabilities['tasks.create'] = true;
+        capabilities['tasks.transition'] = true;
+        capabilities['tasks.assign'] = true;
+        capabilities['files.upload'] = true;
+        capabilities['files.share'] = true;
+      }
       for (const assignment of assignments) {
         for (const rp of assignment.role.permissions) {
           const key = `${rp.permission.resource}.${rp.permission.action}`;

@@ -45,7 +45,7 @@ export default function ForgotPasswordPage() {
               <input
                 required
                 type="email"
-                placeholder="you@company.com"
+                placeholder="Enter your email address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full rounded-lg border border-[#E7E9F0] px-3 py-2 text-sm outline-none focus:border-[#6D3DF5]"

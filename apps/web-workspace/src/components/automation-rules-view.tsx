@@ -610,7 +610,7 @@ export function AutomationRulesView({
                       required
                       value={webhookUrl}
                       onChange={(e) => setWebhookUrl(e.target.value)}
-                      placeholder="https://example.com/webhook"
+                      placeholder="Enter webhook URL"
                       className="w-full border border-slate-200 rounded-xl px-3 py-2 text-slate-800"
                     />
                   </div>

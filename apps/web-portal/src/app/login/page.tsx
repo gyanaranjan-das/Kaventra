@@ -66,7 +66,7 @@ export default function ClientPortalLoginPage() {
               type="email"
               required
               autoComplete="email"
-              placeholder="name@company.com"
+              placeholder="Enter your email address"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full h-10 px-3.5 rounded-lg border border-[#D4D8E3] text-[#17192B] placeholder:text-[#98A2B3] focus:outline-none focus:ring-2 focus:ring-[#7042F5]"

@@ -581,7 +581,7 @@ export function MidPageConversionHook() {
               type="email"
               value={workEmail}
               onChange={(e) => setWorkEmail(e.target.value)}
-              placeholder="name@company.com"
+              placeholder="Enter your work email"
               className="h-10 flex-1 border border-[#E6E8EF] bg-white px-3.5 text-sm text-[#17192B] outline-none focus:border-[#7042F5]"
             />
             <button

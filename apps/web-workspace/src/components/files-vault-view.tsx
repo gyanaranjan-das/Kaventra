@@ -549,7 +549,7 @@ export function FilesVaultView({
               type="text"
               value={newFolderName}
               onChange={(e) => setNewFolderName(e.target.value)}
-              placeholder="Folder name (e.g. Brand Guidelines)"
+              placeholder="Enter folder name"
               className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 w-64 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
             <button

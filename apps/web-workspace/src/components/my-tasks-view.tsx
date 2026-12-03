@@ -762,7 +762,7 @@ export function MyTasksView({
                   required
                   value={draftTitle}
                   onChange={(e) => setDraftTitle(e.target.value)}
-                  placeholder="e.g. Review sprint deliverables"
+                  placeholder="Enter task title"
                   className="w-full border border-slate-200 rounded-xl p-2.5"
                 />
               </div>

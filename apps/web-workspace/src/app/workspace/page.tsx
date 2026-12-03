@@ -653,14 +653,16 @@ export default function WorkspaceHomePage() {
   };
 
   useEffect(() => {
-    loadCapabilities();
+    if (sessionUser?.id) {
+      loadCapabilities(sessionUser.id);
+    }
     loadBoard();
     loadChat();
     loadFiles();
     loadRules();
     loadBilling();
     loadSecurity();
-  }, [workspaceId]);
+  }, [workspaceId, sessionUser?.id]);
 
   // Handle new task creation
   const handleCreateTask = async (e: React.FormEvent) => {
@@ -1275,7 +1277,7 @@ export default function WorkspaceHomePage() {
                     required
                     value={newTaskTitle}
                     onChange={(e) => setNewTaskTitle(e.target.value)}
-                    placeholder="e.g. Implement webhook signature verification"
+                    placeholder="Enter task title"
                     className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
@@ -1347,7 +1349,7 @@ export default function WorkspaceHomePage() {
                     required
                     value={newProjectName}
                     onChange={(e) => setNewProjectName(e.target.value)}
-                    placeholder="e.g. Project Apollo Phase 2"
+                    placeholder="Enter project name"
                     className="w-full border border-slate-200 rounded-xl p-2.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
@@ -2264,7 +2266,7 @@ export default function WorkspaceHomePage() {
                     type="text"
                     value={cpClientName}
                     onChange={(e) => setCpClientName(e.target.value)}
-                    placeholder="e.g. Horizon Retail"
+                    placeholder="Enter client company name"
                     className="w-full border border-slate-200 rounded-xl px-3 py-2"
                   />
                 </div>
@@ -2274,7 +2276,7 @@ export default function WorkspaceHomePage() {
                     type="text"
                     value={cpContactName}
                     onChange={(e) => setCpContactName(e.target.value)}
-                    placeholder="e.g. Alex Rivera"
+                    placeholder="Enter client contact name"
                     className="w-full border border-slate-200 rounded-xl px-3 py-2"
                   />
                 </div>
@@ -2286,7 +2288,7 @@ export default function WorkspaceHomePage() {
                   required
                   value={cpContactEmail}
                   onChange={(e) => setCpContactEmail(e.target.value)}
-                  placeholder="client@company.com"
+                  placeholder="Enter client email address"
                   className="w-full border border-slate-200 rounded-xl px-3 py-2"
                 />
               </div>
@@ -2296,7 +2298,7 @@ export default function WorkspaceHomePage() {
                   type="text"
                   value={cpDeliverableTitle}
                   onChange={(e) => setCpDeliverableTitle(e.target.value)}
-                  placeholder="e.g. Brand Strategy Deck v1"
+                  placeholder="Enter deliverable title"
                   className="w-full border border-slate-200 rounded-xl px-3 py-2"
                 />
               </div>
@@ -2306,7 +2308,7 @@ export default function WorkspaceHomePage() {
                   type="text"
                   value={cpDeliverableNotes}
                   onChange={(e) => setCpDeliverableNotes(e.target.value)}
-                  placeholder="Ready for client review"
+                  placeholder="Enter release notes for the client"
                   className="w-full border border-slate-200 rounded-xl px-3 py-2"
                 />
               </div>

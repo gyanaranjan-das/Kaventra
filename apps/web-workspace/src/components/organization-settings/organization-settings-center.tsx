@@ -1918,7 +1918,7 @@ export function OrganizationSettingsCenter({
                   <div className="flex gap-2">
                     <input
                       type="text"
-                      placeholder="Add custom stage (e.g. QA Testing)..."
+                      placeholder="Enter custom stage name"
                       value={newStageName}
                       onChange={(e) => setNewStageName(e.target.value)}
                       className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-800"

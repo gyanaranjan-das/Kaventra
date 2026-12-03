@@ -247,6 +247,7 @@ export interface PermissionGateProps {
   children: React.ReactNode;
   renderDisabled?: boolean;
   disabledReason?: string;
+  className?: string;
 }
 
 export const PermissionGate: React.FC<PermissionGateProps> = ({
@@ -255,6 +256,7 @@ export const PermissionGate: React.FC<PermissionGateProps> = ({
   children,
   renderDisabled = false,
   disabledReason = 'Action unavailable by permission policy',
+  className = '',
 }) => {
   if (allowed) {
     return <>{children}</>;
@@ -262,7 +264,7 @@ export const PermissionGate: React.FC<PermissionGateProps> = ({
 
   if (renderDisabled) {
     return (
-      <div className="relative group inline-block" title={disabledReason}>
+      <div className={`relative group ${className || 'inline-block'}`} title={disabledReason}>
         <div className="opacity-50 pointer-events-none cursor-not-allowed select-none">
           {children}
         </div>

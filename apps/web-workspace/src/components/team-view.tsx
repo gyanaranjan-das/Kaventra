@@ -532,7 +532,7 @@ export function TeamView({
                   <input
                     type="email"
                     required
-                    placeholder="colleague@example.com"
+                    placeholder="Enter team member email address"
                     value={inviteEmail}
                     onChange={(e) => setInviteEmail(e.target.value)}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -650,14 +650,21 @@ export function TeamView({
 
       {/* Member Details & Access Drawer */}
       {selectedMember && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/30 backdrop-blur-xs">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedMember(null);
+          }}
+          className="fixed inset-0 z-50 flex justify-end bg-slate-900/30 backdrop-blur-xs"
+        >
           <div className="w-full max-w-md bg-white h-full shadow-2xl border-l border-slate-200 p-6 flex flex-col justify-between overflow-y-auto">
             <div className="space-y-6">
               <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                 <h3 className="text-base font-bold text-slate-900">Member Details & Access</h3>
                 <button
+                  type="button"
                   onClick={() => setSelectedMember(null)}
-                  className="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100"
+                  className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer"
+                  aria-label="Close drawer"
                 >
                   ✕
                 </button>
@@ -701,34 +708,53 @@ export function TeamView({
 
               <div className="space-y-2 text-xs">
                 <label className="font-semibold text-slate-700 block">Assigned Role</label>
-                <select
-                  value={selectedMember.role}
-                  disabled={selectedMember.role === 'ORGANIZATION_OWNER'}
-                  onChange={(e) => handleUpdateRole(selectedMember.id, e.target.value as RoleKey)}
-                  className="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-800 font-semibold disabled:opacity-60"
-                >
-                  <option value="ORGANIZATION_OWNER">Owner</option>
-                  <option value="WORKSPACE_ADMIN">Admin</option>
-                  <option value="PROJECT_MANAGER">Project Manager</option>
-                  <option value="WORKSPACE_MEMBER">Member</option>
-                  <option value="WORKSPACE_VIEWER">Viewer</option>
-                </select>
+                {selectedMember.role === 'ORGANIZATION_OWNER' ? (
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold border ${ROLE_BADGE_STYLES[selectedMember.role]}`}>
+                      {ROLE_LABELS[selectedMember.role]}
+                    </span>
+                    <span className="text-[11px] text-slate-500">Primary owner role cannot be changed</span>
+                  </div>
+                ) : (
+                  <select
+                    value={selectedMember.role}
+                    onChange={(e) => handleUpdateRole(selectedMember.id, e.target.value as RoleKey)}
+                    className="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white text-slate-800 font-semibold cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                  >
+                    <option value="WORKSPACE_ADMIN">Admin</option>
+                    <option value="PROJECT_MANAGER">Project Manager</option>
+                    <option value="WORKSPACE_MEMBER">Member</option>
+                    <option value="WORKSPACE_VIEWER">Viewer</option>
+                  </select>
+                )}
               </div>
             </div>
 
-            {selectedMember.role !== 'ORGANIZATION_OWNER' && (
+            {selectedMember.role !== 'ORGANIZATION_OWNER' ? (
               <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
                 <button
+                  type="button"
                   onClick={() => handleToggleStatus(selectedMember.id)}
-                  className="flex-1 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="flex-1 py-2.5 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
                   {selectedMember.status === 'Active' ? 'Suspend Access' : 'Restore Access'}
                 </button>
                 <button
+                  type="button"
                   onClick={() => handleRemoveMember(selectedMember.id)}
-                  className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold"
+                  className="flex-1 py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer"
                 >
                   Remove Member
+                </button>
+              </div>
+            ) : (
+              <div className="pt-4 border-t border-slate-100 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setSelectedMember(null)}
+                  className="w-full py-2.5 px-4 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Close
                 </button>
               </div>
             )}
