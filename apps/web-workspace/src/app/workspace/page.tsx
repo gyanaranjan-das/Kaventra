@@ -250,6 +250,8 @@ export default function WorkspaceHomePage() {
   const [cpDeliverableNotes, setCpDeliverableNotes] = useState('');
   const [cpBusy, setCpBusy] = useState(false);
   const [cpStatus, setCpStatus] = useState<string | null>(null);
+  const [cpInviteInfo, setCpInviteInfo] = useState<{ contactId: string; inviteUrl: string; email: string } | null>(null);
+  const [cpCopied, setCpCopied] = useState<'id' | 'link' | null>(null);
 
   // Server-Resolved Authorization Capabilities (TVQ-FE-007 Section 5 & 6)
   const [capabilities, setCapabilities] = useState<Record<string, boolean>>({
@@ -1251,6 +1253,8 @@ export default function WorkspaceHomePage() {
               onClick={() => {
                 setCpProjectId(projectId || projects[0]?.id || '');
                 setCpStatus(null);
+                setCpInviteInfo(null);
+                setCpCopied(null);
                 setShowClientPortalModal(true);
               }}
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition"
@@ -2170,8 +2174,56 @@ export default function WorkspaceHomePage() {
             </div>
 
             {cpStatus && (
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
-                {cpStatus}
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs space-y-2.5">
+                <p className="font-semibold">{cpStatus}</p>
+                {cpInviteInfo && (
+                  <div className="space-y-2 pt-2 border-t border-emerald-200/80">
+                    <div className="flex items-center justify-between gap-2 bg-white border border-emerald-200 rounded-lg px-2.5 py-1.5">
+                      <div className="min-w-0">
+                        <span className="text-[10px] uppercase tracking-wider text-slate-500 block">Invitation ID</span>
+                        <span className="font-mono text-[11px] text-slate-900 truncate block">{cpInviteInfo.contactId}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(cpInviteInfo.contactId);
+                          setCpCopied('id');
+                          setTimeout(() => setCpCopied(null), 2000);
+                        }}
+                        className="shrink-0 px-2.5 py-1 rounded-md bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-semibold text-[11px] cursor-pointer"
+                      >
+                        {cpCopied === 'id' ? 'Copied' : 'Copy ID'}
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 bg-white border border-emerald-200 rounded-lg px-2.5 py-1.5">
+                      <div className="min-w-0">
+                        <span className="text-[10px] uppercase tracking-wider text-slate-500 block">Invitation Link</span>
+                        <span className="font-mono text-[11px] text-slate-900 truncate block">{cpInviteInfo.inviteUrl}</span>
+                      </div>
+                      <div className="shrink-0 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(cpInviteInfo.inviteUrl);
+                            setCpCopied('link');
+                            setTimeout(() => setCpCopied(null), 2000);
+                          }}
+                          className="px-2.5 py-1 rounded-md bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-semibold text-[11px] cursor-pointer"
+                        >
+                          {cpCopied === 'link' ? 'Copied' : 'Copy Link'}
+                        </button>
+                        <a
+                          href={cpInviteInfo.inviteUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-[11px]"
+                        >
+                          Open
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
@@ -2182,6 +2234,7 @@ export default function WorkspaceHomePage() {
                 if (!targetProj || !cpContactEmail.trim()) return;
                 setCpBusy(true);
                 setCpStatus(null);
+                setCpInviteInfo(null);
                 try {
                   const invRes = await fetch(`${API_BASE_URL}/api/v1/client/contacts/invite`, {
                     method: 'POST',
@@ -2199,6 +2252,8 @@ export default function WorkspaceHomePage() {
                     }),
                   });
                   if (!invRes.ok) throw new Error('Failed to invite client contact.');
+                  const invData = await invRes.json();
+                  const generatedContactId = invData?.id || invData?.contactId;
 
                   if (cpDeliverableTitle.trim()) {
                     const delivRes = await fetch(`${API_BASE_URL}/api/v1/client/deliverables`, {
@@ -2233,6 +2288,13 @@ export default function WorkspaceHomePage() {
                         }),
                       });
                     }
+                  }
+                  if (generatedContactId) {
+                    setCpInviteInfo({
+                      contactId: generatedContactId,
+                      inviteUrl: `${PORTAL_URL}/accept-invite?contactId=${encodeURIComponent(generatedContactId)}`,
+                      email: cpContactEmail.trim(),
+                    });
                   }
                   setCpStatus(`Shared project & deliverable with ${cpContactEmail.trim()} in Client Portal.`);
                   setCpDeliverableTitle('');

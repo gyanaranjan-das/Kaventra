@@ -47,7 +47,7 @@ export default function AcceptInvitePage() {
         throw new Error(data.message || 'This invitation link is invalid or has expired.');
       }
 
-      setContactId(trimmed);
+      setContactId(data.contactId || trimmed);
       setInvite(data);
       if (data.invitationStatus === 'ACCEPTED') {
         setAcceptedSuccess(true);
@@ -254,18 +254,18 @@ export default function AcceptInvitePage() {
                   htmlFor="invitation-id"
                   className="block text-xs font-medium text-[#344054] mb-1.5"
                 >
-                  Invitation ID
+                  Email or Invitation ID
                 </label>
                 <input
                   id="invitation-id"
                   type="text"
                   value={inputCode}
                   onChange={(e) => setInputCode(e.target.value)}
-                  placeholder="Paste your invitation ID from your invite link"
+                  placeholder="Enter your invited email address or invitation ID"
                   className="w-full h-11 px-3.5 rounded-xl border border-[#D0D5DD] bg-white text-sm text-[#17192B] placeholder:text-[#98A2B3] focus:outline-none focus:ring-2 focus:ring-[#7042F5]/20 focus:border-[#7042F5]"
                 />
                 <p className="text-xs text-[#667085] mt-1.5">
-                  Usually included automatically when you open your invitation email link.
+                  Enter the email address you were invited with, or paste your invitation ID.
                 </p>
               </div>
 

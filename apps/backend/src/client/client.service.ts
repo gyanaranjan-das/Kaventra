@@ -415,15 +415,24 @@ export class ClientService {
   /**
    * Flow 6: Validate an invitation for a client contact
    */
-  async validateInvite(contactId: string) {
-    const contact = await this.prisma.clientContact.findUnique({
-      where: { id: contactId },
-      include: {
-        client: true,
-      },
-    });
+  async validateInvite(contactIdOrEmail: string) {
+    const trimmed = (contactIdOrEmail || '').trim();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed);
+    const contact = trimmed.includes('@')
+      ? await this.prisma.clientContact.findFirst({
+          where: { email: trimmed.toLowerCase() },
+          include: { client: true },
+          orderBy: { invitedAt: 'desc' },
+        })
+      : isUuid
+        ? await this.prisma.clientContact.findUnique({
+            where: { id: trimmed },
+            include: { client: true },
+          })
+        : null;
+
     if (!contact) {
-      throw new NotFoundException('Invitation not found or invalid');
+      throw new NotFoundException('Invitation not found for that email or invitation ID');
     }
     return {
       contactId: contact.id,
