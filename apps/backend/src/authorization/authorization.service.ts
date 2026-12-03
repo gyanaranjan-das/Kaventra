@@ -250,4 +250,97 @@ export class AuthorizationService {
       timestamp: new Date().toISOString(),
     };
   }
+
+  async createCustomRole(
+    actorUserId: string,
+    dto: {
+      name: string;
+      description?: string;
+      scopeType: 'ORGANIZATION' | 'WORKSPACE';
+      scopeId: string;
+      permissions: string[];
+    },
+  ) {
+    const creatorCaps = await this.getCapabilities({
+      actorId: actorUserId,
+      scopeType: dto.scopeType,
+      scopeId: dto.scopeId,
+    });
+
+    const isAdmin =
+      creatorCaps.roles.some((r) =>
+        ['PLATFORM_ADMIN', 'ORGANIZATION_OWNER', 'ORGANIZATION_ADMIN', 'WORKSPACE_ADMIN'].includes(r),
+      ) || Boolean(creatorCaps.capabilities['members.invite']);
+
+    if (!isAdmin) {
+      throw new ForbiddenException('Only Organization or Workspace Administrators can create custom roles.');
+    }
+
+    const requested = Array.isArray(dto.permissions) ? dto.permissions.filter(Boolean) : [];
+    for (const permKey of requested) {
+      if (!creatorCaps.capabilities[permKey]) {
+        throw new ForbiddenException(
+          `Privilege escalation blocked: you cannot grant "${permKey}" because you do not hold that permission.`,
+        );
+      }
+    }
+
+    const slug = dto.name
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '_')
+      .replace(/^_|_$/g, '')
+      .slice(0, 32);
+    const code = `CUSTOM_${slug || 'ROLE'}_${Date.now().toString().slice(-5)}`;
+
+    return this.prisma.$transaction(async (tx) => {
+      const role = await tx.role.create({
+        data: {
+          code,
+          name: dto.name.trim(),
+          description: dto.description?.trim() || `${dto.scopeType} custom role`,
+          scopeType: dto.scopeType,
+          isSystem: false,
+        },
+      });
+
+      for (const permKey of requested) {
+        const dotIdx = permKey.indexOf('.');
+        const resource = dotIdx > 0 ? permKey.slice(0, dotIdx) : permKey;
+        const action = dotIdx > 0 ? permKey.slice(dotIdx + 1) : 'manage';
+
+        const perm = await tx.permission.upsert({
+          where: { action_resource: { action, resource } },
+          create: { action, resource, description: `${resource}.${action}` },
+          update: {},
+        });
+
+        await tx.rolePermission.create({
+          data: { roleId: role.id, permissionId: perm.id },
+        });
+      }
+
+      return tx.role.findUnique({
+        where: { id: role.id },
+        include: { permissions: { include: { permission: true } } },
+      });
+    });
+  }
+
+  async deleteCustomRole(actorUserId: string, roleId: string) {
+    const role = await this.prisma.role.findUnique({ where: { id: roleId } });
+    if (!role) {
+      throw new ForbiddenException('Role not found.');
+    }
+    if (role.isSystem) {
+      throw new ForbiddenException('Built-in system roles cannot be deleted.');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.roleAssignment.deleteMany({ where: { roleId } });
+      await tx.role.delete({ where: { id: roleId } });
+    });
+
+    return { deleted: true, roleId, actorUserId };
+  }
 }

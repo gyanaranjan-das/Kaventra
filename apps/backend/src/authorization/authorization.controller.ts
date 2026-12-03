@@ -1,5 +1,18 @@
-import { Controller, Get, Post, Body, Query, Headers, BadRequestException } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Delete,
+  Body,
+  Param,
+  Query,
+  Headers,
+  Req,
+  BadRequestException,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthorizationService } from './authorization.service';
+import { SessionAuthGuard } from '../common/guards/session-auth.guard';
 
 @Controller('api/v1/authorization')
 export class AuthorizationController {
@@ -8,6 +21,31 @@ export class AuthorizationController {
   @Get('roles')
   async getRoles(@Query('scopeType') scopeType?: string) {
     return this.authzService.listRoles(scopeType);
+  }
+
+  @UseGuards(SessionAuthGuard)
+  @Post('roles')
+  async createCustomRole(
+    @Req() req: any,
+    @Body()
+    body: {
+      name: string;
+      description?: string;
+      scopeType: 'ORGANIZATION' | 'WORKSPACE';
+      scopeId: string;
+      permissions: string[];
+    },
+  ) {
+    if (!body?.name?.trim() || !body?.scopeType || !body?.scopeId) {
+      throw new BadRequestException('name, scopeType, and scopeId are required');
+    }
+    return this.authzService.createCustomRole(req.user.id, body);
+  }
+
+  @UseGuards(SessionAuthGuard)
+  @Delete('roles/:id')
+  async deleteCustomRole(@Req() req: any, @Param('id') roleId: string) {
+    return this.authzService.deleteCustomRole(req.user.id, roleId);
   }
 
   @Post('assignments')
