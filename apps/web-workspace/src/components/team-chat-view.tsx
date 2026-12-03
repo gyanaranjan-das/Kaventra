@@ -6,6 +6,7 @@ import {
   Check,
   Download,
   Lock,
+  MessageSquare,
   Paperclip,
   Pencil,
   Pin,
@@ -16,6 +17,7 @@ import {
   Smile,
   SmilePlus,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
 
@@ -166,6 +168,13 @@ export function TeamChatView({
   const [creatingChannel, setCreatingChannel] = useState(false);
 
   const [showDmPicker, setShowDmPicker] = useState(false);
+  const [showGroupPicker, setShowGroupPicker] = useState(false);
+  const [groupName, setGroupName] = useState('');
+  const [groupMemberIds, setGroupMemberIds] = useState<string[]>([]);
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const [threadParentId, setThreadParentId] = useState<string | null>(null);
+  const [threadReplyText, setThreadReplyText] = useState('');
+  const [sendingThreadReply, setSendingThreadReply] = useState(false);
   const [showMentionMenu, setShowMentionMenu] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -176,6 +185,7 @@ export function TeamChatView({
     setFallbackChannelId(id);
     setReplyingTo(null);
     setEditingId(null);
+    setThreadParentId(null);
     onSelectChannel?.(id);
   };
 
@@ -203,6 +213,8 @@ export function TeamChatView({
         setShowComposerEmoji(false);
         setShowMentionMenu(false);
         setShowDmPicker(false);
+        setShowGroupPicker(false);
+        setThreadParentId(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -434,16 +446,113 @@ export function TeamChatView({
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 Direct Messages
               </span>
-              {onStartDm && otherMembers.length > 0 && (
+              <div className="flex items-center gap-2">
+                {onStartDm && otherMembers.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDmPicker((v) => !v);
+                      setShowGroupPicker(false);
+                    }}
+                    className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#7042F5] hover:underline"
+                  >
+                    <Plus className="w-3 h-3" /> DM
+                  </button>
+                )}
+                {onCreateChannel && otherMembers.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowGroupPicker((v) => !v);
+                      setShowDmPicker(false);
+                    }}
+                    className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#7042F5] hover:underline"
+                  >
+                    <Users className="w-3 h-3" /> Group
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {showGroupPicker && (
+              <div className="mb-2 p-2.5 rounded-xl border border-[#7042F5]/30 bg-white space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">
+                    New Group Chat
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowGroupPicker(false)}
+                    className="text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={groupName}
+                  onChange={(e) => setGroupName(e.target.value)}
+                  placeholder="Enter group name"
+                  className="w-full px-2 py-1 rounded-lg border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-[#7042F5]"
+                />
+                <div className="max-h-32 overflow-y-auto space-y-1">
+                  {otherMembers.map((mem) => {
+                    const checked = groupMemberIds.includes(mem.id);
+                    return (
+                      <label
+                        key={mem.id}
+                        className="flex items-center gap-2 px-1.5 py-1 rounded-lg hover:bg-slate-50 cursor-pointer text-xs text-slate-700"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setGroupMemberIds((prev) =>
+                              prev.includes(mem.id)
+                                ? prev.filter((id) => id !== mem.id)
+                                : [...prev, mem.id],
+                            )
+                          }
+                          className="rounded accent-[#7042F5]"
+                        />
+                        <span className="truncate">{mem.displayName}</span>
+                      </label>
+                    );
+                  })}
+                </div>
                 <button
                   type="button"
-                  onClick={() => setShowDmPicker((v) => !v)}
-                  className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[#7042F5] hover:underline"
+                  disabled={groupMemberIds.length < 2 || creatingGroup}
+                  onClick={async () => {
+                    if (!onCreateChannel || groupMemberIds.length < 2) return;
+                    setCreatingGroup(true);
+                    try {
+                      const selectedNames = otherMembers
+                        .filter((m) => groupMemberIds.includes(m.id))
+                        .map((m) => m.displayName);
+                      const fallbackSlug = `group-${selectedNames
+                        .map((n) => n.split(' ')[0].toLowerCase().replace(/[^a-z0-9]/g, ''))
+                        .filter(Boolean)
+                        .join('-')
+                        .slice(0, 24)}`;
+                      await onCreateChannel(
+                        groupName.trim() || fallbackSlug,
+                        `Group: ${selectedNames.join(', ')}`,
+                        true,
+                      );
+                      setGroupName('');
+                      setGroupMemberIds([]);
+                      setShowGroupPicker(false);
+                    } finally {
+                      setCreatingGroup(false);
+                    }
+                  }}
+                  className="w-full py-1.5 rounded-lg bg-[#7042F5] text-white text-[11px] font-bold hover:bg-[#5E32E0] disabled:opacity-50 transition"
                 >
-                  <Plus className="w-3 h-3" /> DM
+                  {creatingGroup ? 'Creating...' : `Create Group (${groupMemberIds.length})`}
                 </button>
-              )}
-            </div>
+              </div>
+            )}
 
             {showDmPicker && (
               <div className="mb-2 p-2 rounded-xl border border-[#7042F5]/30 bg-white space-y-1">
@@ -620,6 +729,14 @@ export function TeamChatView({
                         >
                           <Reply className="w-3.5 h-3.5" />
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setThreadParentId(m.id)}
+                          title="Open thread"
+                          className="p-1 rounded hover:bg-slate-100 text-slate-500 hover:text-[#7042F5]"
+                        >
+                          <MessageSquare className="w-3.5 h-3.5" />
+                        </button>
                         {m.isOwn && onEditMessage && (
                           <button
                             type="button"
@@ -751,9 +868,10 @@ export function TeamChatView({
                       </div>
                     )}
 
-                    {/* Reaction Pills */}
-                    {reactionEntries.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
+                    {/* Reaction Pills & Thread Reply Count */}
+                    {(reactionEntries.length > 0 ||
+                      formattedMessages.some((r) => r.replyTo?.id === m.id)) && (
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {reactionEntries.map(([emoji, userIds]) => {
                           const reacted = currentUser?.id ? userIds.includes(currentUser.id) : false;
                           return (
@@ -772,6 +890,22 @@ export function TeamChatView({
                             </button>
                           );
                         })}
+                        {(() => {
+                          const replyCount = formattedMessages.filter((r) => r.replyTo?.id === m.id).length;
+                          if (replyCount === 0) return null;
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => setThreadParentId(m.id)}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#7042F5]/25 bg-[#EDE7FF]/40 text-[#5425DC] text-[11px] font-semibold hover:bg-[#EDE7FF]/80 transition"
+                            >
+                              <MessageSquare className="w-3 h-3" />
+                              <span>
+                                {replyCount} {replyCount === 1 ? 'reply' : 'replies'}
+                              </span>
+                            </button>
+                          );
+                        })()}
                       </div>
                     )}
                   </div>
@@ -898,8 +1032,103 @@ export function TeamChatView({
         </form>
       </div>
 
+      {/* Thread Replies Drawer */}
+      {threadParentId && (() => {
+        const parentMsg = formattedMessages.find((m) => m.id === threadParentId);
+        if (!parentMsg) return null;
+        const threadReplies = formattedMessages.filter((m) => m.replyTo?.id === parentMsg.id);
+        return (
+          <div className="w-[300px] border-l border-slate-200/80 bg-[#FBFBFE] flex flex-col shrink-0">
+            <div className="px-4 py-3.5 border-b border-slate-200/70 flex items-center justify-between bg-white">
+              <div className="flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-[#7042F5]" />
+                <span className="text-xs font-bold text-slate-900">Thread</span>
+                <span className="text-[11px] text-slate-400">({threadReplies.length})</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setThreadParentId(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              <div className="p-3 rounded-xl bg-white border border-slate-200/80 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-bold text-slate-900">{parentMsg.sender}</span>
+                  <span className="text-slate-400">{parentMsg.time}</span>
+                </div>
+                <p className="text-xs text-slate-700 whitespace-pre-wrap">{parentMsg.content}</p>
+              </div>
+
+              <div className="space-y-2.5">
+                {threadReplies.length === 0 ? (
+                  <p className="text-[11px] text-slate-400 text-center py-4">
+                    No thread replies yet. Start the discussion below.
+                  </p>
+                ) : (
+                  threadReplies.map((reply) => (
+                    <div
+                      key={reply.id}
+                      className="p-2.5 rounded-xl bg-white border border-slate-200/70 space-y-1"
+                    >
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-bold text-slate-900">{reply.sender}</span>
+                        <span className="text-slate-400">{reply.time}</span>
+                      </div>
+                      <p className="text-xs text-slate-700 whitespace-pre-wrap">{reply.content}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {onSendBackendMessage && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const trimmed = threadReplyText.trim();
+                  if (!trimmed || sendingThreadReply) return;
+                  setSendingThreadReply(true);
+                  try {
+                    await onSendBackendMessage(trimmed, undefined, {
+                      replyTo: {
+                        id: parentMsg.id,
+                        senderName: parentMsg.sender,
+                        content: parentMsg.content.slice(0, 120),
+                      },
+                    });
+                    setThreadReplyText('');
+                  } finally {
+                    setSendingThreadReply(false);
+                  }
+                }}
+                className="p-3 border-t border-slate-200/70 bg-white flex items-center gap-2"
+              >
+                <input
+                  type="text"
+                  value={threadReplyText}
+                  onChange={(e) => setThreadReplyText(e.target.value)}
+                  placeholder="Enter thread reply"
+                  className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-none focus:border-[#7042F5]"
+                />
+                <button
+                  type="submit"
+                  disabled={!threadReplyText.trim() || sendingThreadReply}
+                  className="p-2 rounded-xl bg-[#7042F5] text-white hover:bg-[#5E32E0] disabled:opacity-50 transition"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                </button>
+              </form>
+            )}
+          </div>
+        );
+      })()}
+
       {/* COLUMN 3: Conversation Details */}
-      {showDetailsPanel && (
+      {showDetailsPanel && !threadParentId && (
         <div className="hidden lg:flex w-72 border-l border-slate-200/80 bg-slate-50/30 flex-col p-4 space-y-5 overflow-y-auto shrink-0">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-bold text-slate-900">Conversation Details</h3>

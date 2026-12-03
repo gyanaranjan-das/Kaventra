@@ -19,6 +19,23 @@ export interface TaskItem {
   activityHistory?: Array<{ id: string; text: string; time: string }>;
   dependsOn?: string[];
   recurrence?: 'NONE' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
+  taskType?: 'TASK' | 'BUG' | 'FEATURE' | 'DESIGN' | 'MILESTONE';
+  labels?: string[];
+  customFields?: Array<{
+    id: string;
+    name: string;
+    type: 'TEXT' | 'NUMBER' | 'DATE' | 'DROPDOWN' | 'CHECKBOX' | 'URL';
+    value: string;
+  }>;
+}
+
+export interface SavedProjectView {
+  id: string;
+  name: string;
+  view: 'overview' | 'kanban' | 'list' | 'calendar' | 'timeline' | 'capacity' | 'resources' | 'activity';
+  priorityFilter: 'ALL' | 'HIGH' | 'NORMAL' | 'LOW';
+  groupBy: 'NONE' | 'STAGE' | 'PRIORITY' | 'TYPE';
+  sortBy: 'DEFAULT' | 'PRIORITY' | 'TITLE' | 'DUE_DATE';
 }
 
 export interface ProjectSection {
@@ -93,6 +110,20 @@ export function ProjectWorkspaceView({
   const [searchQuery, setSearchQuery] = useState('');
   const [priorityFilter, setPriorityFilter] = useState<'ALL' | 'HIGH' | 'NORMAL' | 'LOW'>('ALL');
   const [assigneeFilter, setAssigneeFilter] = useState<string>('ALL');
+  const [groupBy, setGroupBy] = useState<'NONE' | 'STAGE' | 'PRIORITY' | 'TYPE'>('NONE');
+  const [sortBy, setSortBy] = useState<'DEFAULT' | 'PRIORITY' | 'TITLE' | 'DUE_DATE'>('DEFAULT');
+  const [savedViews, setSavedViews] = useState<SavedProjectView[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem(`kaventra:saved-views:${projectId}`);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [newLabelInput, setNewLabelInput] = useState('');
+  const [newFieldName, setNewFieldName] = useState('');
+  const [newFieldType, setNewFieldType] = useState<'TEXT' | 'NUMBER' | 'DATE' | 'DROPDOWN' | 'CHECKBOX' | 'URL'>('TEXT');
   const [showSummaryBanner, setShowSummaryBanner] = useState(true);
 
   // Default Sections & Rich Tasks fallback if none provided
@@ -408,7 +439,7 @@ export function ProjectWorkspaceView({
 
   // Filter tasks based on search & priority
   const filterTasks = (tasks: TaskItem[]) => {
-    return tasks.filter((t) => {
+    const filtered = tasks.filter((t) => {
       const matchesSearch =
         searchQuery === '' ||
         t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -417,6 +448,33 @@ export function ProjectWorkspaceView({
       const matchesAssignee = assigneeFilter === 'ALL' || t.assignee === assigneeFilter;
       return matchesSearch && matchesPriority && matchesAssignee;
     });
+
+    if (sortBy === 'DEFAULT') return filtered;
+    const rank: Record<string, number> = { HIGH: 3, NORMAL: 2, LOW: 1 };
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'PRIORITY') return (rank[b.priority] || 0) - (rank[a.priority] || 0);
+      if (sortBy === 'TITLE') return a.title.localeCompare(b.title);
+      if (sortBy === 'DUE_DATE') return (a.dueDate || '9999').localeCompare(b.dueDate || '9999');
+      return 0;
+    });
+  };
+
+  const handleSaveCurrentView = () => {
+    const name = window.prompt('Enter a name for this saved view:');
+    if (!name?.trim()) return;
+    const nextView: SavedProjectView = {
+      id: `sv-${Date.now()}`,
+      name: name.trim(),
+      view: currentView,
+      priorityFilter,
+      groupBy,
+      sortBy,
+    };
+    const next = [nextView, ...savedViews];
+    setSavedViews(next);
+    try {
+      localStorage.setItem(`kaventra:saved-views:${projectId}`, JSON.stringify(next));
+    } catch {}
   };
 
   const allTasksCount = localSections.reduce((acc, s) => acc + s.tasks.length, 0);
@@ -693,8 +751,8 @@ export function ProjectWorkspaceView({
             </button>
           </div>
 
-          {/* Quick Filters */}
-          <div className="flex items-center gap-2">
+          {/* Quick Filters, Grouping, Sorting & Saved Views */}
+          <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
               <span className="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400">
                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -706,7 +764,7 @@ export function ProjectWorkspaceView({
                 placeholder="Search tasks..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 w-44"
+                className="pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 w-40"
               />
             </div>
 
@@ -720,8 +778,78 @@ export function ProjectWorkspaceView({
               <option value="NORMAL">Normal Priority</option>
               <option value="LOW">Low Priority</option>
             </select>
+
+            <select
+              value={groupBy}
+              onChange={(e: any) => setGroupBy(e.target.value)}
+              className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:outline-none"
+              title="Group tasks"
+            >
+              <option value="NONE">Group: None</option>
+              <option value="STAGE">Group: Stage</option>
+              <option value="PRIORITY">Group: Priority</option>
+              <option value="TYPE">Group: Type</option>
+            </select>
+
+            <select
+              value={sortBy}
+              onChange={(e: any) => setSortBy(e.target.value)}
+              className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:outline-none"
+              title="Sort tasks"
+            >
+              <option value="DEFAULT">Sort: Default</option>
+              <option value="PRIORITY">Sort: Priority</option>
+              <option value="DUE_DATE">Sort: Due Date</option>
+              <option value="TITLE">Sort: Title A-Z</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={handleSaveCurrentView}
+              className="px-2.5 py-1.5 text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl cursor-pointer"
+            >
+              Save View
+            </button>
           </div>
         </div>
+
+        {savedViews.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+            <span className="text-[11px] font-semibold text-slate-400 mr-1">Saved Views:</span>
+            {savedViews.map((sv) => (
+              <span
+                key={sv.id}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCurrentView(sv.view);
+                    setPriorityFilter(sv.priorityFilter);
+                    setGroupBy(sv.groupBy);
+                    setSortBy(sv.sortBy);
+                  }}
+                  className="hover:text-indigo-700 cursor-pointer"
+                >
+                  {sv.name}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = savedViews.filter((x) => x.id !== sv.id);
+                    setSavedViews(next);
+                    try {
+                      localStorage.setItem(`kaventra:saved-views:${projectId}`, JSON.stringify(next));
+                    } catch {}
+                  }}
+                  className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* 3. WORKING VIEW: KANBAN BOARD (Matching Canvaso Reference Image 1 & 2) */}
@@ -1461,6 +1589,198 @@ export function ProjectWorkspaceView({
                 <div>
                   <span className="text-[10px] text-slate-400 block font-bold mb-1">Due Date</span>
                   <span className="font-semibold text-slate-800">{selectedTask.dueDate || 'Mar 15, 2026'}</span>
+                </div>
+              </div>
+
+              {/* Task Type & Labels */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">
+                    Task Type
+                  </label>
+                  <select
+                    value={selectedTask.taskType || 'TASK'}
+                    onChange={(e) => {
+                      const updated = { ...selectedTask, taskType: e.target.value as TaskItem['taskType'] };
+                      setSelectedTask(updated);
+                      setLocalSections((prev) =>
+                        prev.map((sec) => ({
+                          ...sec,
+                          tasks: sec.tasks.map((t) => (t.id === updated.id ? updated : t)),
+                        }))
+                      );
+                    }}
+                    className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800"
+                  >
+                    <option value="TASK">Task</option>
+                    <option value="FEATURE">Feature</option>
+                    <option value="BUG">Bug</option>
+                    <option value="DESIGN">Design</option>
+                    <option value="MILESTONE">Milestone</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">
+                    Labels
+                  </label>
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={newLabelInput}
+                      onChange={(e) => setNewLabelInput(e.target.value)}
+                      placeholder="Add label"
+                      className="flex-1 p-2 border border-slate-200 rounded-xl text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!newLabelInput.trim()) return;
+                        const nextLabels = Array.from(new Set([...(selectedTask.labels || []), newLabelInput.trim()]));
+                        const updated = { ...selectedTask, labels: nextLabels };
+                        setSelectedTask(updated);
+                        setLocalSections((prev) =>
+                          prev.map((sec) => ({
+                            ...sec,
+                            tasks: sec.tasks.map((t) => (t.id === updated.id ? updated : t)),
+                          }))
+                        );
+                        setNewLabelInput('');
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Add
+                    </button>
+                  </div>
+                  {(selectedTask.labels || []).length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {(selectedTask.labels || []).map((lbl) => (
+                        <span
+                          key={lbl}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-semibold"
+                        >
+                          {lbl}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const updated = {
+                                ...selectedTask,
+                                labels: (selectedTask.labels || []).filter((x) => x !== lbl),
+                              };
+                              setSelectedTask(updated);
+                              setLocalSections((prev) =>
+                                prev.map((sec) => ({
+                                  ...sec,
+                                  tasks: sec.tasks.map((t) => (t.id === updated.id ? updated : t)),
+                                }))
+                              );
+                            }}
+                            className="hover:text-rose-600 cursor-pointer"
+                          >
+                            ✕
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Custom Fields */}
+              <div className="space-y-2.5 p-3.5 bg-slate-50 rounded-xl border border-slate-200/80">
+                <label className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                  Custom Fields
+                </label>
+                {(selectedTask.customFields || []).map((cf) => (
+                  <div key={cf.id} className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-slate-700 w-28 truncate">{cf.name}</span>
+                    {cf.type === 'CHECKBOX' ? (
+                      <input
+                        type="checkbox"
+                        checked={cf.value === 'true'}
+                        onChange={(e) => {
+                          const updatedFields = (selectedTask.customFields || []).map((item) =>
+                            item.id === cf.id ? { ...item, value: String(e.target.checked) } : item
+                          );
+                          const updated = { ...selectedTask, customFields: updatedFields };
+                          setSelectedTask(updated);
+                          setLocalSections((prev) =>
+                            prev.map((sec) => ({
+                              ...sec,
+                              tasks: sec.tasks.map((t) => (t.id === updated.id ? updated : t)),
+                            }))
+                          );
+                        }}
+                      />
+                    ) : (
+                      <input
+                        type={cf.type === 'NUMBER' ? 'number' : cf.type === 'DATE' ? 'date' : 'text'}
+                        value={cf.value}
+                        onChange={(e) => {
+                          const updatedFields = (selectedTask.customFields || []).map((item) =>
+                            item.id === cf.id ? { ...item, value: e.target.value } : item
+                          );
+                          const updated = { ...selectedTask, customFields: updatedFields };
+                          setSelectedTask(updated);
+                          setLocalSections((prev) =>
+                            prev.map((sec) => ({
+                              ...sec,
+                              tasks: sec.tasks.map((t) => (t.id === updated.id ? updated : t)),
+                            }))
+                          );
+                        }}
+                        placeholder={`Enter ${cf.name}`}
+                        className="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs"
+                      />
+                    )}
+                  </div>
+                ))}
+                <div className="flex gap-2 pt-1">
+                  <input
+                    type="text"
+                    value={newFieldName}
+                    onChange={(e) => setNewFieldName(e.target.value)}
+                    placeholder="New custom field name"
+                    className="flex-1 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs"
+                  />
+                  <select
+                    value={newFieldType}
+                    onChange={(e) => setNewFieldType(e.target.value as any)}
+                    className="bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-xs"
+                  >
+                    <option value="TEXT">Text</option>
+                    <option value="NUMBER">Number</option>
+                    <option value="DATE">Date</option>
+                    <option value="CHECKBOX">Checkbox</option>
+                    <option value="URL">URL</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!newFieldName.trim()) return;
+                      const nextFields = [
+                        ...(selectedTask.customFields || []),
+                        {
+                          id: `cf-${Date.now()}`,
+                          name: newFieldName.trim(),
+                          type: newFieldType,
+                          value: newFieldType === 'CHECKBOX' ? 'false' : '',
+                        },
+                      ];
+                      const updated = { ...selectedTask, customFields: nextFields };
+                      setSelectedTask(updated);
+                      setLocalSections((prev) =>
+                        prev.map((sec) => ({
+                          ...sec,
+                          tasks: sec.tasks.map((t) => (t.id === updated.id ? updated : t)),
+                        }))
+                      );
+                      setNewFieldName('');
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    + Field
+                  </button>
                 </div>
               </div>
 
