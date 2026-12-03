@@ -1,5 +1,6 @@
 import { Controller, Post, Get, Patch, Body, Param, Res, Headers, BadRequestException } from '@nestjs/common';
 import { BillingService } from './billing.service';
+import { buildInvoicePdf } from './invoice-pdf.util';
 
 @Controller('api/v1/billing')
 export class BillingController {
@@ -39,18 +40,30 @@ export class BillingController {
   @Get('invoices/:id/receipt')
   async downloadInvoiceReceipt(@Param('id') invoiceId: string, @Res() res: any) {
     const inv = await this.billingService.getInvoiceReceipt(invoiceId);
-    const lines = [
-      `KAVENTRA INVOICE RECEIPT`,
-      `========================`,
-      `Invoice Number : ${inv.invoiceNumber}`,
-      `Status         : ${inv.status}`,
-      `Amount Paid    : ${inv.currency} ${Number(inv.amountPaid).toFixed(2)}`,
-      `Billing Email  : ${inv.billingAccount?.billingEmail || 'N/A'}`,
-      `Date           : ${new Date(inv.paidAt || inv.createdAt).toISOString().split('T')[0]}`,
-    ].join('\n');
-    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="${inv.invoiceNumber}.txt"`);
-    res.send(lines);
+    const rawItems = Array.isArray(inv.lineItems) ? (inv.lineItems as Array<any>) : [];
+    const lineItems = rawItems.map((item) => ({
+      description: String(item?.description || 'Kaventra Workspace Subscription'),
+      quantity: Number(item?.quantity || 1),
+      amount: Number(item?.amount ?? inv.amountPaid),
+    }));
+
+    const pdfBuffer = buildInvoicePdf({
+      invoiceNumber: inv.invoiceNumber,
+      status: inv.status,
+      currency: inv.currency || 'USD',
+      amountDue: Number(inv.amountDue || inv.amountPaid),
+      amountPaid: Number(inv.amountPaid || 0),
+      issuedAt: inv.createdAt,
+      paidAt: inv.paidAt,
+      organizationName: inv.organizationName,
+      billingEmail: inv.billingAccount?.billingEmail,
+      lineItems,
+    });
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${inv.invoiceNumber}.pdf"`);
+    res.setHeader('Content-Length', pdfBuffer.length);
+    res.send(pdfBuffer);
   }
 
   @Post('checkout')

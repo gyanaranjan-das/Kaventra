@@ -246,7 +246,17 @@ export class BillingService {
       include: { billingAccount: true },
     });
     if (!invoice) throw new NotFoundException('Invoice not found');
-    return invoice;
+
+    let organizationName = 'Organization Workspace';
+    if (invoice.billingAccount?.organizationId) {
+      const org = await this.prisma.organization.findUnique({
+        where: { id: invoice.billingAccount.organizationId },
+        select: { name: true },
+      });
+      if (org?.name) organizationName = org.name;
+    }
+
+    return { ...invoice, organizationName };
   }
 
   /**
