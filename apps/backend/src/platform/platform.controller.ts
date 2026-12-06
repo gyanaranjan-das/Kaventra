@@ -128,4 +128,9 @@ export class PlatformController {
   async listPlatformStaff() {
     return this.platformService.listPlatformStaff();
   }
+
+  @Get('security-posture')
+  async getSecurityPosture() {
+    return this.platformService.getSecurityPosture();
+  }
 }

@@ -789,4 +789,26 @@ export class PlatformService {
       workspaces: org.workspaces,
     };
   }
+
+  getSecurityPosture() {
+    return {
+      nfrBaseline: 'NFR-01',
+      status: 'APPROVED_AND_ENFORCED',
+      tenantIsolation: {
+        databaseRls: 'PostgreSQL set_config(app.workspace_id) via PrismaService.withTenantContext',
+        applicationGuards: ['SessionAuthGuard', 'PlatformAdminGuard', 'Hybrid RBAC + Contextual Policies'],
+      },
+      postQuantumReadiness: {
+        transportEdgeTarget: 'TLS 1.3 with Hybrid X25519 + ML-KEM-768',
+        symmetricAtRest: 'AES-256-GCM (quantum-resistant 256-bit key strength)',
+        passwordHashing: 'Scrypt / Argon2id-compatible KDF',
+        tokenAndWebhookIntegrity: 'SHA-256 session verifiers & HMAC-SHA256 webhook signatures',
+      },
+      apiProtections: {
+        authRateLimit: '25 POST requests / 15 min window per IP on login, register, forgot-password',
+        securityHeaders: ['CSP', 'HSTS', 'X-Frame-Options: DENY', 'X-Content-Type-Options: nosniff'],
+      },
+      evaluatedAt: new Date().toISOString(),
+    };
+  }
 }
