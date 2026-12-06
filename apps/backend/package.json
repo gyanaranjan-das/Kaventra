@@ -8,7 +8,9 @@
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
+    "start:worker": "node -r tsconfig-paths/register dist/apps/backend/src/worker/main.js",
     "test": "jest",
+    "test:boundaries": "node scripts/check-module-boundaries.mjs",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

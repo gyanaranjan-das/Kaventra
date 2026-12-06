@@ -811,4 +811,68 @@ export class PlatformService {
       evaluatedAt: new Date().toISOString(),
     };
   }
+
+  async getOrganizationEntitlements(organizationId: string) {
+    const sub = await this.prisma.subscription.findFirst({
+      where: { organizationId },
+      orderBy: { createdAt: 'desc' },
+    });
+    const planTier = (sub?.planTier || 'FREE').toUpperCase();
+
+    const matrix: Record<string, {
+      maxMembers: number;
+      maxWorkspaces: number;
+      maxStorageMb: number;
+      monthlyAutomationQuota: number;
+      clientPortalEnabled: boolean;
+      customBrandingEnabled: boolean;
+      advancedAnalyticsEnabled: boolean;
+    }> = {
+      FREE: {
+        maxMembers: 5,
+        maxWorkspaces: 1,
+        maxStorageMb: 1024,
+        monthlyAutomationQuota: 100,
+        clientPortalEnabled: false,
+        customBrandingEnabled: false,
+        advancedAnalyticsEnabled: false,
+      },
+      PRO: {
+        maxMembers: 25,
+        maxWorkspaces: 5,
+        maxStorageMb: 25600,
+        monthlyAutomationQuota: 2500,
+        clientPortalEnabled: true,
+        customBrandingEnabled: false,
+        advancedAnalyticsEnabled: true,
+      },
+      BUSINESS: {
+        maxMembers: 100,
+        maxWorkspaces: 20,
+        maxStorageMb: 102400,
+        monthlyAutomationQuota: 15000,
+        clientPortalEnabled: true,
+        customBrandingEnabled: true,
+        advancedAnalyticsEnabled: true,
+      },
+      ENTERPRISE: {
+        maxMembers: 10000,
+        maxWorkspaces: 500,
+        maxStorageMb: 1024000,
+        monthlyAutomationQuota: 250000,
+        clientPortalEnabled: true,
+        customBrandingEnabled: true,
+        advancedAnalyticsEnabled: true,
+      },
+    };
+
+    const effective = matrix[planTier] || matrix.FREE;
+    return {
+      organizationId,
+      planTier,
+      subscriptionStatus: sub?.status || 'NONE',
+      entitlements: effective,
+      evaluatedAt: new Date().toISOString(),
+    };
+  }
 }

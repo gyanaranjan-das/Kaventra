@@ -133,4 +133,9 @@ export class PlatformController {
   async getSecurityPosture() {
     return this.platformService.getSecurityPosture();
   }
+
+  @Get('organizations/:id/entitlements')
+  async getOrganizationEntitlements(@Param('id') organizationId: string) {
+    return this.platformService.getOrganizationEntitlements(organizationId);
+  }
 }
