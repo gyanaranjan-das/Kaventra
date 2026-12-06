@@ -1,5 +1,5 @@
 export type TaskViewMode = 'kanban' | 'gantt' | 'capacity';
-export type WorkspaceTab = 'dashboard' | 'projects' | 'tasks' | 'my-tasks' | 'team' | 'chat' | 'vault' | 'automations' | 'billing' | 'security' | 'settings' | 'profile';
+export type WorkspaceTab = 'dashboard' | 'projects' | 'tasks' | 'my-tasks' | 'time-tracking' | 'resources' | 'inbox' | 'team' | 'clients' | 'chat' | 'meetings' | 'knowledge' | 'activity' | 'vault' | 'reports' | 'automations' | 'billing' | 'security' | 'settings' | 'profile';
 export interface WorkspaceClientState {
     activeOrganizationId: string;
     activeWorkspaceId: string;

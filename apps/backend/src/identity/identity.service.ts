@@ -179,8 +179,11 @@ export class IdentityService {
     const rawSessionToken = crypto.randomBytes(32).toString('hex');
     const verifierHash = crypto.createHash('sha256').update(rawSessionToken).digest('hex');
 
-    // 14-day session expiry
-    const expiresAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+    // 30-day persistent session when rememberMe is true, 24-hour session otherwise
+    const ttlMs = dto.rememberMe
+      ? 30 * 24 * 60 * 60 * 1000
+      : 24 * 60 * 60 * 1000;
+    const expiresAt = new Date(Date.now() + ttlMs);
 
     const session = await this.prisma.session.create({
       data: {
@@ -201,6 +204,32 @@ export class IdentityService {
       sessionId: session.id,
       userId: user.id,
       displayName: user.displayName,
+      expiresAt,
+      rememberMe: Boolean(dto.rememberMe),
+    };
+  }
+
+  /**
+   * Sliding-window refresh for an active session cookie.
+   */
+  async refreshSession(rawSessionToken?: string) {
+    if (!rawSessionToken) {
+      throw new UnauthorizedException('No active session token provided.');
+    }
+    const verifierHash = crypto.createHash('sha256').update(rawSessionToken).digest('hex');
+    const session = await this.prisma.session.findFirst({ where: { verifierHash } });
+    if (!session || session.revokedAt || session.expiresAt < new Date()) {
+      throw new UnauthorizedException('Session is invalid or expired.');
+    }
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    await this.prisma.session.update({
+      where: { id: session.id },
+      data: { expiresAt },
+    });
+    return {
+      sessionToken: rawSessionToken,
+      sessionId: session.id,
+      userId: session.userId,
       expiresAt,
     };
   }

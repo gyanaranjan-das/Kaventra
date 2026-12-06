@@ -36,11 +36,13 @@ interface AuditRecordItem {
 }
 
 export default function PlatformAdminHomePage() {
-  const [activeTab, setActiveTab] = useState<'overview' | 'tenants' | 'support' | 'audit' | 'backups'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'tenants' | 'support' | 'audit' | 'backups' | 'flags' | 'staff'>('overview');
   const [metrics, setMetrics] = useState<PlatformMetrics | null>(null);
   const [tenants, setTenants] = useState<TenantItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditRecordItem[]>([]);
   const [backups, setBackups] = useState<any[]>([]);
+  const [featureFlags, setFeatureFlags] = useState<Array<{ key: string; name: string; enabledGlobally: boolean; rolloutPct: number }>>([]);
+  const [staffList, setStaffList] = useState<Array<{ id: string; displayName: string; accountStatus: string; emails?: Array<{ email: string }> }>>([]);
   const [isTriggeringBackup, setIsTriggeringBackup] = useState(false);
   const [activeGrant, setActiveGrant] = useState<{
     id: string;
@@ -54,13 +56,13 @@ export default function PlatformAdminHomePage() {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get('tab');
-      if (tabParam && ['overview', 'tenants', 'support', 'audit', 'backups'].includes(tabParam)) {
+      if (tabParam && ['overview', 'tenants', 'support', 'audit', 'backups', 'flags', 'staff'].includes(tabParam)) {
         setActiveTab(tabParam as any);
       }
     }
   }, []);
 
-  const updateRouteState = (tab: 'overview' | 'tenants' | 'support' | 'audit' | 'backups') => {
+  const updateRouteState = (tab: 'overview' | 'tenants' | 'support' | 'audit' | 'backups' | 'flags' | 'staff') => {
     setActiveTab(tab);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
@@ -94,11 +96,13 @@ export default function PlatformAdminHomePage() {
         setOperatorUserId(sessionJson.user.id);
       }
 
-      const [metricRes, orgRes, auditRes, backupRes] = await Promise.all([
+      const [metricRes, orgRes, auditRes, backupRes, flagRes, staffRes] = await Promise.all([
         fetch(`${API_BASE_URL}/api/v1/platform/metrics`, { credentials: 'include' }),
         fetch(`${API_BASE_URL}/api/v1/platform/organizations`, { credentials: 'include' }),
         fetch(`${API_BASE_URL}/api/v1/platform/audit-logs`, { credentials: 'include' }),
         fetch(`${API_BASE_URL}/api/v1/platform/database/backups`, { credentials: 'include' }),
+        fetch(`${API_BASE_URL}/api/v1/platform/feature-flags`, { credentials: 'include' }),
+        fetch(`${API_BASE_URL}/api/v1/platform/staff`, { credentials: 'include' }),
       ]);
 
       if (metricRes.status === 401) {
@@ -115,6 +119,8 @@ export default function PlatformAdminHomePage() {
       if (orgRes.ok) setTenants(await orgRes.json());
       if (auditRes.ok) setAuditLogs(await auditRes.json());
       if (backupRes.ok) setBackups(await backupRes.json());
+      if (flagRes.ok) setFeatureFlags(await flagRes.json());
+      if (staffRes.ok) setStaffList(await staffRes.json());
     } catch (e) {
       console.warn('Unable to load platform data from backend:', e);
     }
@@ -419,6 +425,18 @@ export default function PlatformAdminHomePage() {
           >
             Database Snapshots
           </button>
+          <button
+            onClick={() => updateRouteState('flags')}
+            className={`px-3 py-1 rounded-md transition-colors ${activeTab === 'flags' ? 'bg-rose-500/20 text-rose-300 font-semibold' : 'text-slate-400 hover:text-white'}`}
+          >
+            Config &amp; Flags
+          </button>
+          <button
+            onClick={() => updateRouteState('staff')}
+            className={`px-3 py-1 rounded-md transition-colors ${activeTab === 'staff' ? 'bg-rose-500/20 text-rose-300 font-semibold' : 'text-slate-400 hover:text-white'}`}
+          >
+            Platform Staff
+          </button>
         </div>
       </div>
 
@@ -537,6 +555,7 @@ export default function PlatformAdminHomePage() {
                   <th className="py-2.5">Members</th>
                   <th className="py-2.5">Workspaces</th>
                   <th className="py-2.5">Status</th>
+                  <th className="py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 text-slate-300">
@@ -552,9 +571,54 @@ export default function PlatformAdminHomePage() {
                     <td className="py-2.5">{t.memberCount} active</td>
                     <td className="py-2.5">{t.workspaceCount} isolated</td>
                     <td className="py-2.5">
-                      <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded text-[10px]">
+                      <span
+                        className={`border px-1.5 py-0.5 rounded text-[10px] ${
+                          t.status === 'SUSPENDED'
+                            ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                            : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                        }`}
+                      >
                         {t.status}
                       </span>
+                    </td>
+                    <td className="py-2.5 text-right space-x-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const nextStatus = t.status === 'SUSPENDED' ? 'ACTIVE' : 'SUSPENDED';
+                          await fetch(`${API_BASE_URL}/api/v1/platform/organizations/${t.id}/status`, {
+                            method: 'PATCH',
+                            credentials: 'include',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ status: nextStatus }),
+                          });
+                          await fetchData();
+                        }}
+                        className="px-2 py-1 rounded border border-slate-700 hover:border-rose-400 text-[10px] font-semibold text-slate-200 cursor-pointer"
+                      >
+                        {t.status === 'SUSPENDED' ? 'Reactivate' : 'Suspend'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await fetch(`${API_BASE_URL}/api/v1/platform/organizations/${t.id}/export`, {
+                            credentials: 'include',
+                          });
+                          if (res.ok) {
+                            const data = await res.json();
+                            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = `${t.slug}-metadata-export.json`;
+                            a.click();
+                            URL.revokeObjectURL(url);
+                          }
+                        }}
+                        className="px-2 py-1 rounded border border-slate-700 hover:border-blue-400 text-[10px] font-semibold text-slate-200 cursor-pointer"
+                      >
+                        Export
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -663,6 +727,74 @@ export default function PlatformAdminHomePage() {
                 )}
               </tbody>
             </table>
+          </div>
+        </Card>
+
+        {/* Global Feature Flags & Platform Configuration */}
+        <Card className="border-slate-800 bg-slate-900/60 p-6 space-y-4">
+          <div className="flex justify-between items-center">
+            <div>
+              <h2 className="text-base font-bold text-white">Global Feature Flags &amp; Configuration</h2>
+              <p className="text-xs text-slate-400">Controlled feature rollouts, maintenance mode, and audited platform toggles.</p>
+            </div>
+          </div>
+          <div className="space-y-2.5">
+            {featureFlags.map((flag) => (
+              <div
+                key={flag.key}
+                className="p-3.5 rounded-xl border border-slate-800 bg-slate-950/60 flex items-center justify-between gap-3 text-xs"
+              >
+                <div>
+                  <div className="font-bold text-white">{flag.name}</div>
+                  <div className="text-[11px] font-mono text-slate-400">
+                    {flag.key} • Rollout: {flag.rolloutPct}%
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await fetch(`${API_BASE_URL}/api/v1/platform/feature-flags`, {
+                      method: 'POST',
+                      credentials: 'include',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        key: flag.key,
+                        enabledGlobally: !flag.enabledGlobally,
+                      }),
+                    });
+                    await fetchData();
+                  }}
+                  className={`px-3 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
+                    flag.enabledGlobally
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                      : 'bg-slate-800 text-slate-400 border border-slate-700'
+                  }`}
+                >
+                  {flag.enabledGlobally ? 'ENABLED' : 'DISABLED'}
+                </button>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        {/* Platform Staff Directory */}
+        <Card className="border-slate-800 bg-slate-900/60 p-6 space-y-4">
+          <div>
+            <h2 className="text-base font-bold text-white">Platform Operators &amp; Staff ({staffList.length})</h2>
+            <p className="text-xs text-slate-400">Authorized platform administrators isolated from tenant memberships.</p>
+          </div>
+          <div className="space-y-2">
+            {staffList.map((st) => (
+              <div key={st.id} className="p-3 rounded-xl border border-slate-800 bg-slate-950/60 flex items-center justify-between text-xs">
+                <div>
+                  <div className="font-bold text-white">{st.displayName}</div>
+                  <div className="text-[11px] text-slate-400">{st.emails?.[0]?.email || st.id}</div>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-rose-500/10 text-rose-300 border border-rose-500/20 text-[10px] font-mono">
+                  {st.accountStatus}
+                </span>
+              </div>
+            ))}
           </div>
         </Card>
       </main>

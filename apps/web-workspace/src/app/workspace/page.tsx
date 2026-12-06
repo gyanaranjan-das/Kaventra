@@ -34,6 +34,7 @@ import { VideoMeetingsView } from '@/components/video-meetings-view';
 import { KnowledgeBaseView } from '@/components/knowledge-base-view';
 import { ActivityFeedView } from '@/components/activity-feed-view';
 import { TimeTrackingView } from '@/components/time-tracking-view';
+import { ResourceManagementView } from '@/components/resource-management-view';
 import { ClientsView } from '@/components/clients-view';
 import { ProfileView } from '@/components/profile-view';
 import { applyAppearancePreferences, loadPersonalSettings } from '@/lib/personal-preferences';
@@ -315,6 +316,8 @@ export default function WorkspaceHomePage() {
         'projects',
         'tasks',
         'my-tasks',
+        'time-tracking',
+        'resources',
         'team',
         'chat',
         'vault',
@@ -1169,6 +1172,18 @@ export default function WorkspaceHomePage() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                   {!sidebarCollapsed && <span>Time Tracking</span>}
+                </button>
+
+                <button
+                  onClick={() => { updateRouteState('resources'); setMobileNavOpen(false); }}
+                  title="Resources & Capacity"
+                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs transition ${activeTab === 'resources' ? 'bg-slate-900 text-white font-bold shadow-xs' : 'text-slate-600 hover:bg-slate-100/70 hover:text-slate-900'
+                    }`}
+                >
+                  <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                  </svg>
+                  {!sidebarCollapsed && <span>Resources &amp; Capacity</span>}
                 </button>
               </div>
             </div>
@@ -2059,8 +2074,20 @@ export default function WorkspaceHomePage() {
                 setDefaultChannelId(channelId);
                 setUnreadByChannel((prev) => ({ ...prev, [channelId]: 0 }));
                 loadChannelMessages(channelId);
+                if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN && sessionUser?.id) {
+                  wsRef.current.send(
+                    `42/realtime,${JSON.stringify([
+                      'chat:read_receipt',
+                      {
+                        channelId,
+                        userId: sessionUser.id,
+                        lastReadAt: new Date().toISOString(),
+                      },
+                    ])}`,
+                  );
+                }
               }}
-              onCreateChannel={async (name, topic, isPrivate) => {
+              onCreateChannel={async (name, topic, isPrivate, options) => {
                 const res = await fetch(`${API_BASE_URL}/api/v1/collaboration/channels`, {
                   method: 'POST',
                   credentials: 'include',
@@ -2068,13 +2095,30 @@ export default function WorkspaceHomePage() {
                     'Content-Type': 'application/json',
                     'x-workspace-id': workspaceId,
                   },
-                  body: JSON.stringify({ name, topic, isPrivate }),
+                  body: JSON.stringify({ name, topic, isPrivate, ...options }),
                 });
                 if (res.ok) {
                   const created = await res.json();
                   setChatChannels((prev) => [...prev, created]);
                   setDefaultChannelId(created.id);
                   setMessages([]);
+                }
+              }}
+              onUpdateChannelSettings={async (channelId, settings) => {
+                const res = await fetch(
+                  `${API_BASE_URL}/api/v1/collaboration/channels/${channelId}/settings`,
+                  {
+                    method: 'PATCH',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(settings),
+                  },
+                );
+                if (res.ok) {
+                  const updated = await res.json();
+                  setChatChannels((prev) =>
+                    prev.map((c) => (c.id === channelId ? { ...c, ...updated } : c)),
+                  );
                 }
               }}
               onStartDm={async (targetUserId) => {
@@ -2357,11 +2401,16 @@ export default function WorkspaceHomePage() {
         {activeTab === 'automations' && (
           <div className="p-6">
             <AutomationRulesView
+              organizationId={orgId}
+              workspaceId={workspaceId}
+              apiBaseUrl={API_BASE_URL}
               backendRules={rules}
               logs={automationLogs}
+              onRefreshLogs={loadRules}
               onCreateRule={async (payload: AutomationRulePayload) => {
                 const res = await fetch(`${API_BASE_URL}/api/v1/automation/rules`, {
                   method: 'POST',
+                  credentials: 'include',
                   headers: {
                     'Content-Type': 'application/json',
                     'x-workspace-id': workspaceId,
@@ -2378,6 +2427,7 @@ export default function WorkspaceHomePage() {
               onUpdateRule={async (ruleId: string, payload: AutomationRulePayload) => {
                 const res = await fetch(`${API_BASE_URL}/api/v1/automation/rules/${ruleId}`, {
                   method: 'PATCH',
+                  credentials: 'include',
                   headers: {
                     'Content-Type': 'application/json',
                     'x-workspace-id': workspaceId,
@@ -2394,6 +2444,7 @@ export default function WorkspaceHomePage() {
               onToggleRule={async (ruleId: string) => {
                 const res = await fetch(`${API_BASE_URL}/api/v1/automation/rules/${ruleId}/toggle`, {
                   method: 'PATCH',
+                  credentials: 'include',
                   headers: { 'x-workspace-id': workspaceId },
                 });
                 if (!res.ok) throw new Error('Failed to toggle automation rule.');
@@ -2402,6 +2453,7 @@ export default function WorkspaceHomePage() {
               onDeleteRule={async (ruleId: string) => {
                 const res = await fetch(`${API_BASE_URL}/api/v1/automation/rules/${ruleId}`, {
                   method: 'DELETE',
+                  credentials: 'include',
                   headers: { 'x-workspace-id': workspaceId },
                 });
                 if (!res.ok) throw new Error('Failed to delete automation rule.');
@@ -2410,6 +2462,7 @@ export default function WorkspaceHomePage() {
               onTestTrigger={async (eventName: string, payload?: Record<string, any>) => {
                 const res = await fetch(`${API_BASE_URL}/api/v1/automation/test-trigger`, {
                   method: 'POST',
+                  credentials: 'include',
                   headers: {
                     'Content-Type': 'application/json',
                     'x-workspace-id': workspaceId,
@@ -2508,6 +2561,18 @@ export default function WorkspaceHomePage() {
               activeTimer={activeTimer}
               onToggleTimer={toggleTimer}
               onResetTimer={() => setElapsedSeconds(0)}
+            />
+          </div>
+        )}
+
+        {/* VIEW 08g-2: RESOURCE MANAGEMENT */}
+        {activeTab === 'resources' && (
+          <div className="p-6">
+            <ResourceManagementView
+              workspaceId={workspaceId}
+              apiBaseUrl={API_BASE_URL}
+              projects={projects}
+              currentUserName={sessionUser?.displayName || 'Workspace Member'}
             />
           </div>
         )}

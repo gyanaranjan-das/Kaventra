@@ -51,11 +51,24 @@ export interface BackendChatMessage {
   createdAt: string;
 }
 
+export type ChannelScope =
+  | 'ORGANIZATION'
+  | 'WORKSPACE'
+  | 'TEAM'
+  | 'PROJECT'
+  | 'PRIVATE'
+  | 'ANNOUNCEMENT';
+
+export type HistoryVisibility = 'ALL' | 'FROM_JOIN' | 'DAYS_30';
+
 export interface BackendChannelItem {
   id: string;
   name: string;
   topic?: string | null;
   isPrivate?: boolean;
+  scope?: ChannelScope;
+  historyVisibility?: HistoryVisibility;
+  clientVisible?: boolean;
 }
 
 interface TeamChatViewProps {
@@ -65,7 +78,24 @@ interface TeamChatViewProps {
   chatMembers?: ChatMemberOption[];
   typingUserName?: string | null;
   onSelectChannel?: (channelId: string) => void;
-  onCreateChannel?: (name: string, topic?: string, isPrivate?: boolean) => Promise<void> | void;
+  onCreateChannel?: (
+    name: string,
+    topic?: string,
+    isPrivate?: boolean,
+    options?: {
+      scope?: ChannelScope;
+      historyVisibility?: HistoryVisibility;
+      clientVisible?: boolean;
+    },
+  ) => Promise<void> | void;
+  onUpdateChannelSettings?: (
+    channelId: string,
+    settings: {
+      scope?: ChannelScope;
+      historyVisibility?: HistoryVisibility;
+      clientVisible?: boolean;
+    },
+  ) => Promise<void> | void;
   onDeleteChannel?: (channelId: string) => Promise<void> | void;
   onStartDm?: (targetUserId: string) => Promise<void> | void;
   backendMessages?: BackendChatMessage[];
@@ -101,6 +131,7 @@ export function TeamChatView({
   typingUserName = null,
   onSelectChannel,
   onCreateChannel,
+  onUpdateChannelSettings,
   onDeleteChannel,
   onStartDm,
   backendMessages = [],
@@ -135,6 +166,9 @@ export function TeamChatView({
       isDm,
       description: isDm ? 'Private 1-on-1 direct message.' : c.topic || 'Workspace collaboration channel.',
       isPrivate: Boolean(c.isPrivate),
+      scope: (c.scope || (c.isPrivate ? 'PRIVATE' : 'WORKSPACE')) as ChannelScope,
+      historyVisibility: (c.historyVisibility || 'ALL') as HistoryVisibility,
+      clientVisible: Boolean(c.clientVisible),
       unread: unreadByChannel[c.id] || 0,
     };
   });
@@ -165,6 +199,9 @@ export function TeamChatView({
   const [newChannelName, setNewChannelName] = useState('');
   const [newChannelTopic, setNewChannelTopic] = useState('');
   const [newChannelPrivate, setNewChannelPrivate] = useState(false);
+  const [newChannelScope, setNewChannelScope] = useState<ChannelScope>('WORKSPACE');
+  const [newChannelHistory, setNewChannelHistory] = useState<HistoryVisibility>('ALL');
+  const [newChannelClientVisible, setNewChannelClientVisible] = useState(false);
   const [creatingChannel, setCreatingChannel] = useState(false);
 
   const [showDmPicker, setShowDmPicker] = useState(false);
@@ -307,11 +344,19 @@ export function TeamChatView({
       await onCreateChannel(
         newChannelName.trim().toLowerCase().replace(/\s+/g, '-'),
         newChannelTopic.trim() || undefined,
-        newChannelPrivate,
+        newChannelPrivate || newChannelScope === 'PRIVATE',
+        {
+          scope: newChannelScope,
+          historyVisibility: newChannelHistory,
+          clientVisible: newChannelClientVisible,
+        },
       );
       setNewChannelName('');
       setNewChannelTopic('');
       setNewChannelPrivate(false);
+      setNewChannelScope('WORKSPACE');
+      setNewChannelHistory('ALL');
+      setNewChannelClientVisible(false);
       setShowNewChannelForm(false);
     } finally {
       setCreatingChannel(false);
@@ -386,6 +431,35 @@ export function TeamChatView({
                   placeholder="Topic (optional)"
                   className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs outline-none focus:border-[#7042F5]"
                 />
+                <div className="grid grid-cols-2 gap-1.5">
+                  <select
+                    value={newChannelScope}
+                    onChange={(e) => {
+                      const val = e.target.value as ChannelScope;
+                      setNewChannelScope(val);
+                      if (val === 'PRIVATE') setNewChannelPrivate(true);
+                    }}
+                    className="px-2 py-1 rounded-lg border border-slate-200 text-[11px] bg-white text-slate-700 outline-none focus:border-[#7042F5]"
+                    title="Channel scope"
+                  >
+                    <option value="WORKSPACE">Workspace</option>
+                    <option value="ORGANIZATION">Organization</option>
+                    <option value="TEAM">Team</option>
+                    <option value="PROJECT">Project</option>
+                    <option value="PRIVATE">Private</option>
+                    <option value="ANNOUNCEMENT">Announcement</option>
+                  </select>
+                  <select
+                    value={newChannelHistory}
+                    onChange={(e) => setNewChannelHistory(e.target.value as HistoryVisibility)}
+                    className="px-2 py-1 rounded-lg border border-slate-200 text-[11px] bg-white text-slate-700 outline-none focus:border-[#7042F5]"
+                    title="History visibility"
+                  >
+                    <option value="ALL">All History</option>
+                    <option value="FROM_JOIN">From Join</option>
+                    <option value="DAYS_30">Last 30 Days</option>
+                  </select>
+                </div>
                 <label className="flex items-center gap-2 text-[11px] text-slate-600 cursor-pointer">
                   <input
                     type="checkbox"
@@ -395,6 +469,15 @@ export function TeamChatView({
                   />
                   <Lock className="w-3 h-3 text-slate-500" />
                   <span>Private channel</span>
+                </label>
+                <label className="flex items-center gap-2 text-[11px] text-slate-600 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newChannelClientVisible}
+                    onChange={(e) => setNewChannelClientVisible(e.target.checked)}
+                    className="rounded accent-[#7042F5]"
+                  />
+                  <span>Client-visible conversation</span>
                 </label>
                 <div className="flex justify-end gap-1.5">
                   <button
@@ -617,7 +700,7 @@ export function TeamChatView({
         {/* Conversation Header */}
         <div className="px-5 py-3.5 border-b border-slate-200/80 flex items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                 {activeChannel.isDm ? (
                   activeChannel.name
@@ -628,6 +711,16 @@ export function TeamChatView({
                   </>
                 )}
               </h2>
+              {!activeChannel.isDm && (
+                <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold uppercase tracking-wider">
+                  {activeChannel.scope}
+                </span>
+              )}
+              {activeChannel.clientVisible && (
+                <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
+                  Client Shared
+                </span>
+              )}
               <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
                 Live Socket.IO
               </span>
@@ -1093,7 +1186,7 @@ export function TeamChatView({
                   if (!trimmed || sendingThreadReply) return;
                   setSendingThreadReply(true);
                   try {
-                    await onSendBackendMessage(trimmed, undefined, {
+                    await onSendBackendMessage(trimmed, {
                       replyTo: {
                         id: parentMsg.id,
                         senderName: parentMsg.sender,
@@ -1188,7 +1281,61 @@ export function TeamChatView({
             )}
           </div>
 
-          <div className="pt-3 border-t border-slate-200/70 space-y-2 text-xs">
+          <div className="pt-3 border-t border-slate-200/70 space-y-2.5 text-xs">
+            {canModerateChat && onUpdateChannelSettings && !activeChannel.isDm && (
+              <div className="p-3 bg-white border border-slate-200/80 rounded-xl space-y-2.5 mb-2">
+                <div className="text-[11px] font-bold text-slate-800">Channel Policies</div>
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-500 mb-1">Scope</label>
+                  <select
+                    value={activeChannel.scope}
+                    onChange={(e) =>
+                      onUpdateChannelSettings(activeChannel.id, {
+                        scope: e.target.value as ChannelScope,
+                      })
+                    }
+                    className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-[11px] bg-white text-slate-700"
+                  >
+                    <option value="WORKSPACE">Workspace</option>
+                    <option value="ORGANIZATION">Organization</option>
+                    <option value="TEAM">Team</option>
+                    <option value="PROJECT">Project</option>
+                    <option value="PRIVATE">Private</option>
+                    <option value="ANNOUNCEMENT">Announcement</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-500 mb-1">History Visibility</label>
+                  <select
+                    value={activeChannel.historyVisibility}
+                    onChange={(e) =>
+                      onUpdateChannelSettings(activeChannel.id, {
+                        historyVisibility: e.target.value as HistoryVisibility,
+                      })
+                    }
+                    className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-[11px] bg-white text-slate-700"
+                  >
+                    <option value="ALL">All History</option>
+                    <option value="FROM_JOIN">From Member Join</option>
+                    <option value="DAYS_30">Last 30 Days</option>
+                  </select>
+                </div>
+                <label className="flex items-center justify-between cursor-pointer pt-0.5">
+                  <span className="text-[11px] font-medium text-slate-700">Share with Clients</span>
+                  <input
+                    type="checkbox"
+                    checked={activeChannel.clientVisible}
+                    onChange={(e) =>
+                      onUpdateChannelSettings(activeChannel.id, {
+                        clientVisible: e.target.checked,
+                      })
+                    }
+                    className="rounded accent-[#7042F5]"
+                  />
+                </label>
+              </div>
+            )}
+
             <label className="flex items-center justify-between cursor-pointer">
               <span className="font-medium text-slate-700">Notifications</span>
               <input

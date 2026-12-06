@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 export interface BackendAutomationRule {
   id: string;
@@ -32,6 +32,9 @@ export interface AutomationRulePayload {
 }
 
 interface AutomationRulesViewProps {
+  organizationId?: string;
+  workspaceId?: string;
+  apiBaseUrl?: string;
   backendRules?: BackendAutomationRule[];
   logs?: AutomationExecutionLog[];
   onCreateRule?: (payload: AutomationRulePayload) => Promise<void>;
@@ -39,9 +42,10 @@ interface AutomationRulesViewProps {
   onToggleRule?: (ruleId: string) => Promise<void>;
   onDeleteRule?: (ruleId: string) => Promise<void>;
   onTestTrigger?: (eventName: string, payload?: Record<string, any>) => Promise<{ matchedCount: number } | void>;
+  onRefreshLogs?: () => Promise<void>;
 }
 
-type RuleTab = 'rules' | 'builder' | 'history';
+type RuleTab = 'rules' | 'builder' | 'history' | 'integrations';
 type BlockType = 'trigger' | 'condition' | 'action';
 
 const TRIGGER_OPTIONS = [
@@ -96,6 +100,9 @@ export function buildActionsFromPayload(payload: AutomationRulePayload) {
 }
 
 export function AutomationRulesView({
+  organizationId = '',
+  workspaceId = '',
+  apiBaseUrl = 'http://localhost:4000',
   backendRules = [],
   logs = [],
   onCreateRule,
@@ -103,6 +110,7 @@ export function AutomationRulesView({
   onToggleRule,
   onDeleteRule,
   onTestTrigger,
+  onRefreshLogs,
 }: AutomationRulesViewProps) {
   const [activeTab, setActiveTab] = useState<RuleTab>('rules');
   const [ruleFilter, setRuleFilter] = useState<'ALL' | 'ACTIVE' | 'PAUSED'>('ALL');
@@ -110,6 +118,36 @@ export function AutomationRulesView({
 
   // Visual Builder state
   const [selectedBlock, setSelectedBlock] = useState<BlockType>('trigger');
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [generatingDraft, setGeneratingDraft] = useState(false);
+
+  // Integrations & Webhooks state
+  const [definitions, setDefinitions] = useState<Array<{ providerKey: string; name: string; category: string }>>([]);
+  const [connections, setConnections] = useState<Array<{ id: string; providerKey: string; accountIdentifier: string; status: string }>>([]);
+  const [webhooks, setWebhooks] = useState<Array<{ id: string; endpointUrl: string; isActive: boolean; subscribedEvents: string[]; deliveries?: any[] }>>([]);
+  const [newWebhookUrl, setNewWebhookUrl] = useState('');
+  const [newWebhookSecret, setNewWebhookSecret] = useState<string | null>(null);
+
+  const loadIntegrationsAndWebhooks = useCallback(async () => {
+    if (!organizationId) return;
+    try {
+      const headers = { 'x-organization-id': organizationId };
+      const [dRes, cRes, wRes] = await Promise.all([
+        fetch(`${apiBaseUrl}/api/v1/integrations/definitions`, { credentials: 'include' }),
+        fetch(`${apiBaseUrl}/api/v1/integrations/connections`, { credentials: 'include', headers }),
+        fetch(`${apiBaseUrl}/api/v1/integrations/webhooks`, { credentials: 'include', headers }),
+      ]);
+      if (dRes.ok) setDefinitions(await dRes.json());
+      if (cRes.ok) setConnections(await cRes.json());
+      if (wRes.ok) setWebhooks(await wRes.json());
+    } catch {}
+  }, [apiBaseUrl, organizationId]);
+
+  useEffect(() => {
+    if (activeTab === 'integrations') {
+      loadIntegrationsAndWebhooks();
+    }
+  }, [activeTab, loadIntegrationsAndWebhooks]);
   const [ruleName, setRuleName] = useState('New Workflow Automation');
   const [triggerVal, setTriggerVal] = useState(TRIGGER_OPTIONS[0].value);
   const [conditionVal, setConditionVal] = useState(CONDITION_OPTIONS[0].value);
@@ -329,8 +367,9 @@ export function AutomationRulesView({
         {(
           [
             { id: 'rules', label: `Rules (${normalizedRules.length})` },
-            { id: 'builder', label: editingRuleId ? 'Edit Rule' : 'Visual Builder' },
+            { id: 'builder', label: editingRuleId ? 'Edit Rule' : 'Visual Builder & AI' },
             { id: 'history', label: `Execution History & Failure Logs (${logs.length})` },
+            { id: 'integrations', label: 'Integrations & Webhooks' },
           ] as const
         ).map((tab) => (
           <button
@@ -451,6 +490,47 @@ export function AutomationRulesView({
 
       {/* TAB 2: VISUAL AUTOMATION BUILDER */}
       {activeTab === 'builder' && (
+        <div className="space-y-4">
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-xs flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              value={aiPrompt}
+              onChange={(e) => setAiPrompt(e.target.value)}
+              placeholder="Describe an automation in plain English to draft a workflow"
+              className="flex-1 min-w-[240px] px-3 py-2 rounded-xl border border-slate-200 text-xs"
+            />
+            <button
+              type="button"
+              disabled={generatingDraft || !aiPrompt.trim()}
+              onClick={async () => {
+                setGeneratingDraft(true);
+                try {
+                  const res = await fetch(`${apiBaseUrl}/api/v1/automation/ai-draft`, {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prompt: aiPrompt.trim() }),
+                  });
+                  if (res.ok) {
+                    const draft = await res.json();
+                    setRuleName(draft.title || 'AI Proposed Workflow');
+                    setTriggerVal(draft.triggerEvent || TRIGGER_OPTIONS[0].value);
+                    setConditionVal(draft.conditionKey || CONDITION_OPTIONS[0].value);
+                    setActionVal(draft.actionKey || ACTION_OPTIONS[0].value);
+                    setStatusBanner({
+                      type: 'success',
+                      text: draft.summary || 'AI draft loaded into builder. Review and save to activate.',
+                    });
+                  }
+                } finally {
+                  setGeneratingDraft(false);
+                }
+              }}
+              className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+            >
+              {generatingDraft ? 'Drafting...' : 'Generate AI Draft'}
+            </button>
+          </div>
         <form onSubmit={handleSaveRule} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 bg-slate-50 border border-slate-200/80 rounded-2xl p-6 space-y-4 flex flex-col justify-between">
             <div className="flex items-center justify-between gap-3">
@@ -619,6 +699,7 @@ export function AutomationRulesView({
             )}
           </div>
         </form>
+        </div>
       )}
 
       {/* TAB 3: EXECUTION HISTORY & FAILURE LOGS */}
@@ -654,7 +735,7 @@ export function AutomationRulesView({
                       <td className="py-3.5 px-4 text-slate-600">{log.triggeredBy}</td>
                       <td className="py-3.5 px-4 text-slate-500">{log.time}</td>
                       <td className="py-3.5 px-4 text-slate-500">{log.duration}</td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-3.5 px-4 flex items-center gap-2">
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                             log.status === 'SUCCESS'
@@ -664,12 +745,177 @@ export function AutomationRulesView({
                         >
                           {log.status}
                         </span>
+                        {log.status === 'FAILED' && workspaceId && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await fetch(`${apiBaseUrl}/api/v1/automation/logs/${log.id}/retry`, {
+                                method: 'POST',
+                                credentials: 'include',
+                                headers: { 'x-workspace-id': workspaceId },
+                              });
+                              await onRefreshLogs?.();
+                            }}
+                            className="text-[11px] font-semibold text-[#7042F5] hover:underline cursor-pointer"
+                          >
+                            Retry
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: INTEGRATIONS & WEBHOOKS */}
+      {activeTab === 'integrations' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs space-y-4">
+            <h2 className="text-sm font-bold text-slate-900">Integration Marketplace</h2>
+            <div className="space-y-2.5">
+              {definitions.map((def) => {
+                const activeConn = connections.find(
+                  (c) => c.providerKey === def.providerKey && c.status === 'CONNECTED',
+                );
+                return (
+                  <div
+                    key={def.providerKey}
+                    className="p-3.5 rounded-xl border border-slate-200/80 flex items-center justify-between gap-3 text-xs"
+                  >
+                    <div>
+                      <div className="font-bold text-slate-900">{def.name}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {def.category} • {activeConn ? `Connected (${activeConn.accountIdentifier})` : 'Not connected'}
+                      </div>
+                    </div>
+                    {activeConn ? (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await fetch(`${apiBaseUrl}/api/v1/integrations/connections/${activeConn.id}`, {
+                            method: 'DELETE',
+                            credentials: 'include',
+                            headers: { 'x-organization-id': organizationId },
+                          });
+                          await loadIntegrationsAndWebhooks();
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 font-semibold cursor-pointer"
+                      >
+                        Disconnect
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await fetch(`${apiBaseUrl}/api/v1/integrations/connect`, {
+                            method: 'POST',
+                            credentials: 'include',
+                            headers: {
+                              'Content-Type': 'application/json',
+                              'x-organization-id': organizationId,
+                            },
+                            body: JSON.stringify({
+                              workspaceId,
+                              providerKey: def.providerKey,
+                              accountIdentifier: `${def.providerKey}-workspace`,
+                            }),
+                          });
+                          await loadIntegrationsAndWebhooks();
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-[#7042F5] text-white font-semibold cursor-pointer"
+                      >
+                        Connect
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs space-y-4">
+            <h2 className="text-sm font-bold text-slate-900">Outgoing Webhooks (HMAC-SHA256 Signed)</h2>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!newWebhookUrl.trim() || !organizationId) return;
+                const res = await fetch(`${apiBaseUrl}/api/v1/integrations/webhooks`, {
+                  method: 'POST',
+                  credentials: 'include',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'x-organization-id': organizationId,
+                  },
+                  body: JSON.stringify({ endpointUrl: newWebhookUrl.trim() }),
+                });
+                if (res.ok) {
+                  const created = await res.json();
+                  setNewWebhookSecret(created.signingSecret || null);
+                  setNewWebhookUrl('');
+                  await loadIntegrationsAndWebhooks();
+                }
+              }}
+              className="flex items-center gap-2"
+            >
+              <input
+                type="url"
+                required
+                value={newWebhookUrl}
+                onChange={(e) => setNewWebhookUrl(e.target.value)}
+                placeholder="Enter outgoing webhook URL"
+                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs"
+              />
+              <button
+                type="submit"
+                className="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer"
+              >
+                Add Webhook
+              </button>
+            </form>
+
+            {newWebhookSecret && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+                Signing secret (save now): <code className="font-mono font-bold">{newWebhookSecret}</code>
+              </div>
+            )}
+
+            <div className="space-y-2.5">
+              {webhooks.length === 0 ? (
+                <p className="text-xs text-slate-400 py-6 text-center">No outgoing webhooks registered yet.</p>
+              ) : (
+                webhooks.map((wh) => (
+                  <div
+                    key={wh.id}
+                    className="p-3 rounded-xl border border-slate-200/80 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-900 truncate">{wh.endpointUrl}</div>
+                      <div className="text-[11px] text-slate-500">
+                        Events: {wh.subscribedEvents?.join(', ') || '*'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await fetch(`${apiBaseUrl}/api/v1/integrations/webhooks/${wh.id}`, {
+                          method: 'DELETE',
+                          credentials: 'include',
+                          headers: { 'x-organization-id': organizationId },
+                        });
+                        await loadIntegrationsAndWebhooks();
+                      }}
+                      className="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-[11px] font-semibold cursor-pointer shrink-0"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>
       )}

@@ -105,6 +105,57 @@ export function ClientsView({
     }
   };
 
+  const handleApplyVisibilityPreset = async (
+    clientProjectId: string,
+    preset: 'STANDARD_PORTAL' | 'DESIGN_REVIEW_ONLY' | 'MILESTONES_ONLY' | 'INTERNAL_HIDDEN',
+  ) => {
+    const res = await fetch(`${apiBaseUrl}/api/v1/client/projects/${clientProjectId}/visibility`, {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ preset }),
+    });
+    if (res.ok) {
+      await loadClients();
+    }
+  };
+
+  const handleUpdateContactStatus = async (
+    contactId: string,
+    status: 'ACCEPTED' | 'SUSPENDED' | 'REVOKED',
+  ) => {
+    const res = await fetch(`${apiBaseUrl}/api/v1/client/contacts/${contactId}/status`, {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-workspace-id': workspaceId,
+      },
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) {
+      await loadClients();
+    }
+  };
+
+  const handleToggleProjectAccess = async (
+    clientProjectId: string,
+    nextStatus: 'ACTIVE' | 'REVOKED',
+  ) => {
+    const res = await fetch(`${apiBaseUrl}/api/v1/client/projects/${clientProjectId}/access`, {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-workspace-id': workspaceId,
+      },
+      body: JSON.stringify({ accessStatus: nextStatus }),
+    });
+    if (res.ok) {
+      await loadClients();
+    }
+  };
+
   const handleResubmitRevision = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resubmitTarget) return;
@@ -238,17 +289,36 @@ export function ClientsView({
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard?.writeText(inviteUrl);
-                          setCopiedId(contact.id);
-                          setTimeout(() => setCopiedId(null), 2000);
-                        }}
-                        className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer shrink-0"
-                      >
-                        {copiedId === contact.id ? 'Copied Link' : 'Copy Invite Link'}
-                      </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(inviteUrl);
+                            setCopiedId(contact.id);
+                            setTimeout(() => setCopiedId(null), 2000);
+                          }}
+                          className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+                        >
+                          {copiedId === contact.id ? 'Copied Link' : 'Copy Invite Link'}
+                        </button>
+                        {contact.invitationStatus === 'REVOKED' || contact.invitationStatus === 'SUSPENDED' ? (
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateContactStatus(contact.id, 'ACCEPTED')}
+                            className="px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-[11px] font-semibold text-emerald-700 cursor-pointer"
+                          >
+                            Restore
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleUpdateContactStatus(contact.id, 'REVOKED')}
+                            className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 cursor-pointer"
+                          >
+                            Revoke
+                          </button>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
@@ -270,8 +340,38 @@ export function ClientsView({
                     return (
                       <div key={cp.id} className="p-3.5 rounded-xl border border-slate-200/80 space-y-3 text-xs">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-bold text-slate-900">{cp.project?.name || 'Project'}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-slate-900">{cp.project?.name || 'Project'}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                cp.accessStatus === 'REVOKED'
+                                  ? 'bg-rose-50 text-rose-700'
+                                  : 'bg-emerald-50 text-emerald-700'
+                              }`}
+                            >
+                              {cp.accessStatus}
+                            </span>
+                          </div>
                           <div className="flex flex-wrap items-center gap-2">
+                            <select
+                              defaultValue=""
+                              onChange={(e) => {
+                                const val = e.target.value as
+                                  | 'STANDARD_PORTAL'
+                                  | 'DESIGN_REVIEW_ONLY'
+                                  | 'MILESTONES_ONLY'
+                                  | 'INTERNAL_HIDDEN';
+                                if (val) handleApplyVisibilityPreset(cp.id, val);
+                                e.target.value = '';
+                              }}
+                              className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-700 cursor-pointer"
+                            >
+                              <option value="">Apply Preset...</option>
+                              <option value="STANDARD_PORTAL">Standard Portal (All)</option>
+                              <option value="DESIGN_REVIEW_ONLY">Design Review Only</option>
+                              <option value="MILESTONES_ONLY">Milestones Only</option>
+                              <option value="INTERNAL_HIDDEN">Internal Hidden (None)</option>
+                            </select>
                             {(
                               [
                                 ['isMilestonesVisible', 'Milestones'],
@@ -296,6 +396,22 @@ export function ClientsView({
                                 </button>
                               );
                             })}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleToggleProjectAccess(
+                                  cp.id,
+                                  cp.accessStatus === 'REVOKED' ? 'ACTIVE' : 'REVOKED',
+                                )
+                              }
+                              className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                                cp.accessStatus === 'REVOKED'
+                                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                  : 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
+                              }`}
+                            >
+                              {cp.accessStatus === 'REVOKED' ? 'Restore Access' : 'Revoke Access'}
+                            </button>
                           </div>
                         </div>
 

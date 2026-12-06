@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, Param, Headers, Query, BadRequestException, UseGuards } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Body, Param, Headers, Query, Req, BadRequestException, UseGuards } from '@nestjs/common';
 import { PlatformService, RequestSupportGrantDto } from './platform.service';
 import { SessionAuthGuard } from '../common/guards/session-auth.guard';
 import { PlatformAdminGuard } from '../common/guards/platform-admin.guard';
@@ -81,5 +81,51 @@ export class PlatformController {
   @Get('database/backups')
   async listBackups() {
     return this.platformService.listBackups();
+  }
+
+  @Patch('organizations/:id/status')
+  async updateOrganizationStatus(
+    @Param('id') organizationId: string,
+    @Req() req: any,
+    @Body() body: { status: 'ACTIVE' | 'RESTRICTED' | 'SUSPENDED' | 'DEACTIVATED'; reason?: string },
+  ) {
+    return this.platformService.updateOrganizationStatus(
+      organizationId,
+      req.user.id,
+      body.status,
+      body.reason,
+    );
+  }
+
+  @Get('organizations/:id/export')
+  async exportTenantMetadata(@Param('id') organizationId: string, @Req() req: any) {
+    return this.platformService.exportTenantMetadata(organizationId, req.user.id);
+  }
+
+  @Get('feature-flags')
+  async listFeatureFlags() {
+    return this.platformService.listFeatureFlags();
+  }
+
+  @Post('feature-flags')
+  async upsertFeatureFlag(
+    @Req() req: any,
+    @Body()
+    body: {
+      key: string;
+      name?: string;
+      enabledGlobally?: boolean;
+      rolloutPct?: number;
+      orgId?: string;
+      orgEnabled?: boolean;
+    },
+  ) {
+    if (!body?.key?.trim()) throw new BadRequestException('flag key is required');
+    return this.platformService.upsertFeatureFlag(req.user.id, body);
+  }
+
+  @Get('staff')
+  async listPlatformStaff() {
+    return this.platformService.listPlatformStaff();
   }
 }

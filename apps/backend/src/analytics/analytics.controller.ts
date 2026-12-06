@@ -1,7 +1,9 @@
-import { Controller, Get, Post, Body, Headers, BadRequestException, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Headers, BadRequestException, Query, Res, UseGuards } from '@nestjs/common';
 import { AnalyticsService } from './analytics.service';
+import { SessionAuthGuard } from '../common/guards/session-auth.guard';
 
 @Controller('api/v1/analytics')
+@UseGuards(SessionAuthGuard)
 export class AnalyticsController {
   constructor(private readonly analyticsService: AnalyticsService) {}
 
@@ -13,6 +15,15 @@ export class AnalyticsController {
     return this.analyticsService.getOverview(organizationId);
   }
 
+  @Get('intelligence')
+  async getIntelligence(
+    @Headers('x-organization-id') organizationId: string,
+    @Query('role') role?: string,
+  ) {
+    if (!organizationId) throw new BadRequestException('x-organization-id header required');
+    return this.analyticsService.getDomainIntelligence(organizationId, role || 'OWNER');
+  }
+
   @Get('dashboards')
   async getDashboards(
     @Headers('x-organization-id') organizationId: string,
@@ -22,6 +33,52 @@ export class AnalyticsController {
       throw new BadRequestException('x-organization-id header required');
     }
     return this.analyticsService.listDashboards(organizationId, workspaceId);
+  }
+
+  @Get('reports')
+  async listReports(@Headers('x-organization-id') organizationId: string) {
+    if (!organizationId) throw new BadRequestException('x-organization-id header required');
+    return this.analyticsService.listReports(organizationId);
+  }
+
+  @Post('reports')
+  async createCustomReport(
+    @Headers('x-organization-id') organizationId: string,
+    @Body()
+    body: {
+      title: string;
+      reportType: string;
+      dataSource: string;
+      metric: string;
+      groupBy: string;
+      visualization: string;
+    },
+  ) {
+    if (!organizationId) throw new BadRequestException('x-organization-id header required');
+    if (!body?.title?.trim()) throw new BadRequestException('Report title is required');
+    return this.analyticsService.createCustomReport(organizationId, body);
+  }
+
+  @Get('reports/export')
+  async exportReportCsv(
+    @Headers('x-organization-id') organizationId: string,
+    @Res() res: any,
+  ) {
+    if (!organizationId) throw new BadRequestException('x-organization-id header required');
+    const csv = await this.analyticsService.exportReportCsv(organizationId);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="tavryqo-analytics-report.csv"');
+    res.send(csv);
+  }
+
+  @Post('ai-query')
+  async aiQuery(
+    @Headers('x-organization-id') organizationId: string,
+    @Body() body: { question: string },
+  ) {
+    if (!organizationId) throw new BadRequestException('x-organization-id header required');
+    if (!body?.question?.trim()) throw new BadRequestException('question is required');
+    return this.analyticsService.answerAiAnalyticsQuery(organizationId, body.question);
   }
 
   @Post('metrics')

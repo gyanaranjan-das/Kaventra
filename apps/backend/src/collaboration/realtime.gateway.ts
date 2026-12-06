@@ -43,6 +43,9 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     } else {
       this.logger.log(`Client ${client.id} connected without initial workspace room`);
     }
+    if (userId) {
+      client.join(`user:${userId}`);
+    }
   }
 
   handleDisconnect(client: Socket) {
@@ -113,6 +116,27 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   ) {
     if (data?.channelId) {
       client.to(`channel:${data.channelId}`).emit('chat:typing', data);
+    }
+  }
+
+  @SubscribeMessage('chat:read_receipt')
+  handleReadReceipt(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { channelId: string; userId: string; lastReadAt: string },
+  ) {
+    if (data?.channelId && data?.userId) {
+      client.to(`channel:${data.channelId}`).emit('chat:read_receipt', data);
+      client.to(`user:${data.userId}`).emit('chat:read_sync', data);
+    }
+  }
+
+  @SubscribeMessage('chat:sync_state')
+  handleSyncState(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { userId: string; channelId: string; muted?: boolean; archived?: boolean },
+  ) {
+    if (data?.userId && data?.channelId) {
+      client.to(`user:${data.userId}`).emit('chat:state_synced', data);
     }
   }
 

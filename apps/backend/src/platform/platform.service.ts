@@ -643,4 +643,150 @@ export class PlatformService {
       subscription,
     };
   }
+
+  // ---- Domain 10: Tenant Lifecycle, Feature Flags, Platform Staff & Data Export ----
+
+  private readonly featureFlags = new Map<
+    string,
+    { key: string; name: string; enabledGlobally: boolean; rolloutPct: number; orgOverrides: Record<string, boolean> }
+  >([
+    [
+      'ai_intelligence',
+      { key: 'ai_intelligence', name: 'AI Intelligence & NL Queries', enabledGlobally: true, rolloutPct: 100, orgOverrides: {} },
+    ],
+    [
+      'custom_domains',
+      { key: 'custom_domains', name: 'Client Portal Custom Domains', enabledGlobally: true, rolloutPct: 50, orgOverrides: {} },
+    ],
+    [
+      'maintenance_mode',
+      { key: 'maintenance_mode', name: 'Platform Maintenance Mode', enabledGlobally: false, rolloutPct: 0, orgOverrides: {} },
+    ],
+  ]);
+
+  async updateOrganizationStatus(
+    organizationId: string,
+    operatorUserId: string,
+    status: 'ACTIVE' | 'RESTRICTED' | 'SUSPENDED' | 'DEACTIVATED',
+    reason?: string,
+  ) {
+    const org = await this.prisma.organization.findUnique({ where: { id: organizationId } });
+    if (!org) throw new NotFoundException('Organization not found');
+
+    const updated = await this.prisma.organization.update({
+      where: { id: organizationId },
+      data: { organizationStatus: status },
+    });
+
+    await this.prisma.auditRecord.create({
+      data: {
+        eventCategory: 'PLATFORM_ADMIN',
+        actionKey: `tenant.status_${status.toLowerCase()}`,
+        outcome: 'SUCCESS',
+        actorType: 'PLATFORM_OPERATOR',
+        actorUserId: operatorUserId,
+        organizationId,
+        targetType: 'Organization',
+        targetId: organizationId,
+        reason: reason || `Tenant status set to ${status}`,
+      },
+    });
+
+    return updated;
+  }
+
+  listFeatureFlags() {
+    return Array.from(this.featureFlags.values());
+  }
+
+  async upsertFeatureFlag(
+    operatorUserId: string,
+    dto: { key: string; name?: string; enabledGlobally?: boolean; rolloutPct?: number; orgId?: string; orgEnabled?: boolean },
+  ) {
+    const existing = this.featureFlags.get(dto.key) || {
+      key: dto.key,
+      name: dto.name || dto.key,
+      enabledGlobally: false,
+      rolloutPct: 0,
+      orgOverrides: {},
+    };
+
+    if (dto.enabledGlobally !== undefined) existing.enabledGlobally = dto.enabledGlobally;
+    if (dto.rolloutPct !== undefined) existing.rolloutPct = dto.rolloutPct;
+    if (dto.name) existing.name = dto.name;
+    if (dto.orgId && dto.orgEnabled !== undefined) {
+      existing.orgOverrides = { ...existing.orgOverrides, [dto.orgId]: dto.orgEnabled };
+    }
+    this.featureFlags.set(dto.key, existing);
+
+    await this.prisma.auditRecord.create({
+      data: {
+        eventCategory: 'PLATFORM_CONFIG',
+        actionKey: 'platform.feature_flag_updated',
+        outcome: 'SUCCESS',
+        actorType: 'PLATFORM_OPERATOR',
+        actorUserId: operatorUserId,
+        organizationId: dto.orgId || null,
+        targetType: 'FeatureFlag',
+        reason: `Updated flag ${dto.key}`,
+        metadata: existing as any,
+      },
+    });
+
+    return existing;
+  }
+
+  async listPlatformStaff() {
+    return this.prisma.user.findMany({
+      where: { isPlatformAdmin: true },
+      select: {
+        id: true,
+        displayName: true,
+        accountStatus: true,
+        isPlatformAdmin: true,
+        createdAt: true,
+        emails: { where: { isPrimary: true }, select: { email: true } },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  async exportTenantMetadata(organizationId: string, operatorUserId: string) {
+    const org = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      include: {
+        workspaces: { select: { id: true, name: true, workspaceType: true, workspaceStatus: true, createdAt: true } },
+        _count: { select: { memberships: true, workspaces: true } },
+      },
+    });
+    if (!org) throw new NotFoundException('Organization not found');
+
+    await this.prisma.auditRecord.create({
+      data: {
+        eventCategory: 'DATA_LIFECYCLE',
+        actionKey: 'tenant.metadata_exported',
+        outcome: 'SUCCESS',
+        actorType: 'PLATFORM_OPERATOR',
+        actorUserId: operatorUserId,
+        organizationId,
+        targetType: 'Organization',
+        targetId: organizationId,
+        reason: 'Platform operator metadata export (content-isolated)',
+      },
+    });
+
+    return {
+      exportedAt: new Date().toISOString(),
+      organization: {
+        id: org.id,
+        name: org.name,
+        slug: org.slug,
+        status: org.organizationStatus,
+        createdAt: org.createdAt,
+        memberCount: org._count.memberships,
+        workspaceCount: org._count.workspaces,
+      },
+      workspaces: org.workspaces,
+    };
+  }
 }

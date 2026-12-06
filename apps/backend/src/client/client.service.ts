@@ -215,6 +215,7 @@ export class ClientService {
   async updateClientProjectVisibility(
     clientProjectId: string,
     visibility: {
+      preset?: 'STANDARD_PORTAL' | 'DESIGN_REVIEW_ONLY' | 'MILESTONES_ONLY' | 'INTERNAL_HIDDEN';
       isMilestonesVisible?: boolean;
       isTasksVisible?: boolean;
       isDeliverablesVisible?: boolean;
@@ -225,26 +226,123 @@ export class ClientService {
     });
     if (!existing) throw new NotFoundException('Client project link not found');
 
+    const presetMap = {
+      STANDARD_PORTAL: {
+        isMilestonesVisible: true,
+        isTasksVisible: true,
+        isDeliverablesVisible: true,
+      },
+      DESIGN_REVIEW_ONLY: {
+        isMilestonesVisible: false,
+        isTasksVisible: false,
+        isDeliverablesVisible: true,
+      },
+      MILESTONES_ONLY: {
+        isMilestonesVisible: true,
+        isTasksVisible: false,
+        isDeliverablesVisible: false,
+      },
+      INTERNAL_HIDDEN: {
+        isMilestonesVisible: false,
+        isTasksVisible: false,
+        isDeliverablesVisible: false,
+      },
+    } as const;
+
+    const resolved = visibility.preset ? presetMap[visibility.preset] : visibility;
+
     return this.prisma.clientProjectVisibility.upsert({
       where: { clientProjectId },
       create: {
         clientProjectId,
-        isMilestonesVisible: visibility.isMilestonesVisible ?? true,
-        isTasksVisible: visibility.isTasksVisible ?? true,
-        isDeliverablesVisible: visibility.isDeliverablesVisible ?? true,
+        isMilestonesVisible: resolved.isMilestonesVisible ?? true,
+        isTasksVisible: resolved.isTasksVisible ?? true,
+        isDeliverablesVisible: resolved.isDeliverablesVisible ?? true,
       },
       update: {
-        ...(visibility.isMilestonesVisible !== undefined
-          ? { isMilestonesVisible: visibility.isMilestonesVisible }
+        ...(resolved.isMilestonesVisible !== undefined
+          ? { isMilestonesVisible: resolved.isMilestonesVisible }
           : {}),
-        ...(visibility.isTasksVisible !== undefined
-          ? { isTasksVisible: visibility.isTasksVisible }
+        ...(resolved.isTasksVisible !== undefined
+          ? { isTasksVisible: resolved.isTasksVisible }
           : {}),
-        ...(visibility.isDeliverablesVisible !== undefined
-          ? { isDeliverablesVisible: visibility.isDeliverablesVisible }
+        ...(resolved.isDeliverablesVisible !== undefined
+          ? { isDeliverablesVisible: resolved.isDeliverablesVisible }
           : {}),
       },
     });
+  }
+
+  async updateClientContactStatus(
+    workspaceId: string,
+    contactId: string,
+    actorUserId: string,
+    status: 'ACCEPTED' | 'SUSPENDED' | 'REVOKED',
+  ) {
+    const contact = await this.prisma.clientContact.findUnique({
+      where: { id: contactId },
+      include: { client: true },
+    });
+    if (!contact || contact.client.workspaceId !== workspaceId) {
+      throw new NotFoundException('Client contact not found in this workspace');
+    }
+
+    const updated = await this.prisma.clientContact.update({
+      where: { id: contactId },
+      data: { invitationStatus: status },
+    });
+
+    await this.prisma.auditRecord.create({
+      data: {
+        eventCategory: 'CLIENT_ACCESS',
+        actionKey: `client_contact.status_${status.toLowerCase()}`,
+        outcome: 'SUCCESS',
+        actorType: 'USER',
+        actorUserId,
+        workspaceId,
+        targetType: 'ClientContact',
+        targetId: contactId,
+        metadata: { email: contact.email, status },
+      },
+    });
+
+    return updated;
+  }
+
+  async updateClientProjectAccess(
+    workspaceId: string,
+    clientProjectId: string,
+    actorUserId: string,
+    accessStatus: 'ACTIVE' | 'REVOKED',
+  ) {
+    const link = await this.prisma.clientProject.findUnique({
+      where: { id: clientProjectId },
+      include: { client: true },
+    });
+    if (!link || link.client.workspaceId !== workspaceId) {
+      throw new NotFoundException('Client project link not found in this workspace');
+    }
+
+    const updated = await this.prisma.clientProject.update({
+      where: { id: clientProjectId },
+      data: { accessStatus },
+    });
+
+    await this.prisma.auditRecord.create({
+      data: {
+        eventCategory: 'CLIENT_ACCESS',
+        actionKey: `client_project.access_${accessStatus.toLowerCase()}`,
+        outcome: 'SUCCESS',
+        actorType: 'USER',
+        actorUserId,
+        workspaceId,
+        targetType: 'ClientProject',
+        targetId: clientProjectId,
+        metadata: { projectId: link.projectId, accessStatus },
+      },
+    });
+
+    return updated;
   }
 
   /**
@@ -644,6 +742,8 @@ export class ClientService {
       ? await this.prisma.clientContact.findMany({
           where: {
             email: { in: normalizedEmails },
+            invitationStatus: { notIn: ['REVOKED', 'SUSPENDED'] },
+            client: { status: 'ACTIVE' },
           },
           include: {
             client: {
@@ -846,6 +946,7 @@ export class ClientService {
           },
           include: {
             messages: {
+              where: { deletedAt: null },
               orderBy: { createdAt: 'asc' },
               take: 30,
             },
@@ -870,6 +971,29 @@ export class ClientService {
       })),
     }));
 
+    const activities = [
+      ...deliverables.map((d) => ({
+        id: `act-del-${d.id}`,
+        organizationSlug: d.organizationSlug,
+        projectId: d.projectId,
+        projectName: d.projectName,
+        category: 'Deliverable',
+        title: `Deliverable "${d.title}" (${d.version})`,
+        description: `Status: ${d.status}`,
+        occurredAt: d.submittedAt,
+      })),
+      ...milestones.map((m) => ({
+        id: `act-ms-${m.id}`,
+        organizationSlug: m.organizationSlug,
+        projectId: m.projectId,
+        projectName: m.projectName,
+        category: 'Milestone',
+        title: `Milestone "${m.title}"`,
+        description: `Status: ${m.status}`,
+        occurredAt: m.dueDate,
+      })),
+    ];
+
     return {
       user: {
         id: user.id,
@@ -883,6 +1007,7 @@ export class ClientService {
       milestones,
       deliverables,
       discussions,
+      activities,
       notifications: [],
     };
   }

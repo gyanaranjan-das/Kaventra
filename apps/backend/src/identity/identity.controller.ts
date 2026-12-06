@@ -52,12 +52,43 @@ export class IdentityController {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
+      path: '/',
       expires: result.expiresAt,
+      maxAge: result.expiresAt.getTime() - Date.now(),
     });
 
     return {
       userId: result.userId,
       displayName: result.displayName,
+      sessionId: result.sessionId,
+      expiresAt: result.expiresAt,
+      rememberMe: result.rememberMe,
+    };
+  }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Refresh active session expiry window' })
+  async refreshSession(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    let sessionToken: string | undefined = req.cookies?.['tavryqo_session'];
+    if (!sessionToken && req.headers.cookie) {
+      const match = req.headers.cookie.match(/tavryqo_session=([^;]+)/);
+      if (match) sessionToken = decodeURIComponent(match[1]);
+    }
+    const result = await this.identityService.refreshSession(sessionToken);
+    res.cookie('tavryqo_session', result.sessionToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+      expires: result.expiresAt,
+      maxAge: result.expiresAt.getTime() - Date.now(),
+    });
+    return {
+      refreshed: true,
       sessionId: result.sessionId,
       expiresAt: result.expiresAt,
     };

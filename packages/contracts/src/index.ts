@@ -56,6 +56,7 @@ export const LoginUserSchema = z.object({
   email: z.string().email().max(320).toLowerCase().trim(),
   password: z.string().min(1),
   mfaCode: z.string().optional(),
+  rememberMe: z.boolean().optional().default(false),
 });
 export type LoginUserDto = z.infer<typeof LoginUserSchema>;
 

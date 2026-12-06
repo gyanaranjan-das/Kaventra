@@ -7,6 +7,7 @@ export type WorkspaceTab =
   | 'tasks'
   | 'my-tasks'
   | 'time-tracking'
+  | 'resources'
   | 'inbox'
   | 'team'
   | 'clients'

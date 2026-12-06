@@ -40,6 +40,7 @@ export interface WebhookDeliveryPayload {
 export class AutomationEngineService {
   private readonly logger = new Logger(AutomationEngineService.name);
   private readonly executionLogs = new Map<string, AutomationExecutionLog[]>();
+  private readonly recentEventKeys = new Set<string>();
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -129,6 +130,18 @@ export class AutomationEngineService {
    * Evaluate automation rules against an emitted domain event
    */
   async evaluateEvent(workspaceId: string, eventName: string, eventData: Record<string, any>) {
+    const dedupeKey = eventData?.eventId ? `${workspaceId}:${eventName}:${eventData.eventId}` : null;
+    if (dedupeKey && this.recentEventKeys.has(dedupeKey)) {
+      this.logger.warn(`Duplicate event skipped: ${dedupeKey}`);
+      return [];
+    }
+    if (dedupeKey) {
+      this.recentEventKeys.add(dedupeKey);
+      if (this.recentEventKeys.size > 500) {
+        const first = this.recentEventKeys.values().next().value;
+        if (first) this.recentEventKeys.delete(first);
+      }
+    }
     this.logger.debug(`Evaluating event '${eventName}' for workspace: ${workspaceId}`);
     const matchedLogs: AutomationExecutionLog[] = [];
 
@@ -280,5 +293,79 @@ export class AutomationEngineService {
         eventId: payload.eventId,
       };
     }
+  }
+
+  async runRuleManually(ruleId: string, workspaceId: string, actorUserId?: string) {
+    const rule = await this.prisma.automationRule.findUnique({ where: { id: ruleId } });
+    if (!rule || rule.workspaceId !== workspaceId) {
+      throw new NotFoundException('Automation rule not found in this workspace');
+    }
+    const start = Date.now();
+    const actions = (rule.actions as Array<{ type: string; config?: Record<string, any> }>) || [];
+    const ruleName = actions[0]?.config?.ruleName || rule.triggerEvent.split('.').slice(-2).join(' ');
+    const result = await this.executeActions(workspaceId, actions, {
+      event: rule.triggerEvent,
+      manualTriggerBy: actorUserId || 'workspace-user',
+    });
+    const log: AutomationExecutionLog = {
+      id: crypto.randomUUID(),
+      workspaceId,
+      ruleId: rule.id,
+      ruleName,
+      triggeredBy: 'Manual execution',
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      duration: `${Math.max(1, Date.now() - start)} ms`,
+      status: result.success ? 'SUCCESS' : 'FAILED',
+      ...(result.error ? { errorDetail: result.error } : {}),
+    };
+    this.appendExecutionLog(log);
+    return log;
+  }
+
+  async retryExecutionLog(workspaceId: string, logId: string) {
+    const logs = this.executionLogs.get(workspaceId) || [];
+    const target = logs.find((l) => l.id === logId);
+    if (!target) throw new NotFoundException('Execution log not found');
+    return this.runRuleManually(target.ruleId, workspaceId, 'retry');
+  }
+
+  generateAiWorkflowDraft(prompt: string) {
+    const q = (prompt || '').toLowerCase();
+    let triggerEvent = 'com.tavryqo.projects.task.created';
+    let conditionKey = 'ALWAYS';
+    let actionKey = 'NOTIFY_WORKSPACE';
+    let title = 'AI Proposed Workflow';
+
+    if (q.includes('overdue')) {
+      triggerEvent = 'com.tavryqo.projects.task.overdue';
+      title = 'Overdue Task Escalation';
+    } else if (q.includes('complete')) {
+      triggerEvent = 'com.tavryqo.projects.task.completed';
+      title = 'Task Completion Follow-Up';
+    } else if (q.includes('deliverable') || q.includes('client')) {
+      triggerEvent = 'com.tavryqo.client.deliverable.submitted';
+      title = 'Client Deliverable Notification';
+    }
+
+    if (q.includes('high') || q.includes('critical')) {
+      conditionKey = 'PRIORITY_HIGH';
+    }
+
+    if (q.includes('webhook') || q.includes('slack') || q.includes('external')) {
+      actionKey = 'WEBHOOK_DISPATCH';
+    } else if (q.includes('comment')) {
+      actionKey = 'POST_COMMENT';
+    } else if (q.includes('assign')) {
+      actionKey = 'ASSIGN_LEAD';
+    }
+
+    return {
+      title,
+      triggerEvent,
+      conditionKey,
+      actionKey,
+      requiresApproval: true,
+      summary: `Proposed draft for "${prompt}": when ${triggerEvent} matches (${conditionKey}), execute ${actionKey}. Review before activating.`,
+    };
   }
 }

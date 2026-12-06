@@ -11,6 +11,7 @@ export interface TimeEntry {
   minutes: number;
   estimatedMinutes: number;
   billable: boolean;
+  timesheetStatus?: 'DRAFT' | 'SUBMITTED' | 'APPROVED';
   date: string;
   notes: string;
 }
@@ -348,13 +349,14 @@ export function TimeTrackingView({
                 <th className="py-3 px-4">Actual</th>
                 <th className="py-3 px-4">Estimated</th>
                 <th className="py-3 px-4">Billing</th>
+                <th className="py-3 px-4">Timesheet</th>
                 <th className="py-3 px-4 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {entries.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-slate-400">
+                  <td colSpan={8} className="py-10 text-center text-slate-400">
                     No time entries logged yet. Use the form above or save a live timer session.
                   </td>
                 </tr>
@@ -375,7 +377,50 @@ export function TimeTrackingView({
                         {entry.billable ? 'Billable' : 'Internal'}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-right">
+                    <td className="py-3 px-4">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          entry.timesheetStatus === 'APPROVED'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : entry.timesheetStatus === 'SUBMITTED'
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {entry.timesheetStatus || 'DRAFT'}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-right space-x-2">
+                      {(!entry.timesheetStatus || entry.timesheetStatus === 'DRAFT') && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            persist(
+                              entries.map((e) =>
+                                e.id === entry.id ? { ...e, timesheetStatus: 'SUBMITTED' } : e,
+                              ),
+                            )
+                          }
+                          className="text-[#7042F5] hover:underline font-semibold cursor-pointer"
+                        >
+                          Submit
+                        </button>
+                      )}
+                      {entry.timesheetStatus === 'SUBMITTED' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            persist(
+                              entries.map((e) =>
+                                e.id === entry.id ? { ...e, timesheetStatus: 'APPROVED' } : e,
+                              ),
+                            )
+                          }
+                          className="text-emerald-700 hover:underline font-semibold cursor-pointer"
+                        >
+                          Approve
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => persist(entries.filter((e) => e.id !== entry.id))}

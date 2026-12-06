@@ -32,10 +32,26 @@ export interface TaskItem {
 export interface SavedProjectView {
   id: string;
   name: string;
-  view: 'overview' | 'kanban' | 'list' | 'calendar' | 'timeline' | 'capacity' | 'resources' | 'activity';
+  view: 'overview' | 'kanban' | 'list' | 'calendar' | 'timeline' | 'capacity' | 'resources' | 'activity' | 'discussions';
   priorityFilter: 'ALL' | 'HIGH' | 'NORMAL' | 'LOW';
   groupBy: 'NONE' | 'STAGE' | 'PRIORITY' | 'TYPE';
   sortBy: 'DEFAULT' | 'PRIORITY' | 'TITLE' | 'DUE_DATE';
+}
+
+export interface ProjectDiscussionThread {
+  id: string;
+  title: string;
+  body: string;
+  author: string;
+  visibility: 'TEAM' | 'INTERNAL';
+  createdAt: string;
+  reactions: Record<string, number>;
+  replies: Array<{
+    id: string;
+    author: string;
+    body: string;
+    createdAt: string;
+  }>;
 }
 
 export interface ProjectSection {
@@ -97,7 +113,21 @@ export function ProjectWorkspaceView({
   onApplyWorkflow,
 }: ProjectWorkspaceViewProps) {
   // Navigation View inside Project Workspace
-  const [currentView, setCurrentView] = useState<'overview' | 'kanban' | 'list' | 'calendar' | 'timeline' | 'capacity' | 'resources' | 'activity'>('kanban');
+  const [currentView, setCurrentView] = useState<'overview' | 'kanban' | 'list' | 'calendar' | 'timeline' | 'capacity' | 'resources' | 'activity' | 'discussions'>('kanban');
+  const [discussions, setDiscussions] = useState<ProjectDiscussionThread[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = localStorage.getItem(`kaventra:project-discussions:${projectId}`);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [discTitle, setDiscTitle] = useState('');
+  const [discBody, setDiscBody] = useState('');
+  const [discVisibility, setDiscVisibility] = useState<'TEAM' | 'INTERNAL'>('TEAM');
+  const [discFilter, setDiscFilter] = useState<'ALL' | 'TEAM' | 'INTERNAL'>('ALL');
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [calendarDate, setCalendarDate] = useState<Date>(() => new Date());
   const [showWorkflowModal, setShowWorkflowModal] = useState(false);
   const [workflowPreset, setWorkflowPreset] = useState<string>('DEFAULT');
@@ -748,6 +778,20 @@ export function ProjectWorkspaceView({
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <span>Activity</span>
+            </button>
+
+            <button
+              onClick={() => setCurrentView('discussions')}
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${
+                currentView === 'discussions'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
+              </svg>
+              <span>Discussions</span>
             </button>
           </div>
 
@@ -1518,6 +1562,246 @@ export function ProjectWorkspaceView({
                   </div>
                 )),
               )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 8.5. WORKING VIEW: PROJECT-WIDE DISCUSSIONS (FR-COL-012) */}
+      {currentView === 'discussions' && (
+        <div className="space-y-4">
+          <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Project Discussions</h3>
+                <p className="text-xs text-slate-500">
+                  Threaded project-wide discussions and internal team notes for {projectTitle}.
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-[11px] font-semibold">
+                {(['ALL', 'TEAM', 'INTERNAL'] as const).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setDiscFilter(tab)}
+                    className={`px-2.5 py-1 rounded-lg transition ${
+                      discFilter === tab
+                        ? 'bg-white text-slate-900 shadow-2xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    {tab === 'ALL' ? 'All' : tab === 'TEAM' ? 'Team Discussion' : 'Internal Notes'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!discTitle.trim() || !discBody.trim()) return;
+                const nextThread: ProjectDiscussionThread = {
+                  id: `disc-${Date.now()}`,
+                  title: discTitle.trim(),
+                  body: discBody.trim(),
+                  author: ownerName,
+                  visibility: discVisibility,
+                  createdAt: new Date().toLocaleString([], {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }),
+                  reactions: {},
+                  replies: [],
+                };
+                const updated = [nextThread, ...discussions];
+                setDiscussions(updated);
+                try {
+                  localStorage.setItem(`kaventra:project-discussions:${projectId}`, JSON.stringify(updated));
+                } catch {}
+                setDiscTitle('');
+                setDiscBody('');
+              }}
+              className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <input
+                  type="text"
+                  value={discTitle}
+                  onChange={(e) => setDiscTitle(e.target.value)}
+                  placeholder="Enter discussion topic"
+                  className="flex-1 min-w-[220px] px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#7042F5]"
+                />
+                <select
+                  value={discVisibility}
+                  onChange={(e) => setDiscVisibility(e.target.value as 'TEAM' | 'INTERNAL')}
+                  className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#7042F5]"
+                >
+                  <option value="TEAM">Team Discussion</option>
+                  <option value="INTERNAL">Internal Note (Team Only)</option>
+                </select>
+              </div>
+              <textarea
+                rows={2}
+                value={discBody}
+                onChange={(e) => setDiscBody(e.target.value)}
+                placeholder="Enter discussion details or internal note"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-[#7042F5]"
+              />
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={!discTitle.trim() || !discBody.trim()}
+                  className="px-4 py-2 rounded-xl bg-[#7042F5] text-white text-xs font-bold hover:bg-[#5E32E0] disabled:opacity-50 transition"
+                >
+                  Post Discussion
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {discussions.filter((d) => discFilter === 'ALL' || d.visibility === discFilter).length === 0 ? (
+            <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center text-xs text-slate-500">
+              No discussions posted yet for {projectTitle}. Start a topic above.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {discussions
+                .filter((d) => discFilter === 'ALL' || d.visibility === discFilter)
+                .map((thread) => (
+                  <div
+                    key={thread.id}
+                    className="bg-white border border-slate-200 rounded-2xl p-5 shadow-2xs space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <h4 className="text-sm font-bold text-slate-900">{thread.title}</h4>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              thread.visibility === 'INTERNAL'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-[#EDE7FF] text-[#5425DC]'
+                            }`}
+                          >
+                            {thread.visibility === 'INTERNAL' ? 'Internal Note' : 'Team Discussion'}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-400">
+                          Posted by <span className="font-semibold text-slate-600">{thread.author}</span> • {thread.createdAt}
+                        </div>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed">{thread.body}</p>
+
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      {['👍', '🚀', '❤️', '👀'].map((emoji) => {
+                        const count = thread.reactions[emoji] || 0;
+                        return (
+                          <button
+                            key={emoji}
+                            type="button"
+                            onClick={() => {
+                              const updated = discussions.map((d) =>
+                                d.id === thread.id
+                                  ? {
+                                      ...d,
+                                      reactions: { ...d.reactions, [emoji]: (d.reactions[emoji] || 0) + 1 },
+                                    }
+                                  : d,
+                              );
+                              setDiscussions(updated);
+                              try {
+                                localStorage.setItem(
+                                  `kaventra:project-discussions:${projectId}`,
+                                  JSON.stringify(updated),
+                                );
+                              } catch {}
+                            }}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] transition ${
+                              count > 0
+                                ? 'border-[#7042F5]/30 bg-[#EDE7FF]/60 text-[#5425DC] font-semibold'
+                                : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span>{emoji}</span>
+                            {count > 0 && <span>{count}</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Replies */}
+                    {thread.replies.length > 0 && (
+                      <div className="pl-4 border-l-2 border-slate-100 space-y-2 pt-1">
+                        {thread.replies.map((rep) => (
+                          <div key={rep.id} className="p-2.5 rounded-xl bg-slate-50 text-xs space-y-1">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="font-bold text-slate-800">{rep.author}</span>
+                              <span className="text-slate-400">{rep.createdAt}</span>
+                            </div>
+                            <p className="text-slate-700 whitespace-pre-wrap">{rep.body}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const text = (replyDrafts[thread.id] || '').trim();
+                        if (!text) return;
+                        const updated = discussions.map((d) =>
+                          d.id === thread.id
+                            ? {
+                                ...d,
+                                replies: [
+                                  ...d.replies,
+                                  {
+                                    id: `rep-${Date.now()}`,
+                                    author: ownerName,
+                                    body: text,
+                                    createdAt: new Date().toLocaleTimeString([], {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    }),
+                                  },
+                                ],
+                              }
+                            : d,
+                        );
+                        setDiscussions(updated);
+                        setReplyDrafts((prev) => ({ ...prev, [thread.id]: '' }));
+                        try {
+                          localStorage.setItem(
+                            `kaventra:project-discussions:${projectId}`,
+                            JSON.stringify(updated),
+                          );
+                        } catch {}
+                      }}
+                      className="flex items-center gap-2 pt-1"
+                    >
+                      <input
+                        type="text"
+                        value={replyDrafts[thread.id] || ''}
+                        onChange={(e) =>
+                          setReplyDrafts((prev) => ({ ...prev, [thread.id]: e.target.value }))
+                        }
+                        placeholder="Enter reply"
+                        className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-800 focus:outline-none focus:border-[#7042F5]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!(replyDrafts[thread.id] || '').trim()}
+                        className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:opacity-50 transition"
+                      >
+                        Reply
+                      </button>
+                    </form>
+                  </div>
+                ))}
             </div>
           )}
         </div>

@@ -569,15 +569,18 @@ model ReviewDecision {
 }
 
 model Channel {
-  id           String    @id @default(uuid()) @db.Uuid
-  workspaceId  String    @map("workspace_id") @db.Uuid
-  projectId    String?   @map("project_id") @db.Uuid
-  name         String    @db.VarChar(120)
-  topic        String?   @db.VarChar(255)
-  isPrivate    Boolean   @default(false) @map("is_private")
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
-  messages     Message[]
+  id                String    @id @default(uuid()) @db.Uuid
+  workspaceId       String    @map("workspace_id") @db.Uuid
+  projectId         String?   @map("project_id") @db.Uuid
+  name              String    @db.VarChar(120)
+  topic             String?   @db.VarChar(255)
+  isPrivate         Boolean   @default(false) @map("is_private")
+  scope             String    @default("WORKSPACE") @db.VarChar(32)
+  historyVisibility String    @default("ALL") @map("history_visibility") @db.VarChar(24)
+  clientVisible     Boolean   @default(false) @map("client_visible")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  messages          Message[]
 
   @@index([workspaceId, projectId])
   @@map("channels")
@@ -585,15 +588,19 @@ model Channel {
 }
 
 model Message {
-  id           String    @id @default(uuid()) @db.Uuid
-  channelId    String    @map("channel_id") @db.Uuid
-  senderUserId String    @map("sender_user_id") @db.Uuid
-  content      String
-  attachments  Json      @default("[]")
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  channel      Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  id              String    @id @default(uuid()) @db.Uuid
+  channelId       String    @map("channel_id") @db.Uuid
+  senderUserId    String    @map("sender_user_id") @db.Uuid
+  content         String
+  attachments     Json      @default("[]")
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedByUserId String?   @map("deleted_by_user_id") @db.Uuid
+  retentionUntil  DateTime? @map("retention_until") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  channel         Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
 
   @@index([channelId, createdAt])
+  @@index([channelId, deletedAt])
   @@map("messages")
   @@schema("collaboration")
 }
@@ -606,14 +613,83 @@ model Timer {
   id                 String    @id @default(uuid()) @db.Uuid
   workspaceId        String    @map("workspace_id") @db.Uuid
   userId             String    @map("user_id") @db.Uuid
+  projectId          String?   @map("project_id") @db.Uuid
   taskId             String?   @map("task_id") @db.Uuid
   description        String?
+  billable           Boolean   @default(true)
+  timesheetStatus    String    @default("DRAFT") @map("timesheet_status") @db.VarChar(24)
+  approvedByUserId   String?   @map("approved_by_user_id") @db.Uuid
+  approvedAt         DateTime? @map("approved_at") @db.Timestamptz(6)
   startedAt          DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
   stoppedAt          DateTime? @map("stopped_at") @db.Timestamptz(6)
   durationSeconds    Int?      @map("duration_seconds")
 
   @@index([userId, stoppedAt])
+  @@index([workspaceId, timesheetStatus])
   @@map("timers")
+  @@schema("resources")
+}
+
+model ResourceProfile {
+  id                  String    @id @default(uuid()) @db.Uuid
+  workspaceId         String    @map("workspace_id") @db.Uuid
+  userId              String?   @map("user_id") @db.Uuid
+  name                String    @db.VarChar(160)
+  resourceType        String    @default("PERSON") @map("resource_type") @db.VarChar(32)
+  roleTitle           String?   @map("role_title") @db.VarChar(120)
+  department          String?   @db.VarChar(120)
+  skills              Json      @default("[]")
+  weeklyCapacityHours Int       @default(40) @map("weekly_capacity_hours")
+  availabilityStatus  String    @default("AVAILABLE") @map("availability_status") @db.VarChar(24)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  allocations         ResourceAllocation[]
+
+  @@index([workspaceId, resourceType])
+  @@map("resource_profiles")
+  @@schema("resources")
+}
+
+model ResourceAllocation {
+  id                    String          @id @default(uuid()) @db.Uuid
+  workspaceId           String          @map("workspace_id") @db.Uuid
+  resourceId            String          @map("resource_id") @db.Uuid
+  projectId             String          @map("project_id") @db.Uuid
+  taskId                String?         @map("task_id") @db.Uuid
+  allocatedHoursPerWeek Int             @map("allocated_hours_per_week")
+  startDate             DateTime        @map("start_date") @db.Timestamptz(6)
+  endDate               DateTime        @map("end_date") @db.Timestamptz(6)
+  status                String          @default("ACTIVE") @db.VarChar(24)
+  conflictOverridden    Boolean         @default(false) @map("conflict_overridden")
+  overrideReason        String?         @map("override_reason")
+  createdByUserId       String?         @map("created_by_user_id") @db.Uuid
+  createdAt             DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  resource              ResourceProfile @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, projectId])
+  @@index([resourceId, status])
+  @@map("resource_allocations")
+  @@schema("resources")
+}
+
+model AssetItem {
+  id           String    @id @default(uuid()) @db.Uuid
+  workspaceId  String    @map("workspace_id") @db.Uuid
+  name         String    @db.VarChar(180)
+  category     String    @default("BRAND_LOGO") @db.VarChar(48)
+  fileUrl      String?   @map("file_url")
+  tags         Json      @default("[]")
+  ownerName    String?   @map("owner_name") @db.VarChar(120)
+  versionLabel String    @default("v1.0") @map("version_label") @db.VarChar(32)
+  status       String    @default("ACTIVE") @db.VarChar(24)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([workspaceId, category])
+  @@map("asset_items")
   @@schema("resources")
 }
 

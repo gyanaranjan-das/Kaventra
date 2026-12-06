@@ -9,6 +9,7 @@ export interface ScheduledMeeting {
   durationMinutes: number;
   host: string;
   participants: string;
+  meetingUrl?: string;
   status: 'SCHEDULED' | 'LIVE' | 'ENDED';
 }
 
@@ -40,6 +41,7 @@ export function VideoMeetingsView({
   const [dateTime, setDateTime] = useState('');
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [participants, setParticipants] = useState('');
+  const [meetingUrl, setMeetingUrl] = useState('');
 
   // Active call state
   const [activeMeeting, setActiveMeeting] = useState<ScheduledMeeting | null>(null);
@@ -202,12 +204,14 @@ export function VideoMeetingsView({
       durationMinutes,
       host: currentUserName,
       participants: participants.trim() || `${teamMembers.length || 1} workspace members`,
+      meetingUrl: meetingUrl.trim() || undefined,
       status: 'SCHEDULED',
     };
     persistMeetings([item, ...meetings]);
     setTitle('');
     setDateTime('');
     setParticipants('');
+    setMeetingUrl('');
     setShowSchedule(false);
   };
 
@@ -376,13 +380,25 @@ export function VideoMeetingsView({
                       {new Date(m.dateTime).toLocaleString()} • {m.durationMinutes} min • {m.participants}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => startCall(m)}
-                    className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer shrink-0"
-                  >
-                    Join Call
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {m.meetingUrl && /^https?:\/\//i.test(m.meetingUrl) && (
+                      <a
+                        href={m.meetingUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-2 rounded-xl border border-[#7042F5]/30 bg-[#EDE7FF]/50 hover:bg-[#EDE7FF] text-[#5425DC] text-xs font-semibold transition"
+                      >
+                        Open External Link
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => startCall(m)}
+                      className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Join Call
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -472,6 +488,16 @@ export function VideoMeetingsView({
                 value={participants}
                 onChange={(e) => setParticipants(e.target.value)}
                 placeholder="Enter participant names or channel"
+                className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">External Meeting Link (Optional)</label>
+              <input
+                type="url"
+                value={meetingUrl}
+                onChange={(e) => setMeetingUrl(e.target.value)}
+                placeholder="Enter Google Meet, Zoom, or Cal.com URL"
                 className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs"
               />
             </div>

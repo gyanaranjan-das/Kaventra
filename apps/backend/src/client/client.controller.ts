@@ -60,12 +60,42 @@ export class ClientController {
     @Param('clientProjectId') clientProjectId: string,
     @Body()
     body: {
+      preset?: 'STANDARD_PORTAL' | 'DESIGN_REVIEW_ONLY' | 'MILESTONES_ONLY' | 'INTERNAL_HIDDEN';
       isMilestonesVisible?: boolean;
       isTasksVisible?: boolean;
       isDeliverablesVisible?: boolean;
     },
   ) {
     return this.clientService.updateClientProjectVisibility(clientProjectId, body);
+  }
+
+  @UseGuards(SessionAuthGuard)
+  @Patch('contacts/:contactId/status')
+  async updateClientContactStatus(
+    @Headers('x-workspace-id') workspaceId: string,
+    @Param('contactId') contactId: string,
+    @Req() req: any,
+    @Body() body: { status: 'ACCEPTED' | 'SUSPENDED' | 'REVOKED' },
+  ) {
+    if (!workspaceId) throw new BadRequestException('x-workspace-id header is required');
+    return this.clientService.updateClientContactStatus(workspaceId, contactId, req.user.id, body.status);
+  }
+
+  @UseGuards(SessionAuthGuard)
+  @Patch('projects/:clientProjectId/access')
+  async updateClientProjectAccess(
+    @Headers('x-workspace-id') workspaceId: string,
+    @Param('clientProjectId') clientProjectId: string,
+    @Req() req: any,
+    @Body() body: { accessStatus: 'ACTIVE' | 'REVOKED' },
+  ) {
+    if (!workspaceId) throw new BadRequestException('x-workspace-id header is required');
+    return this.clientService.updateClientProjectAccess(
+      workspaceId,
+      clientProjectId,
+      req.user.id,
+      body.accessStatus,
+    );
   }
 
   @UseGuards(SessionAuthGuard)

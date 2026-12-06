@@ -12,7 +12,12 @@ import {
   BadRequestException,
   UseGuards,
 } from '@nestjs/common';
-import { CollaborationService, CreateChannelDto, PostMessageDto } from './collaboration.service';
+import {
+  CollaborationService,
+  CreateChannelDto,
+  PostMessageDto,
+  UpdateChannelSettingsDto,
+} from './collaboration.service';
 import { SessionAuthGuard } from '../common/guards/session-auth.guard';
 
 @Controller('api/v1/collaboration')
@@ -60,9 +65,23 @@ export class CollaborationController {
   @Get('channels/:id/messages')
   async listMessages(
     @Param('id') channelId: string,
+    @Req() req: any,
     @Query('limit') limit?: number,
   ) {
-    return this.collaborationService.listMessages(channelId, limit ? Number(limit) : 100);
+    return this.collaborationService.listMessages(
+      channelId,
+      limit ? Number(limit) : 100,
+      req.user?.id,
+    );
+  }
+
+  @Patch('channels/:channelId/settings')
+  async updateChannelSettings(
+    @Param('channelId') channelId: string,
+    @Req() req: any,
+    @Body() dto: UpdateChannelSettingsDto,
+  ) {
+    return this.collaborationService.updateChannelSettings(channelId, req.user.id, dto);
   }
 
   @Post('channels/:id/messages')

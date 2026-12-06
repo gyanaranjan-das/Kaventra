@@ -1,7 +1,9 @@
-import { Controller, Post, Get, Patch, Delete, Body, Param, Headers, BadRequestException } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Delete, Body, Param, Headers, BadRequestException, Req, UseGuards } from '@nestjs/common';
 import { AutomationEngineService } from './automation-engine.service';
+import { SessionAuthGuard } from '../common/guards/session-auth.guard';
 
 @Controller('api/v1/automation')
+@UseGuards(SessionAuthGuard)
 export class AutomationController {
   constructor(private readonly automationService: AutomationEngineService) {}
 
@@ -45,6 +47,31 @@ export class AutomationController {
   @Delete('rules/:id')
   async deleteRule(@Param('id') ruleId: string) {
     return this.automationService.deleteRule(ruleId);
+  }
+
+  @Post('rules/:id/run')
+  async runRule(
+    @Param('id') ruleId: string,
+    @Headers('x-workspace-id') workspaceId: string,
+    @Req() req: any,
+  ) {
+    if (!workspaceId) throw new BadRequestException('x-workspace-id header required');
+    return this.automationService.runRuleManually(ruleId, workspaceId, req.user?.id);
+  }
+
+  @Post('logs/:id/retry')
+  async retryLog(
+    @Param('id') logId: string,
+    @Headers('x-workspace-id') workspaceId: string,
+  ) {
+    if (!workspaceId) throw new BadRequestException('x-workspace-id header required');
+    return this.automationService.retryExecutionLog(workspaceId, logId);
+  }
+
+  @Post('ai-draft')
+  async aiDraft(@Body() body: { prompt: string }) {
+    if (!body?.prompt?.trim()) throw new BadRequestException('prompt is required');
+    return this.automationService.generateAiWorkflowDraft(body.prompt);
   }
 
   @Post('test-trigger')

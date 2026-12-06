@@ -104,6 +104,17 @@ export interface ClientPortalUser {
   clientAccount: string;
 }
 
+export interface ClientActivityItem {
+  id: string;
+  organizationSlug: string;
+  projectId: string;
+  projectName: string;
+  category: string;
+  title: string;
+  description: string;
+  occurredAt: string;
+}
+
 export interface PortalBootstrapPayload {
   user: ClientPortalUser;
   organizations: ClientOrganizationMembership[];
@@ -111,6 +122,7 @@ export interface PortalBootstrapPayload {
   milestones: ClientMilestone[];
   deliverables: ClientDeliverable[];
   discussions: ClientDiscussion[];
+  activities?: ClientActivityItem[];
   notifications: ClientNotification[];
 }
 

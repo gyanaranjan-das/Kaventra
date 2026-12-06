@@ -22,6 +22,26 @@ export default function LoginPage() {
     const prefillEmail = params.get('email');
     if (prefillEmail) {
       setEmail(prefillEmail);
+    } else {
+      try {
+        const savedEmail = localStorage.getItem('kaventra:remembered-email');
+        if (savedEmail) {
+          setEmail(savedEmail);
+          setRememberMe(true);
+        }
+      } catch {}
+    }
+
+    if (params.get('switch') !== '1') {
+      fetch('/api/v1/auth/session', { credentials: 'include' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((sessionData) => {
+          if (sessionData?.authenticated) {
+            const redirect = params.get('redirect');
+            window.location.href = redirect || SITE_CONFIG.workspaceAppUrl;
+          }
+        })
+        .catch(() => {});
     }
   }, []);
 
@@ -47,6 +67,13 @@ export default function LoginPage() {
       if (!res.ok) {
         setError(data?.message || data?.detail || 'Invalid email or password.');
       } else {
+        try {
+          if (rememberMe) {
+            localStorage.setItem('kaventra:remembered-email', email.trim());
+          } else {
+            localStorage.removeItem('kaventra:remembered-email');
+          }
+        } catch {}
         const params = new URLSearchParams(window.location.search);
         const tpl = params.get('template');
         const redirect = params.get('redirect');

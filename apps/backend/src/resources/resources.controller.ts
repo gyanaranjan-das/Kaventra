@@ -138,6 +138,15 @@ export class ResourcesController {
     return this.resourcesService.listFiles(workspaceId);
   }
 
+  @Get('files/recycle-bin')
+  async listArchivedFiles(
+    @Headers('x-workspace-id') headerWorkspaceId: string,
+    @Req() req: AuthenticatedTenantRequest,
+  ) {
+    const workspaceId = req.tenantContext?.workspaceId || headerWorkspaceId || '11111111-1111-1111-1111-111111111111';
+    return this.resourcesService.listArchivedFiles(workspaceId);
+  }
+
   @Get('files/:id')
   @ApiOperation({ summary: 'Read file metadata, versions, and processing state' })
   @ApiResponse({ status: 200, description: 'File retrieved' })
@@ -196,5 +205,171 @@ export class ResourcesController {
   @ApiResponse({ status: 200, description: 'File archived' })
   async deleteFile(@Param('id') fileId: string) {
     return this.resourcesService.deleteFile(fileId);
+  }
+
+  // ---- Domain 7: Timers, Resource Profiles, Capacity, Allocations & Assets ----
+
+  @Get('timers')
+  async listTimers(
+    @Headers('x-workspace-id') headerWorkspaceId: string,
+    @Req() req: AuthenticatedTenantRequest,
+  ) {
+    const workspaceId = req.tenantContext?.workspaceId || headerWorkspaceId || '11111111-1111-1111-1111-111111111111';
+    return this.resourcesService.listTimers(workspaceId);
+  }
+
+  @Post('timers/manual')
+  async createManualTimer(
+    @Headers('x-user-id') headerUserId: string,
+    @Headers('x-workspace-id') headerWorkspaceId: string,
+    @Req() req: AuthenticatedTenantRequest,
+    @Body()
+    body: {
+      projectId?: string;
+      taskId?: string;
+      description?: string;
+      durationSeconds: number;
+      billable?: boolean;
+    },
+  ) {
+    const userId = req.tenantContext?.userId || headerUserId || '810dac41-488b-4168-9909-d5326672a839';
+    const workspaceId = req.tenantContext?.workspaceId || headerWorkspaceId || '11111111-1111-1111-1111-111111111111';
+    return this.resourcesService.createManualTimeEntry(userId, workspaceId, body);
+  }
+
+  @Patch('timers/:id/timesheet')
+  async updateTimesheetStatus(
+    @Param('id') timerId: string,
+    @Headers('x-user-id') headerUserId: string,
+    @Req() req: AuthenticatedTenantRequest,
+    @Body() body: { status: 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'REJECTED' },
+  ) {
+    const userId = req.tenantContext?.userId || headerUserId || '810dac41-488b-4168-9909-d5326672a839';
+    return this.resourcesService.updateTimesheetStatus(timerId, userId, body.status);
+  }
+
+  @Get('profiles')
+  async listResourceProfiles(
+    @Headers('x-workspace-id') headerWorkspaceId: string,
+    @Req() req: AuthenticatedTenantRequest,
+  ) {
+    const workspaceId = req.tenantContext?.workspaceId || headerWorkspaceId || '11111111-1111-1111-1111-111111111111';
+    return this.resourcesService.listResourceProfiles(workspaceId);
+  }
+
+  @Post('profiles')
+  async createResourceProfile(
+    @Headers('x-workspace-id') headerWorkspaceId: string,
+    @Req() req: AuthenticatedTenantRequest,
+    @Body()
+    body: {
+      name: string;
+      userId?: string;
+      resourceType?: string;
+      roleTitle?: string;
+      department?: string;
+      skills?: string[];
+      weeklyCapacityHours?: number;
+      availabilityStatus?: 'AVAILABLE' | 'LIMITED' | 'UNAVAILABLE';
+    },
+  ) {
+    const workspaceId = req.tenantContext?.workspaceId || headerWorkspaceId || '11111111-1111-1111-1111-111111111111';
+    return this.resourcesService.createResourceProfile(workspaceId, body);
+  }
+
+  @Patch('profiles/:id')
+  async updateResourceProfile(@Param('id') id: string, @Body() body: any) {
+    return this.resourcesService.updateResourceProfile(id, body);
+  }
+
+  @Delete('profiles/:id')
+  async deleteResourceProfile(@Param('id') id: string) {
+    return this.resourcesService.deleteResourceProfile(id);
+  }
+
+  @Get('allocations')
+  async listResourceAllocations(
+    @Headers('x-workspace-id') headerWorkspaceId: string,
+    @Req() req: AuthenticatedTenantRequest,
+  ) {
+    const workspaceId = req.tenantContext?.workspaceId || headerWorkspaceId || '11111111-1111-1111-1111-111111111111';
+    return this.resourcesService.listResourceAllocations(workspaceId);
+  }
+
+  @Post('allocations')
+  async createResourceAllocation(
+    @Headers('x-user-id') headerUserId: string,
+    @Headers('x-workspace-id') headerWorkspaceId: string,
+    @Req() req: AuthenticatedTenantRequest,
+    @Body()
+    body: {
+      resourceId: string;
+      projectId: string;
+      taskId?: string;
+      allocatedHoursPerWeek: number;
+      startDate: string;
+      endDate: string;
+      overrideConflict?: boolean;
+      overrideReason?: string;
+    },
+  ) {
+    const userId = req.tenantContext?.userId || headerUserId || '810dac41-488b-4168-9909-d5326672a839';
+    const workspaceId = req.tenantContext?.workspaceId || headerWorkspaceId || '11111111-1111-1111-1111-111111111111';
+    return this.resourcesService.createResourceAllocation(workspaceId, userId, body);
+  }
+
+  @Delete('allocations/:id')
+  async deleteResourceAllocation(@Param('id') id: string) {
+    return this.resourcesService.deleteResourceAllocation(id);
+  }
+
+  @Get('assets')
+  async listAssets(
+    @Headers('x-workspace-id') headerWorkspaceId: string,
+    @Req() req: AuthenticatedTenantRequest,
+  ) {
+    const workspaceId = req.tenantContext?.workspaceId || headerWorkspaceId || '11111111-1111-1111-1111-111111111111';
+    return this.resourcesService.listAssets(workspaceId);
+  }
+
+  @Post('assets')
+  async createAsset(
+    @Headers('x-workspace-id') headerWorkspaceId: string,
+    @Req() req: AuthenticatedTenantRequest,
+    @Body()
+    body: {
+      name: string;
+      category?: string;
+      fileUrl?: string;
+      tags?: string[];
+      ownerName?: string;
+      versionLabel?: string;
+    },
+  ) {
+    const workspaceId = req.tenantContext?.workspaceId || headerWorkspaceId || '11111111-1111-1111-1111-111111111111';
+    return this.resourcesService.createAsset(workspaceId, body);
+  }
+
+  @Patch('assets/:id')
+  async updateAsset(
+    @Param('id') id: string,
+    @Body() body: { status?: 'ACTIVE' | 'ARCHIVED'; versionLabel?: string; name?: string },
+  ) {
+    return this.resourcesService.updateAsset(id, body);
+  }
+
+  @Post('files/:id/restore')
+  async restoreFile(@Param('id') fileId: string) {
+    return this.resourcesService.restoreFile(fileId);
+  }
+
+  @Get('allocations/suggestions')
+  async getAllocationSuggestions(
+    @Headers('x-workspace-id') headerWorkspaceId: string,
+    @Req() req: AuthenticatedTenantRequest,
+    @Query('hours') hours?: string,
+  ) {
+    const workspaceId = req.tenantContext?.workspaceId || headerWorkspaceId || '11111111-1111-1111-1111-111111111111';
+    return this.resourcesService.getAllocationSuggestions(workspaceId, hours ? Number(hours) : 8);
   }
 }

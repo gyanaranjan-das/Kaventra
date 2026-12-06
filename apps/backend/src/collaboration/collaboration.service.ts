@@ -8,11 +8,31 @@ import {
 import { PrismaService } from '../common/prisma.service';
 import { RealtimeGateway } from './realtime.gateway';
 
+export type ChannelScope =
+  | 'ORGANIZATION'
+  | 'WORKSPACE'
+  | 'TEAM'
+  | 'PROJECT'
+  | 'PRIVATE'
+  | 'ANNOUNCEMENT';
+
+export type HistoryVisibility = 'ALL' | 'FROM_JOIN' | 'DAYS_30';
+
 export interface CreateChannelDto {
   name: string;
   topic?: string;
   projectId?: string;
   isPrivate?: boolean;
+  scope?: ChannelScope;
+  historyVisibility?: HistoryVisibility;
+  clientVisible?: boolean;
+}
+
+export interface UpdateChannelSettingsDto {
+  scope?: ChannelScope;
+  historyVisibility?: HistoryVisibility;
+  clientVisible?: boolean;
+  topic?: string;
 }
 
 export interface PostMessageDto {
@@ -89,18 +109,93 @@ export class CollaborationService {
       throw new BadRequestException('Channel name is required');
     }
 
+    const allowedScopes: ChannelScope[] = [
+      'ORGANIZATION',
+      'WORKSPACE',
+      'TEAM',
+      'PROJECT',
+      'PRIVATE',
+      'ANNOUNCEMENT',
+    ];
+    const allowedHistory: HistoryVisibility[] = ['ALL', 'FROM_JOIN', 'DAYS_30'];
+
+    const scope: ChannelScope =
+      dto.scope && allowedScopes.includes(dto.scope)
+        ? dto.scope
+        : dto.isPrivate
+          ? 'PRIVATE'
+          : dto.projectId
+            ? 'PROJECT'
+            : 'WORKSPACE';
+
+    const historyVisibility: HistoryVisibility =
+      dto.historyVisibility && allowedHistory.includes(dto.historyVisibility)
+        ? dto.historyVisibility
+        : 'ALL';
+
     const channel = await this.prisma.channel.create({
       data: {
         workspaceId,
         projectId: dto.projectId || null,
         name: dto.name.trim(),
         topic: dto.topic || null,
-        isPrivate: dto.isPrivate || false,
+        isPrivate: Boolean(dto.isPrivate || scope === 'PRIVATE'),
+        scope,
+        historyVisibility,
+        clientVisible: Boolean(dto.clientVisible),
       },
     });
 
-    this.logger.log(`Created channel '${channel.name}' (${channel.id}) for workspace ${workspaceId}`);
+    this.logger.log(`Created ${scope} channel '${channel.name}' (${channel.id}) for workspace ${workspaceId}`);
     return channel;
+  }
+
+  async updateChannelSettings(
+    channelId: string,
+    actorUserId: string,
+    dto: UpdateChannelSettingsDto,
+  ) {
+    const channel = await this.prisma.channel.findUnique({ where: { id: channelId } });
+    if (!channel) throw new NotFoundException('Channel not found');
+
+    const isSuperior = await this.isAdminOrLead(actorUserId, channel.workspaceId);
+    if (!isSuperior) {
+      throw new ForbiddenException('Only an admin or project lead can update channel policies.');
+    }
+
+    const updated = await this.prisma.channel.update({
+      where: { id: channelId },
+      data: {
+        ...(dto.scope !== undefined ? { scope: dto.scope, isPrivate: dto.scope === 'PRIVATE' ? true : channel.isPrivate } : {}),
+        ...(dto.historyVisibility !== undefined ? { historyVisibility: dto.historyVisibility } : {}),
+        ...(dto.clientVisible !== undefined ? { clientVisible: Boolean(dto.clientVisible) } : {}),
+        ...(dto.topic !== undefined ? { topic: dto.topic } : {}),
+      },
+    });
+
+    await this.prisma.auditRecord.create({
+      data: {
+        eventCategory: 'COLLABORATION',
+        actionKey: 'channel.settings_updated',
+        outcome: 'SUCCESS',
+        actorType: 'USER',
+        actorUserId,
+        workspaceId: channel.workspaceId,
+        targetType: 'Channel',
+        targetId: channelId,
+        metadata: {
+          scope: updated.scope,
+          historyVisibility: updated.historyVisibility,
+          clientVisible: updated.clientVisible,
+        },
+      },
+    });
+
+    if (this.realtime.server) {
+      this.realtime.server.to(`workspace:${channel.workspaceId}`).emit('chat:channel_updated', updated);
+    }
+
+    return updated;
   }
 
   async createOrGetDmChannel(workspaceId: string, actorUserId: string, targetUserId: string) {
@@ -155,6 +250,15 @@ export class CollaborationService {
     });
     if (!channel) throw new NotFoundException('Channel not found');
 
+    if (channel.scope === 'ANNOUNCEMENT') {
+      const canAnnounce = await this.isAdminOrLead(senderUserId, channel.workspaceId);
+      if (!canAnnounce) {
+        throw new ForbiddenException(
+          'Only workspace admins or project leads can post in announcement channels.',
+        );
+      }
+    }
+
     const files = Array.isArray(dto.attachments) ? dto.attachments : [];
     const packed = this.packAttachments(files, {
       __meta: true,
@@ -196,9 +300,31 @@ export class CollaborationService {
     return enriched;
   }
 
-  async listMessages(channelId: string, limit = 100) {
+  async listMessages(channelId: string, limit = 100, actorUserId?: string) {
+    const channel = await this.prisma.channel.findUnique({ where: { id: channelId } });
+    let minCreatedAt: Date | undefined;
+
+    if (channel?.historyVisibility === 'DAYS_30') {
+      minCreatedAt = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    } else if (channel?.historyVisibility === 'FROM_JOIN' && actorUserId) {
+      const isSuperior = await this.isAdminOrLead(actorUserId, channel.workspaceId);
+      if (!isSuperior) {
+        const membership = await this.prisma.workspaceMembership.findFirst({
+          where: { workspaceId: channel.workspaceId, userId: actorUserId },
+          select: { joinedAt: true, createdAt: true },
+        });
+        if (membership) {
+          minCreatedAt = membership.joinedAt || membership.createdAt;
+        }
+      }
+    }
+
     const messages = await this.prisma.message.findMany({
-      where: { channelId },
+      where: {
+        channelId,
+        deletedAt: null,
+        ...(minCreatedAt ? { createdAt: { gte: minCreatedAt } } : {}),
+      },
       orderBy: { createdAt: 'asc' },
       take: limit,
     });
@@ -363,7 +489,34 @@ export class CollaborationService {
       );
     }
 
-    await this.prisma.message.delete({ where: { id: messageId } });
+    const retentionUntil = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+
+    await this.prisma.message.update({
+      where: { id: messageId },
+      data: {
+        deletedAt: new Date(),
+        deletedByUserId: actorUserId,
+        retentionUntil,
+      },
+    });
+
+    await this.prisma.auditRecord.create({
+      data: {
+        eventCategory: 'COLLABORATION',
+        actionKey: 'message.soft_deleted',
+        outcome: 'SUCCESS',
+        actorType: 'USER',
+        actorUserId,
+        workspaceId: message.channel.workspaceId,
+        targetType: 'Message',
+        targetId: messageId,
+        metadata: {
+          channelId: message.channelId,
+          originalSenderId: message.senderUserId,
+          retentionUntil: retentionUntil.toISOString(),
+        },
+      },
+    });
 
     if (this.realtime.server) {
       this.realtime.server.to(`channel:${message.channelId}`).emit('chat:message_deleted', {
@@ -372,7 +525,7 @@ export class CollaborationService {
       });
     }
 
-    return { deleted: true, id: messageId };
+    return { deleted: true, softDeleted: true, retentionUntil: retentionUntil.toISOString(), id: messageId };
   }
 
   async deleteChannel(channelId: string, actorUserId: string) {
