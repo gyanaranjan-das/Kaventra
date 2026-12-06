@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import { PrismaClient } from '@tavryqo/database';
+import { ExecutionContext } from './execution-context';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
@@ -19,9 +20,28 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     this.logger.log('Disconnected from PostgreSQL.');
   }
 
-  async withTenantContext<T>(workspaceId: string, fn: (tx: any) => Promise<T>): Promise<T> {
+  /**
+   * Establishes transaction-scoped PostgreSQL RLS context (SLD Ch.06 §6.6).
+   */
+  async withTenantContext<T>(
+    contextOrWorkspaceId: string | Partial<ExecutionContext>,
+    fn: (tx: any) => Promise<T>,
+  ): Promise<T> {
+    const ctx: Partial<ExecutionContext> =
+      typeof contextOrWorkspaceId === 'string'
+        ? { workspaceId: contextOrWorkspaceId }
+        : contextOrWorkspaceId;
+
     return this.$transaction(async (tx: any) => {
-      await tx.$executeRawUnsafe(`SELECT set_config('app.workspace_id', $1, TRUE);`, workspaceId);
+      if (ctx.workspaceId) {
+        await tx.$executeRawUnsafe(`SELECT set_config('app.workspace_id', $1, TRUE);`, ctx.workspaceId);
+      }
+      if (ctx.organizationId) {
+        await tx.$executeRawUnsafe(`SELECT set_config('app.organization_id', $1, TRUE);`, ctx.organizationId);
+      }
+      if (ctx.userId) {
+        await tx.$executeRawUnsafe(`SELECT set_config('app.user_id', $1, TRUE);`, ctx.userId);
+      }
       return fn(tx);
     });
   }
