@@ -1,9 +1,10 @@
 import { Controller, Post, Get, Patch, Delete, Body, Param, Headers, BadRequestException, Req, UseGuards } from '@nestjs/common';
 import { AutomationEngineService } from './automation-engine.service';
 import { SessionAuthGuard } from '../common/guards/session-auth.guard';
+import { TenantMembershipGuard } from '../common/guards/tenant-membership.guard';
 
 @Controller('api/v1/automation')
-@UseGuards(SessionAuthGuard)
+@UseGuards(SessionAuthGuard, TenantMembershipGuard)
 export class AutomationController {
   constructor(private readonly automationService: AutomationEngineService) {}
 

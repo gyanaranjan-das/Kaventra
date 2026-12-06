@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createTavryqoApiClient } from '@tavryqo/query-core';
 
 interface AnalyticsOverviewResponse {
   organizationId: string;
@@ -119,18 +120,27 @@ export function ReportsAnalyticsView({
     readOnlyAdvisory: boolean;
   } | null>(null);
 
+  const api = useMemo(
+    () =>
+      createTavryqoApiClient({
+        baseUrl: apiBaseUrl,
+        getOrganizationId: () => organizationId,
+      }),
+    [apiBaseUrl, organizationId],
+  );
+
   const loadAnalytics = useCallback(async () => {
     if (!organizationId) return;
     setLoading(true);
     try {
       const headers = { 'x-organization-id': organizationId };
-      const [ovRes, inRes, repRes] = await Promise.all([
+      const [ovRes, inData, repRes] = await Promise.all([
         fetch(`${apiBaseUrl}/api/v1/analytics/overview`, { credentials: 'include', headers }),
-        fetch(`${apiBaseUrl}/api/v1/analytics/intelligence?role=${roleView}`, { credentials: 'include', headers }),
+        api.analytics.intelligence(roleView).catch(() => null),
         fetch(`${apiBaseUrl}/api/v1/analytics/reports`, { credentials: 'include', headers }),
       ]);
       if (ovRes.ok) setOverview(await ovRes.json());
-      if (inRes.ok) setIntel(await inRes.json());
+      if (inData) setIntel(inData);
       if (repRes.ok) {
         const list = await repRes.json();
         if (Array.isArray(list)) setReports(list);
@@ -139,7 +149,7 @@ export function ReportsAnalyticsView({
     } finally {
       setLoading(false);
     }
-  }, [organizationId, apiBaseUrl, roleView]);
+  }, [organizationId, apiBaseUrl, roleView, api]);
 
   useEffect(() => {
     loadAnalytics();
@@ -188,15 +198,9 @@ export function ReportsAnalyticsView({
     if (!question || !organizationId) return;
     setAiLoading(true);
     try {
-      const res = await fetch(`${apiBaseUrl}/api/v1/analytics/ai-query`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json', 'x-organization-id': organizationId },
-        body: JSON.stringify({ question }),
-      });
-      if (res.ok) {
-        setAiResponse(await res.json());
-      }
+      const result = await api.analytics.aiQuery(question);
+      setAiResponse(result);
+    } catch {
     } finally {
       setAiLoading(false);
     }

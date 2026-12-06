@@ -1,9 +1,10 @@
 import { Controller, Get, Post, Body, Headers, BadRequestException, Query, Res, UseGuards } from '@nestjs/common';
 import { AnalyticsService } from './analytics.service';
 import { SessionAuthGuard } from '../common/guards/session-auth.guard';
+import { TenantMembershipGuard } from '../common/guards/tenant-membership.guard';
 
 @Controller('api/v1/analytics')
-@UseGuards(SessionAuthGuard)
+@UseGuards(SessionAuthGuard, TenantMembershipGuard)
 export class AnalyticsController {
   constructor(private readonly analyticsService: AnalyticsService) {}
 

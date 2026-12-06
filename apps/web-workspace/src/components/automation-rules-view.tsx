@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createTavryqoApiClient } from '@tavryqo/query-core';
 
 export interface BackendAutomationRule {
   id: string;
@@ -127,6 +128,16 @@ export function AutomationRulesView({
   const [webhooks, setWebhooks] = useState<Array<{ id: string; endpointUrl: string; isActive: boolean; subscribedEvents: string[]; deliveries?: any[] }>>([]);
   const [newWebhookUrl, setNewWebhookUrl] = useState('');
   const [newWebhookSecret, setNewWebhookSecret] = useState<string | null>(null);
+
+  const api = useMemo(
+    () =>
+      createTavryqoApiClient({
+        baseUrl: apiBaseUrl,
+        getOrganizationId: () => organizationId,
+        getWorkspaceId: () => workspaceId,
+      }),
+    [apiBaseUrl, organizationId, workspaceId],
+  );
 
   const loadIntegrationsAndWebhooks = useCallback(async () => {
     if (!organizationId) return;
@@ -505,23 +516,16 @@ export function AutomationRulesView({
               onClick={async () => {
                 setGeneratingDraft(true);
                 try {
-                  const res = await fetch(`${apiBaseUrl}/api/v1/automation/ai-draft`, {
-                    method: 'POST',
-                    credentials: 'include',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ prompt: aiPrompt.trim() }),
+                  const draft = await api.automation.aiDraft(aiPrompt.trim());
+                  setRuleName(draft.title || 'AI Proposed Workflow');
+                  setTriggerVal(draft.triggerEvent || TRIGGER_OPTIONS[0].value);
+                  setConditionVal(draft.conditionKey || CONDITION_OPTIONS[0].value);
+                  setActionVal(draft.actionKey || ACTION_OPTIONS[0].value);
+                  setStatusBanner({
+                    type: 'success',
+                    text: draft.summary || 'AI draft loaded into builder. Review and save to activate.',
                   });
-                  if (res.ok) {
-                    const draft = await res.json();
-                    setRuleName(draft.title || 'AI Proposed Workflow');
-                    setTriggerVal(draft.triggerEvent || TRIGGER_OPTIONS[0].value);
-                    setConditionVal(draft.conditionKey || CONDITION_OPTIONS[0].value);
-                    setActionVal(draft.actionKey || ACTION_OPTIONS[0].value);
-                    setStatusBanner({
-                      type: 'success',
-                      text: draft.summary || 'AI draft loaded into builder. Review and save to activate.',
-                    });
-                  }
+                } catch {
                 } finally {
                   setGeneratingDraft(false);
                 }
