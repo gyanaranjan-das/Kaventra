@@ -81,9 +81,11 @@ export class OutboxDispatcherService implements OnModuleInit, OnModuleDestroy {
           `;
         } catch (dispatchError: any) {
           this.logger.error(`Failed to dispatch event ${ev.id}: ${dispatchError.message}`);
+          const nextAttempts = (ev.attempt_count || 0) + 1;
+          const nextStatus = nextAttempts >= 5 ? 'DEAD_LETTER' : 'FAILED';
           await this.prisma.$executeRaw`
             UPDATE audit.outbox_events
-            SET delivery_status = 'FAILED', attempt_count = attempt_count + 1
+            SET delivery_status = ${nextStatus}, attempt_count = ${nextAttempts}
             WHERE id = ${ev.id}::uuid
           `;
         }
@@ -96,7 +98,7 @@ export class OutboxDispatcherService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Helper to write an event into the transactional outbox during domain operations
+   * Helper to write a standardized versioned event into the transactional outbox (SLD Ch.02 §2.4 & Ch.03 §3.8)
    */
   async recordOutboxEvent(
     tx: any,
@@ -107,14 +109,27 @@ export class OutboxDispatcherService implements OnModuleInit, OnModuleDestroy {
     payload: Record<string, any>,
     headers: Record<string, any> = {},
   ) {
+    const versionedEnvelope = {
+      eventVersion: headers.eventVersion || '1.0',
+      eventType: eventKey,
+      timestamp: new Date().toISOString(),
+      sourceModule: headers.sourceModule || 'TAVRYQO_CORE',
+      correlationId: headers.correlationId || crypto.randomUUID(),
+      tenantContext: {
+        workspaceId,
+        organizationId: headers.organizationId || null,
+      },
+      data: payload,
+    };
+
     return tx.outboxEvent.create({
       data: {
         eventKey,
-        producerModule: 'KAVENTRA_CORE',
+        producerModule: versionedEnvelope.sourceModule,
         aggregateType,
         aggregateId,
         workspaceId,
-        payload,
+        payload: versionedEnvelope,
         deliveryStatus: 'PENDING',
       },
     });

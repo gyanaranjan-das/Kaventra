@@ -16,6 +16,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
 Object.defineProperty(exports, "__esModule", { value: true });
 __exportStar(require("./query-client"), exports);
 __exportStar(require("./query-keys"), exports);
+__exportStar(require("./api-client"), exports);
 __exportStar(require("./stores/workspace-store"), exports);
 __exportStar(require("./realtime/event-router"), exports);
 //# sourceMappingURL=index.js.map
